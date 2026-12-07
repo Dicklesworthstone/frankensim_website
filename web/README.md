@@ -10,11 +10,18 @@ Run these in `web/` with Bun.
 bun install --frozen-lockfile
 bun run build      # src/build.ts writes out/ and Pagefind's index, then src/check.ts checks it
 bun run serve      # out/ through worker.js at http://localhost:4410 (PORT, OUT_DIR)
+bun run stills     # photographs the share cards whose drawing changed (--all for every one); then build again
 ```
+
+## Share cards and chapter addresses
+
+Every page has two share cards in `media/share/`: `<id>.jpg` at 1200 × 630 for Open Graph and `<id>-wide.jpg` at 1200 × 600 for X/Twitter, JPEG at quality 89 and under 150 KB. `src/cards.ts` draws each one as HTML and SVG from the same data the page reads: the home page's domain wheel (the hero's own drawing) and five numbers, then one card per chapter (the domain tiles, the brake's one part and one card read by three physics, the seven power kinds, the watch's description and its beat, the coupling matrix, the fin experiment, the bits native Rust and WebAssembly agree on, the projects built on FrankenSim, the crate atlas), and one per docs page. Headlines, numbers and sub-lines are the page's own words: the chapters' titles, theses and opener tiles, read from the chapter objects. `bun run stills` (`src/stills.ts`) photographs them in Chrome at twice the size, with the build's own fonts (it serves `OUT_DIR` itself, or uses a preview at `STILLS_BASE`), halves them with ImageMagick, and writes `media/share/manifest.json`, the drawing each photograph was taken of; `--contact=<dir>` also writes contact sheets at 1200 and at 600 wide. It also draws the old site's three addresses as the PNGs they always were (the home cards and the mark at 32 px). The build copies the cards and links each page to its own two with a `?v=` content hash and an alt text that says what the card shows; `src/check.ts` warns when a card's drawing has changed since it was photographed. A fresh checkout builds once for the fonts, runs `bun run stills`, and builds again.
+
+Each chapter has an address of its own to share, `/physics/`, `/shared/`, `/kernel/`, `/describe/`, `/computed/`, `/validated/`, `/bits/`, `/world/` and `/rust/` (`/kernel` without the slash answers the same, from `worker.js`). Each is the home page itself with the chapter's title, description and cards in its head, so a link preview shows the chapter whether or not the previewer runs scripts or follows refreshes. Its canonical address is the home page's. For a reader, the first script in its head turns the address into `/#<id>` in the same history entry (so Back never lands on it), and the last line of its body asks for that fragment, so the browser lands on the chapter exactly as for a link to `/#<id>`. Each chapter's opener has a Share link to its address: a click opens the system's share sheet, or copies the address.
 
 `FRANKENSIM_DIR` names the FrankenSim checkout to read (default `~/projects/frankensim`). The build only reads it.
 
-`src/check.ts` requires one `h1` per page, unique ids, every internal link and anchor resolving (the docs included), every link into the FrankenSim repository naming a file or folder committed at HEAD (and a line it has, for a `#L…` link), every address the home page has ever given a part of itself (an id may move to another chapter, never disappear), the share tags, every address the old site served, nothing written, served or redirected under a sub-site's path, the docs indexed for search and nothing else, the home page under its size budget, no `NaN`, `undefined`, `Infinity` or `[object …]` printed on the home page or in the figures' data, every redirect, content type and cache lifetime in `worker.js` answering as listed below (`HEAD` included), and no file it wrote naming a private project or the Wright Flyer, or carrying a path on this machine. It runs the Worker's own `fetch` against the built folder, through the same stand-in for Workers static assets that `src/serve.ts` uses. It warns, without stopping, when FrankenSim's HEAD is not on the branch it tracks (as last fetched): GitHub then has neither the commit the footer links to nor the files added since, so push FrankenSim, or build from a pushed commit, before a deploy.
+`src/check.ts` requires one `h1` per page, unique ids, every internal link and anchor resolving (the docs included), every link into the FrankenSim repository naming a file or folder committed at HEAD (and a line it has, for a `#L…` link), every address the home page has ever given a part of itself (an id may move to another chapter, never disappear), the share tags on every page and chapter address (`og:title`, `og:description`, `og:url`, `og:image` absolute with its own content hash, its type, width, height and alt text, `twitter:card` as `summary_large_image`, `twitter:image` pointing at the 1200 × 600 twin, and its alt text, each image in `out/`, of its declared size and under 150 KB), each chapter's address (in the home page's order, clear of every sub-site's path, landing on its chapter, answered with and without its slash), every address the old site served, nothing written, served or redirected under a sub-site's path, the docs indexed for search and nothing else, the home page under its size budget, no `NaN`, `undefined`, `Infinity` or `[object …]` printed on the home page or in the figures' data, every redirect, content type and cache lifetime in `worker.js` answering as listed below (`HEAD` included), and no file it wrote naming a private project or the Wright Flyer, or carrying a path on this machine. It runs the Worker's own `fetch` against the built folder, through the same stand-in for Workers static assets that `src/serve.ts` uses. It warns, without stopping, when FrankenSim's HEAD is not on the branch it tracks (as last fetched): GitHub then has neither the commit the footer links to nor the files added since, so push FrankenSim, or build from a pushed commit, before a deploy.
 
 The build never removes files. It overwrites what it writes and reports what an earlier build left in `out/`; start from an empty folder before a deploy.
 
@@ -85,7 +92,9 @@ Results the receipt does not record are labelled on their tile by origin (README
 | `src/fsim.ts` | The `.fsim` highlighter |
 | `src/assets.ts` | The posters' and the listening pairs' content-hashed addresses |
 | `static/` | The shared stylesheet and script, the icons |
-| `media/legacy/` | The old site's share images and icon, fetched once, served at their old addresses |
+| `src/cards.ts`, `src/stills.ts` | The share cards' drawings, and the script that photographs them |
+| `media/share/` | The share cards, the old addresses' PNGs (`opengraph-image.png`, `twitter-image.png`, `icon.png`) and `manifest.json` |
+| `media/legacy/` | The old site's share images and icon, fetched once: the issue graph's cards, and the fallback before the first photographs |
 
 The issue viewer (`/beads/`) and the fs-wasm engine (`/fs-wasm/`) are copied from the repository's `public/` folder.
 
@@ -112,7 +121,7 @@ Published under `/engine/`: `fs_runtime_wasm_bg.<hash>.wasm` (5.86 MB, about 1.4
 | Request | Answer |
 | --- | --- |
 | `/architecture` | 301 to `/#shared` |
-| `/kernel` | 301 to `/#kernel` |
+| `/physics`, `/kernel` … each chapter's id | its share page, as at `/kernel/` (which lands the reader on `/#kernel`) |
 | `/epistemics` | 301 to `/#evidence` |
 | `/e2e` | 301 to `/#gallery` |
 | `/flagships`, `/lab` | 301 to `/#machines` |
@@ -122,7 +131,7 @@ Published under `/engine/`: `fs_runtime_wasm_bg.<hash>.wasm` (5.86 MB, about 1.4
 | `/kitchen`, `/kitchen-tests` | 302 to `/kitchen-lab/` |
 | `/chronometer?…` and the six other sub-site paths with a query | 301 to `/<path>/?…` |
 | `/beads`, `/beads/issues`, `/beads/insights` | the issue viewer's page |
-| `/opengraph-image`, `/twitter-image`, `/icon`, `/beads/graph/*-image` | served as `image/png` |
+| `/opengraph-image`, `/twitter-image`, `/icon`, `/beads/graph/*-image` | served as `image/png`: the home page's cards (1200 × 630 and 1200 × 600) and the mark at 32 px, as PNGs; the issue graph's old cards |
 | `*.wasm` | served as `application/wasm` |
 
 Files under `/assets/`, and the engine's files under `/engine/` but its `BUILD.json`, carry a content hash and are cached for a year; fonts for a week; a 404 is never cached, and a 304 (which may revalidate a stored 404) keeps the lifetime the browser already holds. Deploying is a separate, deliberate step (`bunx wrangler deploy` after a clean build).

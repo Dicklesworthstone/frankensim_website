@@ -4,8 +4,8 @@
 .pt-art {
   padding: 0.85rem 1rem 0.95rem;
 }
-/* table.pt: the fin chart's points (validated.css) are g.pt. */
-table.pt {
+/* .pt is the ports table alone (with .pt-art, .pt-c and .pt-ok); the fin chart's points are .fins-pt. */
+.pt {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.8rem;
@@ -67,7 +67,7 @@ table.pt {
 /* Compact where the picture is narrow: a phone, and the side column from 1000 px until it is wide enough for the
    table on one line per row. */
 @media (max-width: 479px), (min-width: 1000px) and (max-width: 1279px) {
-  table.pt {
+  .pt {
     font-size: 0.72rem;
   }
   .pt tbody th,
@@ -314,8 +314,10 @@ table.pt {
     align-items: center;
   }
 }
+/* Two drawings (src/chapters/kernel.ts): the wide one from 700 px, the narrow one below. The box takes the shown
+   drawing's proportions from the first paint, so neither a mount nor a pick changes its height. */
 .rt-plot {
-  aspect-ratio: 760 / 250;
+  aspect-ratio: 760 / 252;
   border-radius: 0.8rem;
   outline-offset: 4px;
 }
@@ -328,6 +330,23 @@ table.pt {
   height: 100%;
   overflow: visible;
 }
+.rt-sn {
+  display: none;
+}
+@media (max-width: 699px) {
+  .rt-plot {
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
+    aspect-ratio: 300 / 262;
+  }
+  .rt-sw {
+    display: none;
+  }
+  .rt-sn {
+    display: block;
+  }
+}
 .rt-g line {
   stroke: var(--line);
 }
@@ -335,8 +354,28 @@ table.pt {
   font: 500 11px/1 var(--mono);
   fill: var(--faint);
 }
+.rt-br {
+  fill: none;
+  stroke: var(--line-3);
+  stroke-width: 1;
+}
 .rt-lab {
   font: 650 11.5px/1 var(--sans);
+}
+/* Where the wide drawing is shown small (578 to 880 px wide, from 700 px and in the side column from 1000 px), its
+   type is set larger in its own units, so it reads at 10.5 px or more. */
+@media (min-width: 700px) and (max-width: 1279px) {
+  .rt-sw .rt-g text,
+  .rt-sw .rt-lab {
+    font-size: 14.5px;
+  }
+}
+/* The narrow drawing is 300 units wide and shown 290 to 450 px wide: its type reads at 11 px or more. */
+.rt-sn .rt-g text {
+  font-size: 12px;
+}
+.rt-sn .rt-lab {
+  font-size: 12.5px;
 }
 .rt-lab.w {
   fill: #fbbf24;
@@ -381,21 +420,13 @@ table.pt {
 .rt-p.on .rt-c {
   r: 6.5px;
 }
-@media (max-width: 699px) {
-  .rt-g text {
-    font-size: 21px;
-  }
-  .rt-lab {
-    font-size: 21px;
-  }
-  .rt-w,
-  .rt-c {
-    r: 8px;
-  }
-  .rt-p.on .rt-w,
-  .rt-p.on .rt-c {
-    r: 11px;
-  }
+.rt-sn .rt-w,
+.rt-sn .rt-c {
+  r: 5px;
+}
+.rt-sn .rt-p.on .rt-w,
+.rt-sn .rt-p.on .rt-c {
+  r: 7px;
 }
 .rt-ro {
   padding: 0.95rem 1.05rem;

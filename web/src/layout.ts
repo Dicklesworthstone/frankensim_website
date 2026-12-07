@@ -41,8 +41,15 @@ export interface Shell {
   head?: string;
   /** A solid header from the first pixel, for pages without a hero. */
   solid?: boolean;
-  /** The page's share card and what it shows. */
+  /**
+   * The page's share cards and what they show: `src` the 1200 × 630 card (Open Graph), `wide` its 1200 × 600 twin
+   * (Twitter), both site paths with a content hash (`?v=`), made absolute on `host` in the tags.
+   */
   share: { src: string; wide?: string; alt: string; type?: string };
+  /** The canonical address, when it is not the page's own (a chapter's share page is the home page). */
+  canonical?: string;
+  /** Markup at the very end of the body, after the footer. */
+  tail?: string;
   version: (file: string) => string;
 }
 
@@ -81,11 +88,11 @@ const find = `<a class="find" href="/search/" data-palette aria-label="Search th
 export function shell(o: Shell) {
   const description = o.description || DESCRIPTION;
   const full = o.path === "/" ? o.title : `${o.title} · FrankenSim`;
-  const where = o.path === "/404/" ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${origin + o.path}">`;
+  const where = o.path === "/404/" ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${origin + (o.canonical ?? o.path)}">`;
   const type = o.share.type ?? "image/jpeg";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#04090d"><title>${escape(full)}</title><meta name="description" content="${escape(description)}">${where}<meta property="og:type" content="website"><meta property="og:site_name" content="FrankenSim"><meta property="og:title" content="${escape(full)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${host + o.path}"><meta property="og:image" content="${host + o.share.src}"><meta property="og:image:type" content="${type}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${escape(o.share.alt)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escape(full)}"><meta name="twitter:description" content="${escape(description)}"><meta name="twitter:image" content="${host + (o.share.wide ?? o.share.src)}"><meta name="twitter:image:alt" content="${escape(o.share.alt)}"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">${fonts(o.body)}<link rel="stylesheet" href="${o.version("/site.css")}">${o.head ?? ""}<script type="module" src="${o.version("/site.js")}"></script></head>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#04090d"><title>${escape(full)}</title><meta name="description" content="${escape(description)}">${where}<meta property="og:type" content="website"><meta property="og:site_name" content="FrankenSim"><meta property="og:title" content="${escape(full)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${host + o.path}"><meta property="og:image" content="${host + o.share.src}"><meta property="og:image:type" content="${type}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${escape(o.share.alt)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${host + (o.share.wide ?? o.share.src)}"><meta name="twitter:image:alt" content="${escape(o.share.alt)}"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">${fonts(o.body)}<link rel="stylesheet" href="${o.version("/site.css")}">${o.head ?? ""}<script type="module" src="${o.version("/site.js")}"></script></head>
 <body${o.solid ? ' class="solid"' : ""}><a class="skip" href="#main">Skip to content</a><header class="top"><div class="bar"><a href="/" class="brand" aria-label="FrankenSim, home">${markSvg("mk-top")}<span>FrankenSim</span></a><nav class="chapters" aria-label="${o.nav ? "Chapters" : "Site"}">${o.nav ?? site(o.path)}</nav><div class="tools">${find}${o.nav ? '<a class="btn sm ghost docs-link" href="/docs/">Docs</a><a class="btn sm ghost tracker-link" href="/beads/">Tracker</a>' : ""}<a class="btn go sm" href="${repo}">GitHub${icon("out")}</a><details class="menu"><summary aria-label="Menu">${icon("menu")}</summary><nav aria-label="Menu">${o.nav ? o.nav + site("") : site(o.path)}<a class="btn go" href="${repo}">GitHub${icon("out")}</a></nav></details></div></div><span class="progress" aria-hidden="true"><i></i></span></header>
-<main id="main">${o.body}</main>${footer()}</body></html>`;
+<main id="main">${o.body}</main>${footer()}${o.tail ?? ""}</body></html>`;
 }
 
 /** The footer's columns: a heading and its links. */

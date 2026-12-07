@@ -4,7 +4,7 @@
  */
 import { activity, beads, capabilities, counts, crates, crateTests, edges, family, history, layerInfo, workspace, xtaskDoc } from "../data";
 import { hash } from "../assets";
-import { blob, escape, repo } from "../layout";
+import { blob, escape, repo, tree } from "../layout";
 import { chapterClose, chapterOpen, embed, figure, grouped, icon, section, tabList, tabPanel, type Chapter } from "../parts";
 
 /* ---------- The crates, as the atlas draws them ---------- */
@@ -144,7 +144,7 @@ const atlasFigure = () => {
     how: `Every manifest in ${"`"}doc-facts-inventory.json${"`"} at this commit: each crate's layer is its ${"`"}[package.metadata.frankensim] layer${"`"}, its line is the first sentence of its Cargo.toml ${"`"}description${"`"}, its tests are ${"`"}#[test]${"`"} lines under its folder, and its users are the crates that list it under ${"`"}[dependencies]${"`"}. The layer names and roles are AGENTS.md's.`,
     body: `${tabList({ id: "at", label: "Colour the crates by", tabs: [["tests", "Tests"], ["used", "Used by"]], panel: () => "at-panel-plot" })}
 <div class="at" data-mode="tests" ${tabPanel("at", "plot", "tests", false)}><div class="at-plot" tabindex="0" role="group" aria-label="The crate atlas: ${workspace.crates} crates by layer. Arrow keys move between crates; each is read out beside the drawing." aria-describedby="at-ro">${wide.svg}${narrow.svg}</div>
-<div class="at-side"><div class="at-ro" id="at-ro" aria-live="polite"><p class="at-name"><b data-k="name">${escape(s.name)}</b></p><p class="at-layer" data-k="layer">${escape(`${s.layer} · ${layerOf(s).name}`)}</p><p class="at-desc" data-k="desc">${escape(brief(s.description))}</p><dl class="at-nums"><div><dt>tests</dt><dd data-k="tests">${grouped(tests(s))}</dd></div><div><dt>uses</dt><dd data-k="uses">${s.fsDeps.length}</dd></div><div><dt>used by</dt><dd data-k="used">${usedBy.get(s.name) ?? 0}</dd></div></dl><p class="at-links"><a class="txt" data-k-src href="${blob(`${s.dir}/src`).replace("/blob/", "/tree/")}">Source</a><a class="txt" data-k-contract href="${blob(`${s.dir}/CONTRACT.md`)}">CONTRACT.md</a><a class="txt" data-k-docs href="/docs/crates/#${escape(s.name)}">In the docs</a></p></div>${legend("tests")}${legend("used")}</div></div>
+<div class="at-side"><div class="at-ro" id="at-ro" aria-live="polite"><p class="at-name"><b data-k="name">${escape(s.name)}</b></p><p class="at-layer" data-k="layer">${escape(`${s.layer} · ${layerOf(s).name}`)}</p><p class="at-desc" data-k="desc">${escape(brief(s.description))}</p><dl class="at-nums"><div><dt>tests</dt><dd data-k="tests">${grouped(tests(s))}</dd></div><div><dt>uses</dt><dd data-k="uses">${s.fsDeps.length}</dd></div><div><dt>used by</dt><dd data-k="used">${usedBy.get(s.name) ?? 0}</dd></div></dl><p class="at-links"><a class="txt" data-k-src href="${tree(`${s.dir}/src`)}">Source</a><a class="txt" data-k-contract href="${s.contract ? blob(`${s.dir}/CONTRACT.md`) : tree(s.dir)}"${s.contract ? "" : ' style="visibility:hidden" tabindex="-1" aria-hidden="true"'}>CONTRACT.md</a><a class="txt" data-k-docs href="/docs/crates/#${escape(s.name)}">In the docs</a></p></div>${legend("tests")}${legend("used")}</div></div>
 ${embed("atlas", { src: atlasFile.url, start, w: wide.layout, n: narrow.layout })}`,
   });
 };
@@ -156,8 +156,9 @@ export const atlasFile = (() => {
   const text = JSON.stringify({
     repo,
     layers: Object.fromEntries(byLayer.map((l) => [l.id, l.name])),
-    // Compact: [name, layer, first sentence, tests, uses, used by].
-    crates: order.map((c) => [c.name, c.layer, brief(c.description), tests(c), c.fsDeps.length, usedBy.get(c.name) ?? 0]),
+    // Compact: [name, layer, first sentence, tests, uses, used by, source folder, CONTRACT.md or ""]. The links come
+    // from the build (layout.ts), which knows each crate's folder and what GitHub has.
+    crates: order.map((c) => [c.name, c.layer, brief(c.description), tests(c), c.fsDeps.length, usedBy.get(c.name) ?? 0, tree(`${c.dir}/src`), c.contract ? blob(`${c.dir}/CONTRACT.md`) : ""]),
   });
   return { text, url: `/assets/atlas.${hash(text)}.json` };
 })();

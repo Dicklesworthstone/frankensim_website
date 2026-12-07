@@ -9,7 +9,8 @@
     "test": "tsc --noEmit -p .",
     "dev": "bun run build && bun src/serve.ts",
     "serve": "bun src/serve.ts",
-    "posters": "bun src/posters.ts"
+    "posters": "bun src/posters.ts",
+    "stills": "bun src/stills.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.2.8",
@@ -18,10 +19,13 @@
     "markdown-it": "15.0.3"
   },
   "devDependencies": {
+    "@expo-google-fonts/jetbrains-mono": "0.4.1",
     "@types/bun": "1.4.5",
     "@types/markdown-it": "14.1.2",
+    "inter-ui": "4.1.1",
     "pagefind": "1.6.0",
     "playwright-core": "1.65.1",
+    "subset-font": "2.10.0",
     "typescript": "5.9.3",
     "wrangler": "4.166.0"
   }

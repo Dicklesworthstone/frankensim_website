@@ -99,7 +99,7 @@ const finsFigure = () => {
       const top = yn(p.measured * (1 + p.envelope));
       const bot = yn(p.measured * (1 - p.envelope));
       const r = readout(i);
-      return `<g class="pt${i === worst ? " on" : ""}" tabindex="0" role="button" aria-pressed="${i === worst}" data-i="${i}" aria-label="${pct(p.err, 1)} error at Re ${r.re}: measured ${r.measured}, computed ${r.computed}, inside a ${r.env} envelope"><rect class="env" x="${f2(x - 11)}" y="${f2(top)}" width="22" height="${f2(bot - top)}" rx="5"/><line class="meas" x1="${f2(x - 15)}" x2="${f2(x + 15)}" y1="${f2(yn(p.measured))}" y2="${f2(yn(p.measured))}"/><circle class="comp" cx="${f2(x)}" cy="${f2(yn(p.computed))}" r="7"/><text class="pe" x="${f2(x + 16)}" y="${f2(yn(p.computed) - 10)}">${pct(p.err, 1)}</text><rect class="hit" x="${f2(x - 40)}" y="${Y1}" width="80" height="${Y0 - Y1}"/></g>`;
+      return `<g class="fins-pt${i === worst ? " on" : ""}" tabindex="0" role="button" aria-pressed="${i === worst}" data-i="${i}" aria-label="${pct(p.err, 1)} error at Re ${r.re}: measured ${r.measured}, computed ${r.computed}, inside a ${r.env} envelope"><rect class="env" x="${f2(x - 11)}" y="${f2(top)}" width="22" height="${f2(bot - top)}" rx="5"/><line class="meas" x1="${f2(x - 15)}" x2="${f2(x + 15)}" y1="${f2(yn(p.measured))}" y2="${f2(yn(p.measured))}"/><circle class="comp" cx="${f2(x)}" cy="${f2(yn(p.computed))}" r="7"/><text class="pe" x="${f2(x + 16)}" y="${f2(yn(p.computed) - 10)}">${pct(p.err, 1)}</text><rect class="hit" x="${f2(x - 40)}" y="${Y1}" width="80" height="${Y0 - Y1}"/></g>`;
     })
     .join("");
   const r = readout(worst);

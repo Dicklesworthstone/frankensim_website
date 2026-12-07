@@ -3,16 +3,23 @@
 // arrives here; this Worker never serves or redirects anything inside them. It does four things:
 // 1. sends the old site's pages to their new homes;
 // 2. sends a sub-site's bare path with a query (/chronometer?x=1, which no sub-site route matches) to its folder;
-// 3. answers the issue viewer's entry paths with the viewer's page;
+// 3. answers the issue viewer's entry paths with the viewer's page, and a chapter's address without its slash
+//    (/kernel) with the chapter's share page (/kernel/);
 // 4. gives files without an extension (the share images) and the WebAssembly their types, and sets cache lifetimes.
 
 /** The seven sub-sites, each served by its own Worker. */
 export const SUBSITES = ["chronometer", "turbine", "kitchen-lab", "instrument-tests", "music", "music-plan", "wright-flyer"];
 
+/**
+ * The home page's chapters, each with its own address to share (/<id>/, written by the build: the home page with the
+ * chapter's title and share cards, which lands the reader on /#<id>). The old site's /kernel now answers here too,
+ * so a link preview of it shows chapter 03 rather than following a redirect to the home page's tags.
+ */
+export const CHAPTERS = ["physics", "shared", "kernel", "describe", "computed", "validated", "bits", "world", "rust"];
+
 /** The old site's pages, and where each now lives. `permanent` ones are 301; the rest may move again (302). */
 export const MOVED = {
   "/architecture": ["/#shared", true],
-  "/kernel": ["/#kernel", true],
   "/epistemics": ["/#evidence", true],
   "/flagships": ["/#machines", true],
   "/e2e": ["/#gallery", true],
@@ -48,6 +55,11 @@ export default {
 
     if (VIEWER.has(path) && (request.method === "GET" || request.method === "HEAD")) {
       const page = await env.ASSETS.fetch(new Request(new URL("/beads/", url), request));
+      return new Response(page.body, page);
+    }
+    // /kernel as well as /kernel/: the same page, with no redirect between (a preview reads its tags either way).
+    if (url.pathname.length > 1 && CHAPTERS.includes(url.pathname.slice(1)) && (request.method === "GET" || request.method === "HEAD")) {
+      const page = await env.ASSETS.fetch(new Request(new URL(`${url.pathname}/${url.search}`, url), request));
       return new Response(page.body, page);
     }
 

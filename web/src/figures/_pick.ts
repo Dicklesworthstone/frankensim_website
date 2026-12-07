@@ -25,8 +25,9 @@ export function pick(o: {
   light?: (i: number) => number[];
   /** Go back to the start when the pointer leaves the drawing. */
   reset?: boolean;
-  /** Called after each pick, with the item shown (-1: the summary). */
-  after?: (i: number) => void;
+  /** Called after each pick, with the item shown (-1: the summary) and whether the pick was deliberate (a key, a tap
+   * or a click, which the live region speaks) or a mouse merely passing over the drawing (silent). */
+  after?: (i: number, deliberate: boolean) => void;
 }) {
   const byIndex = new Map<number, Element[]>();
   for (const el of o.items) {
@@ -58,7 +59,7 @@ export function pick(o: {
     }
     for (const f of colours) f.style.setProperty("--c", row[f.dataset.kc!] ?? "");
     for (const f of widths) f.style.setProperty("--w", row[f.dataset.kw!] ?? "0%");
-    o.after?.(i);
+    o.after?.(i, speak);
   };
   // The first view is the build's: written silently.
   show(o.start, false);

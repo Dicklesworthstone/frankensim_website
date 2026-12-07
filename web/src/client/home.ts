@@ -106,3 +106,46 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
     }
   });
 }
+
+// A chapter's Share link (parts.ts): the system's share sheet where the browser has one, or else the chapter's own
+// address copied, with "Copied" on the link and in a status line a screen reader announces. Only a click runs this;
+// the link's address, /<id>/, is what a link preview reads, and without either it is followed like any link.
+const shares = document.querySelectorAll<HTMLAnchorElement>("a[data-share]");
+if (shares.length) {
+  // One status line for every Share link, made now (visually hidden, out of the flow) so it is in place before it speaks.
+  const status = document.createElement("p");
+  status.className = "sr";
+  status.setAttribute("role", "status");
+  document.body.append(status);
+  let shown = 0;
+  for (const a of shares) {
+    a.addEventListener("click", async (event) => {
+      event.preventDefault();
+      const url = a.href;
+      const id = new URL(url).pathname.replaceAll("/", "");
+      const title = document.getElementById(`${id}-title`)?.textContent?.replace(/[.:]$/, "");
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: title ? `${title} · FrankenSim` : document.title, url });
+          return;
+        } catch (error) {
+          if ((error as DOMException).name === "AbortError") return; // the reader closed the sheet
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        location.href = url;
+        return;
+      }
+      for (const b of shares) delete b.dataset.done;
+      a.dataset.done = "";
+      status.textContent = `Link to the chapter copied: ${url}`;
+      clearTimeout(shown);
+      shown = window.setTimeout(() => {
+        delete a.dataset.done;
+        status.textContent = "";
+      }, 1800);
+    });
+  }
+}

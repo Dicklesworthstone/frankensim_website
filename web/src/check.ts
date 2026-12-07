@@ -6,10 +6,12 @@
  * this machine.
  */
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import worker, { MOVED, SUBSITES } from "../worker.js";
+import worker, { CHAPTERS, MOVED, SUBSITES } from "../worker.js";
+import { hash } from "./assets";
+import { cardKey, cards as shareCards, SHARE_DIR } from "./cards";
 import { fsimDir, show, trackedPaths } from "./data";
 import { host, origin } from "./layout";
 import { assets } from "./serve";
@@ -24,9 +26,59 @@ for (const f of built) {
   for (const s of SUBSITES) assert(!f.startsWith(`${s}/`) && f !== s && !f.startsWith(`${s}.`), `The build wrote ${f}, under /${s}/, which belongs to that site's own Worker`);
 }
 
+/* ---------- Share images ---------- */
+/** An image's pixel size, read from its header: a PNG's IHDR, or a JPEG's start-of-frame. */
+function dimensions(bytes: Uint8Array): { type: string; width: number; height: number } {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return { type: "image/png", width: v.getUint32(16), height: v.getUint32(20) };
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    for (let i = 2; i + 9 < bytes.length; ) {
+      if (bytes[i] !== 0xff) break;
+      const marker = bytes[i + 1]!;
+      const length = v.getUint16(i + 2);
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return { type: "image/jpeg", width: v.getUint16(i + 7), height: v.getUint16(i + 5) };
+      i += 2 + length;
+    }
+  }
+  return { type: "unknown", width: 0, height: 0 };
+}
+/** Share images are at most this heavy: link previews fetch them on every share. */
+const SHARE_BYTES = 150_000;
+/**
+ * A page's share tags: title, description and address; the Open Graph card (absolute, on this host, with a `?v=`
+ * that is the file's own hash, 1200 × 630, its type, size and alt text all declared), and Twitter's large card pointing
+ * at the 1200 × 600 twin with its own alt text (X reads the title and description from the Open Graph tags, so the
+ * page does not repeat them). Each image must be in out/, of the declared type and size, and light.
+ */
+function shareTags(url: string, meta: Map<string, string>) {
+  for (const key of ["description", "og:title", "og:description", "og:url", "og:image", "og:image:type", "og:image:width", "og:image:height", "og:image:alt", "twitter:card", "twitter:image", "twitter:image:alt"]) {
+    assert(meta.get(key), `${url} has no ${key}`);
+  }
+  assert.equal(meta.get("twitter:card"), "summary_large_image", `${url}'s twitter:card is not summary_large_image`);
+  assert.equal(meta.get("og:image:width"), "1200", `${url}'s og:image:width is not 1200`);
+  assert.equal(meta.get("og:image:height"), "630", `${url}'s og:image:height is not 630`);
+  assert.notEqual(meta.get("og:image"), meta.get("twitter:image"), `${url}'s twitter:image is the Open Graph card, not its 1200 × 600 twin`);
+  for (const [key, height] of [["og:image", 630], ["twitter:image", 600]] as const) {
+    const at = meta.get(key)!;
+    assert(at.startsWith(`${host}/`), `${url}'s ${key} is not an absolute address on ${host}: ${at}`);
+    const u = new URL(at);
+    const file = join(out, decodeURIComponent(u.pathname));
+    assert(existsSync(file) && statSync(file).isFile(), `${url}'s ${key} names ${u.pathname}, which is not in ${out}`);
+    const bytes = readFileSync(file);
+    assert(bytes.length > 0, `${url}'s ${key} is an empty file`);
+    assert(bytes.length <= SHARE_BYTES, `${url}'s ${key} is ${bytes.length} bytes, over ${SHARE_BYTES}`);
+    assert.equal(u.searchParams.get("v"), hash(bytes), `${url}'s ${key} carries ?v=${u.searchParams.get("v")}, not its file's hash`);
+    const d = dimensions(bytes);
+    assert.equal(`${d.width}x${d.height}`, `1200x${height}`, `${url}'s ${key} is ${d.width} × ${d.height}, not 1200 × ${height}`);
+    if (key === "og:image") assert.equal(meta.get("og:image:type"), d.type, `${url}'s og:image:type says ${meta.get("og:image:type")}, the file is ${d.type}`);
+  }
+}
+
 /* ---------- Pages ---------- */
 // The pages this site writes; the issue viewer under /beads/ is its own bundle and is checked for its share tags only.
 const pages = new Map<string, { links: Set<string>; ids: Set<string> }>();
+/** Each page's share tags and canonical address, for the chapter pages' checks below. */
+const heads = new Map<string, { meta: Map<string, string>; canonical: string }>();
 // The home page, the 404 page, the docs and the search page: every HTML file the build wrote outside the bundles it
 // copies (/beads/, /fs-wasm/).
 const ours = [...built].filter((f) => f.endsWith(".html") && !f.startsWith("beads/") && !f.startsWith("fs-wasm/")).sort();
@@ -36,6 +88,7 @@ for (const path of ours) {
   const links = new Set<string>();
   const ids = new Set<string>();
   const cards = new Map<string, string>();
+  let canonical = "";
   let titles = 0;
   await new HTMLRewriter()
     .on("[id]", {
@@ -63,7 +116,14 @@ for (const path of ours) {
     })
     .on("meta[property], meta[name]", {
       element(el) {
-        cards.set((el.getAttribute("property") ?? el.getAttribute("name"))!, el.getAttribute("content") ?? "");
+        const key = (el.getAttribute("property") ?? el.getAttribute("name"))!;
+        assert(!cards.has(key), `${url} repeats the meta tag ${key}`);
+        cards.set(key, el.getAttribute("content") ?? "");
+      },
+    })
+    .on('link[rel="canonical"]', {
+      element(el) {
+        canonical = el.getAttribute("href") ?? "";
       },
     })
     .on("h1", {
@@ -74,15 +134,52 @@ for (const path of ours) {
     .transform(new Response(Bun.file(join(out, path))))
     .text();
   assert.equal(titles, 1, `${url} needs exactly one h1`);
-  for (const key of ["description", "og:title", "og:description", "og:image", "og:image:alt", "twitter:card", "twitter:image", "twitter:image:alt"]) {
-    assert(cards.get(key), `${url} has no ${key}`);
-  }
-  for (const key of ["og:image", "twitter:image"]) {
-    const file = join(out, new URL(cards.get(key)!).pathname);
-    assert(cards.get(key)!.startsWith(host), `${url}'s ${key} is not on ${host}`);
-    assert(existsSync(file) && readFileSync(file).subarray(1, 4).toString() === "PNG", `${url}'s ${key} is not a PNG in out/`);
-  }
+  shareTags(url, cards);
+  if (url !== "/404.html") assert.equal(cards.get("og:url"), `${host}${url}`, `${url}'s og:url is ${cards.get("og:url")}`);
   pages.set(url, { links, ids });
+  heads.set(url, { meta: cards, canonical });
+}
+
+/* ---------- The share cards ---------- */
+// Every page has a card of its own (the 404 page shares the home page's), and each card's photograph is of the drawing
+// the build makes now: a card whose words or numbers changed since `bun run stills` ran is reported, without stopping
+// the build (the photographs need Chrome, which a build does not).
+{
+  const own = new Map(shareCards.flatMap((c) => c.pages.map((p) => [p, c.id] as const)));
+  for (const url of pages.keys()) {
+    const path = url === "/404.html" ? "/404/" : url;
+    const id = own.get(path);
+    assert(id, `${url} has no share card of its own in src/cards.ts`);
+    const { meta } = heads.get(url)!;
+    assert(new URL(meta.get("og:image")!).pathname === `/media/share/${id}.jpg`, `${url} shares ${meta.get("og:image")}, not its own card ${id}.jpg (run bun run stills)`);
+    assert(new URL(meta.get("twitter:image")!).pathname === `/media/share/${id}-wide.jpg`, `${url}'s twitter:image is not ${id}-wide.jpg`);
+  }
+  const manifest = JSON.parse(readFileSync(join(SHARE_DIR, "manifest.json"), "utf8")) as Record<string, string>;
+  const stale = shareCards.filter((c) => manifest[c.id] !== cardKey(c)).map((c) => c.id);
+  if (stale.length) console.warn(`WARNING: these share cards were photographed from an older drawing: ${stale.join(", ")}. Run \`bun run stills\` and build again.`);
+}
+
+/* ---------- Each chapter's own address ---------- */
+// /<id>/ for every chapter of the home page, in its order; none under a sub-site's path or the old site's redirects.
+{
+  const homeHtml = readFileSync(join(out, "index.html"), "utf8");
+  const onPage = [...homeHtml.matchAll(/<div class="chapter" data-chapter="([\w-]+)"/g)].map((m) => m[1]!);
+  assert.deepEqual(CHAPTERS, onPage, `worker.js's CHAPTERS (${CHAPTERS.join(", ")}) are not the home page's chapters (${onPage.join(", ")})`);
+  for (const id of CHAPTERS) {
+    for (const s of SUBSITES) assert(id !== s && !id.startsWith(s) && !s.startsWith(id), `The chapter address /${id}/ is too close to /${s}/, which belongs to that site's own Worker`);
+    assert(!Object.hasOwn(MOVED, `/${id}`), `worker.js redirects /${id}, the chapter's own address`);
+    const page = heads.get(`/${id}/`);
+    assert(page, `The build did not write /${id}/`);
+    assert.equal(page.canonical, `${origin}/`, `/${id}/ is the home page; its canonical address must be ${origin}/`);
+    const html = readFileSync(join(out, id, "index.html"), "utf8");
+    assert(html.includes(`<script>history.replaceState(history.state,"","/"+location.search+"#${id}")</script>`) && html.trimEnd().endsWith(`<script>location.replace("#${id}")</script></body></html>`), `/${id}/ does not land its reader on /#${id}`);
+    assert(pages.get("/")!.ids.has(id), `/${id}/ lands on /#${id}, which the home page lacks`);
+    for (const p of [`/${id}`, `/${id}/`]) {
+      const r = await worker.fetch(new Request(origin + p), { ASSETS: { fetch: async (q: Request) => assets(q) } });
+      assert.equal(r.status, 200, `${p} answered ${r.status}`);
+      assert((await r.text()).includes(`<meta property="og:url" content="${host}/${id}/">`), `${p} is not chapter ${id}'s share page`);
+    }
+  }
 }
 
 /** Addresses served by another Worker: never checked against out/. */
@@ -115,6 +212,20 @@ const folders = new Set([...trackedPaths].flatMap((p) => p.split("/").slice(0, -
 const repoFiles = new Map<string, string[]>();
 const repoLinks = new Set<string>();
 for (const { links } of pages.values()) for (const l of links) if (REPO_LINK.test(l)) repoLinks.add(l);
+// The crate atlas sets its Source and CONTRACT.md links from its data file, so those links are checked here too.
+{
+  const atlas = readdirSync(join(out, "assets")).filter((f) => /^atlas\.[0-9a-f]+\.json$/.test(f));
+  assert.equal(atlas.length, 1, `Expected one atlas data file in assets/, found ${atlas.length}`);
+  const rows = (JSON.parse(readFileSync(join(out, "assets", atlas[0]!), "utf8")) as { crates: unknown[][] }).crates;
+  for (const r of rows) {
+    assert(typeof r[6] === "string" && REPO_LINK.test(r[6]), `The atlas's source link for ${r[0]} is not a repository link: ${r[6]}`);
+    repoLinks.add(r[6]);
+    if (r[7]) {
+      assert(typeof r[7] === "string" && REPO_LINK.test(r[7]), `The atlas's CONTRACT.md link for ${r[0]} is not a repository link: ${r[7]}`);
+      repoLinks.add(r[7]);
+    }
+  }
+}
 for (const l of repoLinks) {
   const [, kind, raw, line] = REPO_LINK.exec(l)!;
   const path = decodeURIComponent(raw!);
@@ -223,6 +334,12 @@ for (const p of ["/opengraph-image", "/twitter-image", "/icon", "/beads/graph/op
   const r = await ask(p);
   assert.equal(r.status, 200, `${p} answered ${r.status}`);
   assert.equal(r.headers.get("content-type"), "image/png", `${p} is served as ${r.headers.get("content-type")}`);
+}
+// The old site's three addresses carry the home page's cards and the mark, as the PNGs their type has always said.
+for (const [p, size] of [["opengraph-image", "1200x630"], ["twitter-image", "1200x600"], ["icon", "32x32"]] as const) {
+  const d = dimensions(readFileSync(join(out, p)));
+  assert.equal(d.type, "image/png", `/${p} is not a PNG`);
+  if (existsSync(join(SHARE_DIR, `${p}.png`))) assert.equal(`${d.width}x${d.height}`, size, `/${p} is ${d.width} × ${d.height}, not ${size}`);
 }
 const wasm = await ask("/fs-wasm/fs_wasm_bg.wasm");
 assert.equal(wasm.headers.get("content-type"), "application/wasm", "the fs-wasm engine is not served as application/wasm");

@@ -359,10 +359,11 @@
     font-size: 16px;
   }
 }
-/* The contact band's label: set like the sector labels, in the band's own colour, so it reads as the name of the
-   lighter band beside it rather than a stray note; it dims and lights with mechanics (src/figures/wheel.ts). */
+/* The contact band's label, "Contact & friction" (the readout's name for the band): set like the sector labels, a
+   step smaller, in the band's own colour, so it reads as the name of the lighter band beside it; it dims and lights
+   with mechanics (src/figures/wheel.ts). */
 .wh-svg .sl-sub {
-  font: 650 11.5px/1 var(--sans);
+  font: 650 12px/1 var(--sans);
   letter-spacing: -0.01em;
   fill: #93c5fd;
   pointer-events: none;
@@ -370,7 +371,7 @@
 }
 @media (max-width: 599px) {
   .wh-svg .sl-sub {
-    font-size: 16px;
+    font-size: 17px;
   }
 }
 [data-picked] .wh-svg .ch:not(.on) {

@@ -13,6 +13,13 @@ export default async function brake(el: HTMLElement) {
   const plots = run.querySelector<HTMLElement>(".bk-plots")!;
   const buttons = [...run.querySelectorAll<HTMLButtonElement>(".bk-ctl button[data-i]")];
   const rows = embedded<Row[]>(run, "brake-run");
+  // The run's numbers in a sentence, in a status line (a polite live region) that only a deliberate choice rewrites:
+  // a button, a key, a tap or a click on a curve. The mouse passing over a curve shows its numbers and says nothing.
+  const status = run.querySelector<HTMLElement>(".bk-say");
+  const say = (i: number) => {
+    const s = rows[i]?.say;
+    if (status && s && status.textContent !== s) status.textContent = s;
+  };
   let chosen = 0;
   const choose = pick({
     root: run,
@@ -20,12 +27,18 @@ export default async function brake(el: HTMLElement) {
     items: [...plots.querySelectorAll("[data-i]")],
     rows,
     start: 0,
-    after: (i) => {
+    after: (i, deliberate) => {
       chosen = i;
       for (const b of buttons) b.setAttribute("aria-pressed", String(Number(b.dataset.i) === i));
+      if (deliberate) say(i);
     },
   });
-  for (const b of buttons) b.addEventListener("click", () => choose(Number(b.dataset.i)));
+  // A button's click (or Enter, or Space) speaks even when the mouse has already shown that run by passing over it.
+  for (const b of buttons)
+    b.addEventListener("click", () => {
+      choose(Number(b.dataset.i));
+      say(Number(b.dataset.i));
+    });
   run.querySelector(".bk-ctl")!.addEventListener("keydown", (e) => {
     const k = (e as KeyboardEvent).key;
     const n = buttons.length;

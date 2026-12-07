@@ -8,7 +8,7 @@
 import { grid, type GridLayout } from "./_grid";
 import { tabs } from "./_tabs";
 
-type Row = [name: string, layer: string, line: string, tests: number, uses: number, usedBy: number];
+type Row = [name: string, layer: string, line: string, tests: number, uses: number, usedBy: number, srcUrl: string, contractUrl: string];
 interface Atlas {
   repo: string;
   layers: Record<string, string>;
@@ -26,15 +26,21 @@ export default function atlas(el: HTMLElement) {
   const show = (i: number) => {
     wanted = i;
     if (!rows) return;
-    const [name, layer, line, tests, uses, usedBy] = rows.crates[i]!;
+    const [name, layer, line, tests, uses, usedBy, srcUrl, contractUrl] = rows.crates[i]!;
     field("name").textContent = name;
     field("layer").textContent = `${layer} · ${rows.layers[layer] ?? ""}`;
     field("desc").textContent = line;
-    field("tests").textContent = tests.toLocaleString("en-US");
+    // Grouped by hand, as the build groups it: a first toLocaleString call loads locale data, a long task on a slow phone.
+    field("tests").textContent = String(tests).replace(/\B(?=(\d{3})+$)/g, ",");
     field("uses").textContent = String(uses);
     field("used").textContent = String(usedBy);
-    src.href = `${rows.repo}/tree/main/crates/${name}/src`;
-    contract.href = `${rows.repo}/blob/main/crates/${name}/CONTRACT.md`;
+    src.href = srcUrl;
+    // A crate without a CONTRACT.md keeps the link's place (no reflow) but hides it.
+    contract.href = contractUrl || srcUrl;
+    contract.style.visibility = contractUrl ? "" : "hidden";
+    if (contractUrl) contract.removeAttribute("tabindex");
+    else contract.tabIndex = -1;
+    contract.toggleAttribute("aria-hidden", !contractUrl);
     if (docs) docs.href = `/docs/crates/#${name}`;
   };
   fetch(data.src)

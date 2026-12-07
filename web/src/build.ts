@@ -11,10 +11,11 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { clips, hash, posters } from "./assets";
+import { cardFiles, SHARE_DIR, shareFor } from "./cards";
 import { atlasFile } from "./chapters/rust";
 import { docBody, docPages, docsIndex, searchPage } from "./docs";
 import { gallery, head, workspace } from "./data";
-import { home, homeNav } from "./home";
+import { chapters, home, homeNav } from "./home";
 import { DESCRIPTION, host, origin, shell, type Shell } from "./layout";
 import { engineFiles, engineManifest } from "./live";
 import { sharedData } from "./parts";
@@ -117,13 +118,9 @@ for (const file of bundle.outputs) {
 }
 
 /* ---------- Pages ---------- */
-// The share cards are the old site's, kept at their addresses until new ones are drawn.
-const SHARE: Shell["share"] = {
-  src: "/opengraph-image",
-  wide: "/twitter-image",
-  type: "image/png",
-  alt: "FrankenSim's share card: the cyan F tile and the name FrankenSim on a dark field.",
-};
+// Each page's share cards (src/cards.ts, photographed into media/share/ by src/stills.ts): the 1200 × 630 card for
+// Open Graph and its 1200 × 600 twin for Twitter, each at an address with its content hash.
+for (const name of cardFiles()) emit(`media/share/${name}.jpg`, readFileSync(join(SHARE_DIR, `${name}.jpg`)));
 // On a load of a link to a part of the page (/#gallery), the first paint waits until the page is parsed: the browser
 // scrolls to the target only when parsing ends, so an earlier paint would show the top of the page and then jump.
 // `#fsim-parsed` names no element, so the wait ends when parsing does. Browsers without `rel=expect` paint as before.
@@ -141,30 +138,53 @@ page({
   path: "/",
   title: "FrankenSim · One simulator for all of physics",
   description: DESCRIPTION,
-  share: SHARE,
+  share: shareFor("/"),
   nav: homeNav,
   head: `${homeHead}<meta name="fs-figdata" content="${figdataUrl}">`,
   body: homeBody,
 });
+// Each chapter's own address, /<id>/, to share it by: the home page itself, with the chapter's title, description and
+// share cards in its head, so that a link preview shows the chapter, whether or not the preview runs scripts. For a
+// reader, the first script in its head turns the address into /#<id> (the same history entry, so Back never lands on
+// it), and the last line of its body asks for that fragment, so the browser lands on the chapter as it does for a link
+// to /#<id> (the home page's own head then holds the first paint until the page is parsed). worker.js answers /<id> as
+// well. The canonical address is the home page's.
+const plain = (s: string) => s.replace(/[*«»`]/g, "").replace(/\s+/g, " ").trim();
+for (const c of chapters) {
+  page({
+    path: `/${c.id}/`,
+    title: plain(c.title).replace(/[.:]$/, ""),
+    description: plain(c.thesis),
+    canonical: "/",
+    share: shareFor(`/${c.id}/`),
+    nav: homeNav,
+    head: `<script>history.replaceState(history.state,"","/"+location.search+"#${c.id}")</script>${homeHead}<meta name="fs-figdata" content="${figdataUrl}">`,
+    body: homeBody,
+    tail: `<script>location.replace("#${c.id}")</script>`,
+  });
+}
 const missing = `<section class="missing"><div class="wrap"><p class="kick"><span class="joint on" aria-hidden="true"></span>404</p><h1 class="d2">This page is not on frankensim.org.</h1><p class="lede">It may have moved when the site was rebuilt. The physics, the kernel and the machines are a click away.</p><div class="cta"><a class="btn go" href="/">FrankenSim home</a><a class="btn" href="/#physics">Every physics</a><a class="btn" href="/#machines">The machines</a><a class="btn" href="/beads/">The tracker</a></div></div></section>`;
-emit("404.html", shell({ path: "/404/", title: "Page not found", share: SHARE, head: `<link rel="stylesheet" href="${homeCss}">`, solid: true, body: missing, version: asset }));
+emit("404.html", shell({ path: "/404/", title: "Page not found", share: shareFor("/404/"), head: `<link rel="stylesheet" href="${homeCss}">`, solid: true, body: missing, version: asset }));
 
 /* ---------- The docs (src/docs.ts), indexed by Pagefind at the end of this script ---------- */
 const docsCssText = readFileSync(join(root, "static/docs.css"), "utf8");
 const docsCss = `/assets/docs.${hash(docsCssText)}.css`;
 emit(docsCss, docsCssText);
 const docsHead = `<link rel="stylesheet" href="${docsCss}"><script type="module" src="${asset("/docs.js")}"></script>`;
-for (const d of docPages) page({ path: d.url, title: d.title, description: `${d.deck}.`, share: SHARE, head: docsHead, solid: true, body: docBody(d) });
-page({ path: "/docs/", title: "Docs", description: `FrankenSim's docs: describe a device, run it and read its evidence. ${docPages.length} searchable pages.`, share: SHARE, head: docsHead, solid: true, body: docsIndex });
-page({ path: "/search/", title: "Search the docs", description: "Search FrankenSim's docs.", share: SHARE, head: docsHead, solid: true, body: searchPage });
+for (const d of docPages) page({ path: d.url, title: d.title, description: `${d.deck}.`, share: shareFor(d.url), head: docsHead, solid: true, body: docBody(d) });
+page({ path: "/docs/", title: "Docs", description: `FrankenSim's docs: describe a device, run it and read its evidence. ${docPages.length} searchable pages.`, share: shareFor("/docs/"), head: docsHead, solid: true, body: docsIndex });
+page({ path: "/search/", title: "Search the docs", description: "Search FrankenSim's docs.", share: shareFor("/search/"), head: docsHead, solid: true, body: searchPage });
 
 /* ---------- Files ---------- */
 for (const f of readdirSync(join(root, "static"))) if (f !== "home.css" && f !== "docs.css") emit(f, readFileSync(join(root, "static", f)));
-// The share images and the icon of the old site, as image/png at the same addresses (worker.js sets the type).
+// The old site's share images and icon keep their addresses and their type (image/png, set by worker.js), now with the
+// home page's cards and the mark as src/stills.ts draws them (media/share/*.png); the old files (media/legacy/) stay as
+// the fallback until the first photographs exist.
 const legacy = join(root, "media/legacy");
-emit("opengraph-image", readFileSync(join(legacy, "opengraph-image.png")));
-emit("twitter-image", readFileSync(join(legacy, "twitter-image.png")));
-emit("icon", readFileSync(join(legacy, "icon.png")));
+const current = (name: string) => (existsSync(join(SHARE_DIR, name)) ? join(SHARE_DIR, name) : join(legacy, name));
+emit("opengraph-image", readFileSync(current("opengraph-image.png")));
+emit("twitter-image", readFileSync(current("twitter-image.png")));
+emit("icon", readFileSync(current("icon.png")));
 emit("beads/graph/opengraph-image", readFileSync(join(legacy, "beads-graph-opengraph-image.png")));
 emit("beads/graph/twitter-image", readFileSync(join(legacy, "beads-graph-twitter-image.png")));
 
@@ -195,6 +215,18 @@ for (const [font, file] of [
   ["serif-italic", "@fontsource/fraunces/files/fraunces-latin-600-italic.woff2"],
 ] as const) {
   emit(`fonts/${font}.woff2`, readFileSync(join(root, "node_modules", file)));
+}
+// The signs those files leave out (an arrow, ≤, √, ✓, superscript digits and minus, ₑ, ṁ), cut from the same
+// families by src/fonts.ts, which checks each cut holds them and that static/site.css declares them.
+{
+  const { cutFonts } = await import("./fonts");
+  const cuts = await cutFonts(root, readFileSync(join(root, "static/site.css"), "utf8"));
+  for (const c of cuts) emit(`fonts/${c.file}`, c.bytes);
+  // A cut must be in hand by the page's first layout, as every face is (src/layout.ts preloads them): one that
+  // arrives later makes the browser lay its text out again, a long task at load (rv5/loadcost3.log: 974 ms at 6x CPU).
+  const home = readFileSync(join(out, "index.html"), "utf8");
+  const late = cuts.filter((c) => !home.includes(`href="/fonts/${c.file}" as="font"`));
+  if (late.length) console.warn(`WARNING: the home page does not preload ${late.map((c) => `/fonts/${c.file}`).join(" and ")}: add the symbol cuts (src/fonts.ts CUTS) to the preloads in src/layout.ts fonts().`);
 }
 for (const [pkg, name] of [
   ["@fontsource-variable/inter", "inter"],

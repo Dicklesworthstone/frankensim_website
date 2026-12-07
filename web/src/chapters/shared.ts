@@ -188,8 +188,10 @@ const speedPlot = () => {
   const y = (v: number) => V.t + (1 - v / brake.v0) * (V.h - V.t - V.b);
   // Every other step is drawn (the curves are smooth at this scale), and the last.
   const kept = (r: (typeof brake.runs)[number]) => r.speed.map((v, k) => [k, v] as const).filter(([k]) => k % 2 === 0 || k === r.speed.length - 1);
+  // The first run (as written) is the figure's first pick: marked here, so the page shows it before its script
+  // mounts, without JavaScript and in print, exactly as after (src/figures/brake.ts starts on it too).
   const paths = brake.runs
-    .map((r, i) => `<path class="bk-c" data-i="${i}" style="--c:${HEAT[i]}" d="M${kept(r).map(([k, v]) => `${Math.round(x(k * brake.dt))} ${Math.round(y(v))}`).join("L")}"/>`)
+    .map((r, i) => `<path class="bk-c${i === 0 ? " on" : ""}" data-i="${i}" style="--c:${HEAT[i]}" d="M${kept(r).map(([k, v]) => `${Math.round(x(k * brake.dt))} ${Math.round(y(v))}`).join("L")}"/>`)
     .join("");
   // Gridlines every 10 m/s up to the entry speed, and a tick every 20 ms of the run: read from the file, not assumed.
   const grid = Array.from({ length: Math.floor(brake.v0 / 10) + 1 }, (_, k) => k * 10)
@@ -198,8 +200,23 @@ const speedPlot = () => {
   const xt = Array.from({ length: Math.floor(ms(brake.horizon) / 20) + 1 }, (_, k) => k * 20)
     .map((t) => `<text x="${f1(x(t / 1000))}" y="${V.h - 6}" text-anchor="middle">${t}</text>`)
     .join("");
-  const lim = `<line class="bk-lim" x1="${V.l}" x2="${V.w - V.r}" y1="${f1(y(brake.speedLimit))}" y2="${f1(y(brake.speedLimit))}"/><text class="bk-limt" x="${V.w - V.r}" y="${f1(y(brake.speedLimit) - 5)}" text-anchor="end">requirement: below ${brake.speedLimit} m/s</text>`;
-  return `<svg class="bk-plot" viewBox="0 0 ${V.w} ${V.h}" aria-hidden="true"><g class="bk-g">${grid}${xt}</g>${lim}${paths}</svg>`;
+  // The requirement: its dashed line under the curves, and its label as a key in the top right corner, drawn after
+  // the curves with a dark halo. Every run starts at the entry speed and slows, so that corner is empty; the build
+  // checks it (below), at the label's largest size (a phone's), so no curve runs through the words at any pick.
+  const lim = `<line class="bk-lim" x1="${V.l}" x2="${V.w - V.r}" y1="${f1(y(brake.speedLimit))}" y2="${f1(y(brake.speedLimit))}"/>`;
+  const key = { base: V.t + 22, right: V.w - V.r, swatch: 22, gap: 7 };
+  const label = `requirement: below ${brake.speedLimit} m/s`;
+  const keyText = `<g class="bk-key"><text class="bk-limt" x="${key.right - key.swatch - key.gap}" y="${key.base}" text-anchor="end">${escape(label)}</text><line class="bk-lim" x1="${key.right - key.swatch}" x2="${key.right}" y1="${key.base - 4}" y2="${key.base - 4}"/></g>`;
+  {
+    // The key's box at its phone size (shared.css: 19 units of JetBrains Mono, 0.6 em a character), with a margin.
+    const size = 19;
+    const left = key.right - key.swatch - key.gap - label.length * 0.6 * size - 6;
+    const bottom = key.base + 0.3 * size + 6;
+    for (const [i, r] of brake.runs.entries())
+      for (const [k, v] of r.speed.entries())
+        if (x(k * brake.dt) >= left && y(v) <= bottom) throw Error(`The brake's run ${i} (${r.start} K) passes under the requirement's key at ${ms(k * brake.dt)} ms: move the key in src/chapters/shared.ts`);
+  }
+  return `<svg class="bk-plot" viewBox="0 0 ${V.w} ${V.h}" aria-hidden="true"><g class="bk-g">${grid}${xt}</g>${lim}${paths}${keyText}</svg>`;
 };
 const sigmaPlot = () => {
   const x = (T: number) => S.l + ((T - S.lo) / (S.hi - S.lo)) * (S.w - S.l - S.r);
@@ -208,7 +225,7 @@ const sigmaPlot = () => {
   // σ = 1/ρₑ, with ρₑ interpolated linearly between the card's knots as the card does, every 20 K.
   const ts = Array.from({ length: 26 }, (_, k) => S.lo + (k / 25) * (S.hi - S.lo));
   const curve = `M${ts.map((T) => `${Math.round(x(T))} ${Math.round(y(sigmaAt(T)))}`).join("L")}`;
-  const marks = brake.runs.map((r, i) => `<circle class="bk-m" data-i="${i}" style="--c:${HEAT[i]}" cx="${f1(x(r.start))}" cy="${f1(y(sigmaAt(r.start)))}" r="5"/>`).join("");
+  const marks = brake.runs.map((r, i) => `<circle class="bk-m${i === 0 ? " on" : ""}" data-i="${i}" style="--c:${HEAT[i]}" cx="${f1(x(r.start))}" cy="${f1(y(sigmaAt(r.start)))}" r="5"/>`).join("");
   const grid = [0, 4, 8, 12]
     .filter((s) => s <= Math.ceil(top))
     .map((s) => `<line x1="${S.l}" x2="${S.w - S.r}" y1="${f1(y(s * 1e6))}" y2="${f1(y(s * 1e6))}"/><text x="${S.l - 6}" y="${f1(y(s * 1e6) + 4)}" text-anchor="end">${s}</text>`)
@@ -225,6 +242,8 @@ const runRow = (r: (typeof brake.runs)[number]) => ({
   res: `${sci(Math.abs(r.residual))} J`,
   sigma: `${(sigmaAt(r.start) / 1e6).toFixed(2)} MS/m`,
   digest: r.digest,
+  // What a screen reader hears when a run is chosen (the status line under the numbers, src/figures/brake.ts).
+  say: `Plate starts at ${Math.round(r.start)} K${r === run0 ? ", as written" : `, ${Math.round(r.start - run0.start)} K hotter`}: ${r.end.toFixed(2)} m/s after ${ms(brake.horizon)} ms, the plate warms by ${r.rise.toFixed(2)} K, ${r.dissipated.toFixed(1)} J of motion turned to heat, conductivity at the start ${(sigmaAt(r.start) / 1e6).toFixed(2)} MS/m.`,
 });
 const brakeFigure = () => {
   const fanRows = NODES.map((n) => ({ k: n.kind, name: n.name, v: n.value, says: n.says, src: n.cite ? at(n.cite) : `${brake.file.replace("examples/", "")}` }));
@@ -250,7 +269,7 @@ const brakeFigure = () => {
 <div class="bk-run"><p class="bk-ctl" role="group" aria-label="The plate's starting temperature"><span class="lv-k">Plate starts at</span>${buttons}</p>
 <div class="bk-plots"><div class="bk-p"><p class="lv-k">Speed through the pole, m/s, over ms</p><div class="bk-pv" role="img" aria-label="Speed against time: from ${brake.v0} m/s the plate falls to ${run0.end.toFixed(2)} m/s in ${ms(brake.horizon)} ms as written, and to ${hottest.end.toFixed(2)} m/s when started at ${Math.round(hottest.start)} K">${speedPlot()}</div></div><div class="bk-p"><p class="lv-k">The card's conductivity, MS/m, against K</p><div class="bk-ps" role="img" aria-label="The Nickel 200 card's conductivity falls from ${(sigmaAt(brake.T0) / 1e6).toFixed(1)} MS/m at ${Math.round(brake.T0)} K to ${(sigmaAt(hottest.start) / 1e6).toFixed(1)} MS/m at ${Math.round(hottest.start)} K">${sigmaPlot()}</div></div></div>
 <dl class="bk-nums"><div><dt>Speed at ${ms(brake.horizon)} ms</dt><dd>${fld("end", r0.end)}</dd></div><div><dt>Plate warms</dt><dd>${fld("rise", r0.rise)}</dd></div><div><dt>Motion turned to heat</dt><dd>${fld("heat", r0.heat)}</dd></div><div><dt>Conductivity at start</dt><dd>${fld("sigma", r0.sigma)}</dd></div></dl>
-<p class="bk-foot">${fld("label", r0.label)} · energy residual ${fld("res", r0.res)} · digest <code>${fld("digest", r0.digest)}</code></p>${embed("brake-run", brake.runs.map(runRow))}</div></div>`,
+<p class="bk-foot">${fld("label", r0.label)} · energy residual ${fld("res", r0.res)} · digest <code>${fld("digest", r0.digest)}</code></p><p class="sr bk-say" role="status">${escape(r0.say)}</p>${embed("brake-run", brake.runs.map(runRow))}</div></div>`,
   });
 };
 

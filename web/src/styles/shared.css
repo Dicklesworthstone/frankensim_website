@@ -195,6 +195,7 @@ g.bk-n.on rect {
 
 /* ---------- The runs ---------- */
 .bk-run {
+  position: relative;
   display: grid;
   gap: 0.9rem;
   padding: 1rem 1.1rem 1.05rem;
@@ -250,8 +251,9 @@ g.bk-n.on rect {
   .bk-ps .bk-g text {
     font-size: 15px;
   }
-  .bk-limt {
-    font-size: 17px;
+  /* The key matches the axis numbers (src/chapters/shared.ts checks the curves clear it at this size). */
+  .bk-key .bk-limt {
+    font-size: 19px;
   }
 }
 .bk-plot {
@@ -271,9 +273,14 @@ g.bk-n.on rect {
   stroke: rgb(255 255 255 / 0.32);
   stroke-dasharray: 4 4;
 }
+/* The requirement's key: drawn after the curves, with a halo in the panel's colour so a gridline never crosses it. */
 .bk-limt {
   font: 500 10px/1 var(--mono);
   fill: var(--muted);
+  paint-order: stroke;
+  stroke: #050c11;
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 .bk-c {
   fill: none;
@@ -344,12 +351,15 @@ g.bk-n.on rect {
   text-overflow: ellipsis;
   color: var(--faint);
 }
-/* On a phone the run's line is two lines, so its digest is always seen; and each number's label may wrap. */
+/* On a phone the run's line is two lines, so its digest is always seen. */
 @media (max-width: 699px) {
   .bk-foot {
     height: calc(2 * 1.3rem);
     white-space: normal;
   }
+}
+/* Until the four numbers have room for their labels on one line, a label may wrap. */
+@media (max-width: 899px) {
   .bk-nums dt {
     white-space: normal;
   }

@@ -94,6 +94,14 @@ export interface Chapter {
 }
 
 /**
+ * A chapter's Share link: the chapter's own address (/<id>/, whose link preview is the chapter's card), on the right
+ * of the opener's first line and taken out of the flow, so the opener is exactly as tall with it as without. Its icon
+ * and word are drawn by static/site.css, which keeps the home page inside its size budget. A click opens the system's
+ * share sheet, or copies the address and says so (src/client/home.ts); without a script it is a plain link.
+ */
+const shareLink = (c: Chapter) => `<a class="share" href="/${c.id}/" data-share aria-label="Share chapter ${c.number}"></a>`;
+
+/**
  * A chapter's opener: its number, title and thesis, its picture (on the right from 1000 px, under the tiles below
  * that), and its tiles, each the number a section stands on. The chapter's number stands large behind the picture.
  * Nothing here animates: the opener is the same picture from its first paint.
@@ -101,7 +109,7 @@ export interface Chapter {
 export const chapterOpen = (c: Chapter) => `
 <div class="chapter" data-chapter="${c.id}" style="--chapter:${c.colour}">
 <section class="opener" aria-labelledby="${c.id}-title"><div class="wrap" id="${c.id}"><div class="op-grid${c.art ? "" : " no-art"}">
-<div class="op-copy"><p class="kick"><span class="joint on" aria-hidden="true"></span><span class="num">${c.number}</span>${escape(c.label)}</p>
+<div class="op-copy"><p class="kick"><span class="joint on" aria-hidden="true"></span><span class="num">${c.number}</span>${escape(c.label)}</p>${shareLink(c)}
 <h2 class="d2" id="${c.id}-title">${title(c.title)}</h2><p class="lede">${copy(c.thesis)}</p></div>
 ${c.art ? `<div class="op-side" data-num="${c.number}">${c.art}</div>` : ""}
 <ul class="opener-facts n${c.sections.length}">${c.sections

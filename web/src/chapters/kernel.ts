@@ -117,15 +117,18 @@ const HOSTS = [
   { key: "Native", name: "frankensim run", says: `The command line runs the same path in ${kernel.stages.length} durable stages (${kernel.stages.join(", ")}), each committed to a ledger so a run can be explained, replayed and resumed.`, cite: STAGES[7]!.cite },
   { key: "Browser", name: "fs-runtime-wasm", says: "The browser runtime wraps the same lowering and the same System, compiled to WebAssembly behind a binding that forbids unsafe code: the live figures on this page run it.", cite: kernel.wasm },
 ];
+/** The stage the diagram starts on (Step): marked in the markup and named to the script, so the page looks the same
+ * before the script mounts, without JavaScript, in print and after. */
+const KD_START = STAGES.findIndex((s) => s.key === "Step");
 const kernelFigure = () => {
   const rows = STAGES.map(
     (s, i) =>
-      `<li class="kd-r" data-i="${i}"><span class="kd-k">${escape(s.key)}</span><div class="kd-b">${i === 5 ? `<ol class="kd-loop">${s.boxes.map((b) => `<li>${escape(b)}</li>`).join("")}</ol>` : s.boxes.map((b) => `<span>${escape(b)}</span>`).join("")}</div></li>`,
+      `<li class="kd-r${i === KD_START ? " on" : ""}" data-i="${i}"><span class="kd-k">${escape(s.key)}</span><div class="kd-b">${s.key === "Step" ? `<ol class="kd-loop">${s.boxes.map((b) => `<li>${escape(b)}</li>`).join("")}</ol>` : s.boxes.map((b) => `<span>${escape(b)}</span>`).join("")}</div></li>`,
   ).join("");
   const hosts = HOSTS.map((h, i) => `<li class="kd-h" data-i="${STAGES.length + i}"><span class="kd-hk">${h.key}</span><b>${escape(h.name)}</b></li>`).join("");
   const all = [...STAGES, ...HOSTS];
   const rowsData = all.map((s) => ({ k: s.key, name: s.name, says: s.says, src: at(s.cite) }));
-  const r = rowsData[5]!;
+  const r = rowsData[KD_START]!;
   const substrate = ["fs-qty", "fs-evidence", "fs-geom", "fs-feec", "fs-la", "fs-sparse", "fs-solver", "fs-time", "fs-adjoint"];
   return figure({
     name: "kernel",
@@ -139,41 +142,101 @@ const kernelFigure = () => {
     chips: [`contract v${kernel.contractVersion}, frozen`, `${kernel.tear.length} tear strategies`, `${kernel.drivers.length} analysis drivers`],
     how: `Each stage names the source that does it, at this commit (the line beside its readout): the \`.fsim\` codec, \`fs-matdb\`'s queries, the \`LoweringRegistry\` and its generated tables in docs/ASSEMBLY_REFERENCE.md (${kernel.groups.map(slotGroup).join(", ")}), the \`Component\` trait in fs-ports, the SystemBuilder's connections (${connections.map((c) => `\`${c.name}\``).join(", ")}), \`System::step\` with its tear strategies (${kernel.tear.join(", ")}), the window ledger, and fs-cli's stages. The System's own doc reads: "a failed step leaves every accepted state, the clock and the ledger untouched". The same System also runs ${kernel.drivers.map((d) => `\`${d}\``).join(", ")}. Underneath sit the shared crates of chapter 02.`,
     body: `<div class="kd"><div class="kd-main"><ol class="kd-rows" tabindex="0" aria-label="The kernel, stage by stage. Arrow keys step through the stages and the two hosts." aria-describedby="kd-ro">${rows}</ol><ul class="kd-hosts" aria-label="Two hosts, one kernel">${hosts}</ul><p class="kd-sub">${substrate.map((c) => `<code>${c}</code>`).join("")}</p></div>
-<div class="kd-ro" id="kd-ro" aria-live="polite"><p class="kd-rk" data-k="k">${escape(r.k)}</p><p class="kd-rn" data-k="name">${escape(r.name)}</p><p class="kd-rs" data-k="says">${escape(r.says)}</p><p class="kd-rc"><code data-k="src">${escape(r.src)}</code></p></div>${share("kernel", { rows: rowsData, start: 5 })}</div>`,
+<div class="kd-ro" id="kd-ro" aria-live="polite"><p class="kd-rk" data-k="k">${escape(r.k)}</p><p class="kd-rn" data-k="name">${escape(r.name)}</p><p class="kd-rs" data-k="says">${escape(r.says)}</p><p class="kd-rc"><code data-k="src">${escape(r.src)}</code></p></div>${share("kernel", { rows: rowsData, start: KD_START })}</div>`,
   });
 };
 
 /* ---------- Compose, don't enumerate ---------- */
-const R = { w: 760, h: 250, l: 54, r: 18, t: 18, b: 30, split: 112 };
-const ratchetFigure = () => {
+/**
+ * The ratchet is drawn twice, and kernel.css shows one: wide from 700 px, narrow below. Each drawing gives every
+ * commit a column of its own to point at or tap, the whole height of both panels, and no two columns overlap.
+ * - Wide: a time axis. The commits of one day are spread `gap` apart around their day and share one bracket, so a
+ *   column is at least 32 units wide: 24 px where the wide drawing is narrowest (578 px, the side column at 1000 px).
+ * - Narrow: the commits evenly in order (an ordinal axis), each day's under one bracket. The drawing is 300 units wide
+ *   and shown 290 to 450 px wide, so its 12-unit labels read at 11 px or more on a phone and every column is 35 units.
+ */
+interface RatchetLayout {
+  name: "w" | "n";
+  w: number;
+  h: number;
+  /** The plot's left and right edges (the y labels sit left of `l`). */
+  l: number;
+  r: number;
+  /** The entry points' panel: its heading's baseline, its top gridline and its zero; then the Components' panel. */
+  wHead: number;
+  wTop: number;
+  wZero: number;
+  cHead: number;
+  cTop: number;
+  cZero: number;
+  /** The days' brackets and the dates under them. */
+  bracket: number;
+  dates: number;
+  /** Wide only: the least distance between two commits of one day. */
+  gap?: number;
+}
+const RT_WIDE: RatchetLayout = { name: "w", w: 760, h: 252, l: 54, r: 18, wHead: 20, wTop: 18, wZero: 98, cHead: 130, cTop: 134, cZero: 220, bracket: 229, dates: 246, gap: 32 };
+const RT_NARROW: RatchetLayout = { name: "n", w: 300, h: 262, l: 44, r: 8, wHead: 14, wTop: 26, wZero: 92, cHead: 120, cTop: 132, cZero: 222, bracket: 236, dates: 255 };
+const ratchetSvg = (L: RatchetLayout) => {
   const pts = ratchet.points;
-  const day = (s: string) => Date.parse(`${s}T00:00:00Z`) / 86_400_000;
-  const d0 = day(pts[0]!.date);
-  const d1 = Math.max(day(pts[pts.length - 1]!.date), d0 + 1);
-  // Commits on one day are spread a little, in order, so each has its own point.
-  const sameDay = new Map<string, number>();
-  const xs = pts.map((p) => {
-    const k = sameDay.get(p.date) ?? 0;
-    sameDay.set(p.date, k + 1);
-    return R.l + ((day(p.date) - d0 + k * 0.35) / (d1 - d0 + 1)) * (R.w - R.l - R.r);
-  });
+  const right = L.w - L.r;
+  let xs: number[];
+  if (L.name === "n") {
+    const slot = (right - L.l) / pts.length;
+    xs = pts.map((_, i) => L.l + (i + 0.5) * slot);
+  } else {
+    const gap = L.gap!;
+    const day = (s: string) => Date.parse(`${s}T00:00:00Z`) / 86_400_000;
+    const d0 = day(pts[0]!.date);
+    const d1 = Math.max(day(pts[pts.length - 1]!.date), d0 + 1);
+    const lo = L.l + 4;
+    const hi = right - 4;
+    // Each commit at its day, those of one day spread around it in order; then pushed apart left to right, and
+    // back from the right edge, so neighbours are never closer than `gap` and every commit stays on the plot.
+    xs = pts.map((p, i) => {
+      const same = pts.filter((q) => q.date === p.date);
+      const k = pts.slice(0, i).filter((q) => q.date === p.date).length;
+      return lo + ((day(p.date) - d0) / (d1 - d0)) * (hi - lo) + (k - (same.length - 1) / 2) * gap;
+    });
+    for (let i = 0; i < xs.length; i++) xs[i] = Math.max(xs[i]!, i ? xs[i - 1]! + gap : lo);
+    for (let i = xs.length - 1; i >= 0; i--) xs[i] = Math.min(xs[i]!, i < xs.length - 1 ? xs[i + 1]! - gap : hi);
+    if (xs[0]! < lo) throw Error(`The ratchet has ${pts.length} commits, too many to keep ${gap} units apart in its wide drawing (src/chapters/kernel.ts)`);
+  }
   const top = Math.ceil(Math.max(...pts.map((p) => p.withFns)) / 500) * 500;
   const cmax = Math.ceil(Math.max(...pts.map((p) => p.components)) / 50) * 50;
-  const yW = (v: number) => R.t + (1 - v / top) * (R.split - R.t - 14);
-  const yC = (v: number) => R.split + 22 + (1 - v / cmax) * (R.h - R.b - R.split - 22);
-  const step = (ys: number[]) => `M${xs.map((x, i) => `${f1(x)} ${f1(ys[i]!)}`).join("L")}`;
-  const wLine = step(pts.map((p) => yW(p.withFns)));
-  const cLine = step(pts.map((p) => yC(p.components)));
+  const yW = (v: number) => L.wTop + (1 - v / top) * (L.wZero - L.wTop);
+  const yC = (v: number) => L.cTop + (1 - v / cmax) * (L.cZero - L.cTop);
+  const line = (ys: number[]) => `M${xs.map((x, i) => `${f1(x)} ${f1(ys[i]!)}`).join("L")}`;
+  // Each commit's column runs halfway to its neighbours (to the plot's edges at the ends).
+  const edge = (i: number) => (i <= 0 ? L.l - (L.name === "w" ? 14 : 0) : i >= xs.length ? right + (L.name === "w" ? 14 : 0) : (xs[i - 1]! + xs[i]!) / 2);
+  const hitTop = L.wTop - 8;
+  const hitBottom = L.cZero + 6;
+  // The figure starts on the last commit (this page's): marked here too, so the page is the same before the
+  // script mounts, without JavaScript and in print.
   const dots = pts
-    .map((p, i) => `<g class="rt-p" data-i="${i}"><rect class="rt-hit" x="${f1(xs[i]! - 14)}" y="${R.t}" width="28" height="${R.h - R.b - R.t}"/><circle class="rt-w" cx="${f1(xs[i]!)}" cy="${f1(yW(p.withFns))}" r="4.5"/><circle class="rt-c" cx="${f1(xs[i]!)}" cy="${f1(yC(p.components))}" r="4.5"/></g>`)
+    .map(
+      (p, i) =>
+        `<g class="rt-p${i === pts.length - 1 ? " on" : ""}" data-i="${i}"><rect class="rt-hit" x="${f1(edge(i))}" y="${hitTop}" width="${f1(edge(i + 1) - edge(i))}" height="${hitBottom - hitTop}"/><circle class="rt-w" cx="${f1(xs[i]!)}" cy="${f1(yW(p.withFns))}" r="4.5"/><circle class="rt-c" cx="${f1(xs[i]!)}" cy="${f1(yC(p.components))}" r="4.5"/></g>`,
+    )
     .join("");
-  const grid = [0, top / 2, top].map((v) => `<line x1="${R.l}" x2="${R.w - R.r}" y1="${f1(yW(v))}" y2="${f1(yW(v))}"/><text x="${R.l - 8}" y="${f1(yW(v) + 4)}" text-anchor="end">${grouped(v)}</text>`).join("") +
-    [0, cmax / 2, cmax].map((v) => `<line x1="${R.l}" x2="${R.w - R.r}" y1="${f1(yC(v))}" y2="${f1(yC(v))}"/><text x="${R.l - 8}" y="${f1(yC(v) + 4)}" text-anchor="end">${v}</text>`).join("");
-  const dates = [...new Set(pts.map((p) => p.date))].map((d) => {
-    const i = pts.findIndex((p) => p.date === d);
-    return `<text x="${f1(xs[i]!)}" y="${R.h - 8}" text-anchor="middle">${d.slice(5)}</text>`;
-  }).join("");
-  const svg = `<svg class="rt-svg" viewBox="0 0 ${R.w} ${R.h}" aria-hidden="true"><g class="rt-g">${grid}${dates}</g><text class="rt-lab w" x="${R.l + 6}" y="${R.t + 2}">*_with_* pairing entry points in fs-couple</text><text class="rt-lab c" x="${R.l + 6}" y="${R.split + 18}">Physics Components behind the contract</text><path class="rt-lw" d="${wLine}"/><path class="rt-lc" d="${cLine}"/>${dots}</svg>`;
+  const grid =
+    [0, top / 2, top].map((v) => `<line x1="${L.l}" x2="${right}" y1="${f1(yW(v))}" y2="${f1(yW(v))}"/><text x="${L.l - 8}" y="${f1(yW(v) + 4)}" text-anchor="end">${grouped(v)}</text>`).join("") +
+    [0, cmax / 2, cmax].map((v) => `<line x1="${L.l}" x2="${right}" y1="${f1(yC(v))}" y2="${f1(yC(v))}"/><text x="${L.l - 8}" y="${f1(yC(v) + 4)}" text-anchor="end">${v}</text>`).join("");
+  // One date per day, under a bracket spanning that day's commits (a tick under a day with one).
+  const dates = [...new Set(pts.map((p) => p.date))]
+    .map((d) => {
+      const at = pts.flatMap((p, i) => (p.date === d ? [xs[i]!] : []));
+      const [a, b] = [Math.min(...at), Math.max(...at)];
+      const mark = a === b ? `M${f1(a)} ${L.bracket - 5}V${L.bracket}` : `M${f1(a - 9)} ${L.bracket - 4}V${L.bracket}H${f1(b + 9)}V${L.bracket - 4}`;
+      return `<path class="rt-br" d="${mark}"/><text x="${f1((a + b) / 2)}" y="${L.dates}" text-anchor="middle">${d.slice(5)}</text>`;
+    })
+    .join("");
+  const headX = L.name === "w" ? L.l + 6 : 0;
+  return `<svg class="rt-svg rt-s${L.name}" viewBox="0 0 ${L.w} ${L.h}" aria-hidden="true"><g class="rt-g">${grid}${dates}</g><text class="rt-lab w" x="${headX}" y="${L.wHead}">*_with_* pairing entry points in fs-couple</text><text class="rt-lab c" x="${headX}" y="${L.cHead}">Physics Components behind the contract</text><path class="rt-lw" d="${line(pts.map((p) => yW(p.withFns)))}"/><path class="rt-lc" d="${line(pts.map((p) => yC(p.components)))}"/>${dots}</svg>`;
+};
+const ratchetFigure = () => {
+  const pts = ratchet.points;
+  const svg = ratchetSvg(RT_WIDE) + ratchetSvg(RT_NARROW);
   // What each commit did to the counts (the commits' own subjects are long and name internal work; the numbers speak).
   // The two counts the figure draws, and nothing else: the entry points and the physics Components.
   const said = (p: (typeof pts)[number], i: number) => {
@@ -189,12 +252,12 @@ const ratchetFigure = () => {
     live: true,
     className: "fig-rt",
     result: `Pairing entry points held at *${grouped(first.withFns)}* since the rule; physics Components behind the contract went from *${first.components} to ${last.components}*`,
-    hint: "Point at a commit to read it.",
+    hint: "Point at or tap a commit to read it.",
     kind: "repo",
     source: ["ratchet", "code"],
     caption: "Every commit that changed the ratchet, and this page's commit.",
     chips: [`${pts.length} commits`, ratchetFlat ? "never rose" : "rose", `${migrations} families migrated`],
-    how: `AGENTS.md's first operating rule (${ratchet.agreed}): coupled capability lands only as a Component, a connection or interface law, or a description with an oracle, never as a new \`*_with_*\` entry point, because "each one is a cell of a physics × integrator × controller matrix that has no end". \`xtask check-enumeration\` counts those entry points in fs-couple and fs-material and compares them with \`${RATCHET_FILE}\`; a count may not rise. The line is that file at every commit that changed it (\`git log\`), under its current counting rule (schema v2), plus this page's commit; the physics Components are counted at each of those commits by chapter 01's rule, without the browser demos' own, as the hero counts them. Between ${ratchet.before.from} and ${ratchet.before.to}, before the rule, \`crates/fs-couple/src\` gained ${ratchet.before.gained} lines of pairings; the ${grouped(last.lines)} lines that remain are kept as regression oracles while their families move to Components (${migrations} so far, in \`data/validation/migration_ledger.jsonl\`).`,
+    how: `AGENTS.md's first operating rule (${ratchet.agreed}): coupled capability lands only as a Component, a connection or interface law, or a description with an oracle, never as a new \`*_with_*\` entry point, because "each one is a cell of a physics × integrator × controller matrix that has no end". \`xtask check-enumeration\` counts those entry points in fs-couple and fs-material and compares them with \`${RATCHET_FILE}\`; a count may not rise. The line is that file at every commit that changed it (\`git log\`), under its current counting rule (schema v2), plus this page's commit; the physics Components are counted at each of those commits by chapter 01's rule, without the browser demos' own, as the hero counts them. Between ${ratchet.before.from} and ${ratchet.before.to}, before the rule, \`crates/fs-couple/src\` gained ${ratchet.before.gained} lines of pairings; the ${grouped(last.lines)} lines that remain are kept as regression oracles while their families move to Components (${migrations} so far, in \`data/validation/migration_ledger.jsonl\`). Commits made on one day are spread apart under one bracket so each can be picked; on a phone the commits are spaced evenly in order, each day under its bracket.`,
     body: `<div class="rt"><div class="rt-plot" tabindex="0" role="group" aria-label="Pairing entry points and Components, commit by commit. Arrow keys step through the commits." aria-describedby="rt-ro">${svg}</div><div class="rt-ro" id="rt-ro" aria-live="polite"><p class="rt-rk"><span data-k="date">${r.date}</span> · <code data-k="sha">${r.sha}</code></p><p class="rt-rs" data-k="subject">${escape(r.subject)}</p><dl><div><dt>Entry points</dt><dd data-k="w">${r.w}</dd></div><div><dt>Components</dt><dd data-k="c">${r.c}</dd></div></dl></div>${share("ratchet", { rows, start: rows.length - 1 })}</div>`,
   });
 };

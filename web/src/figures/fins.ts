@@ -13,7 +13,7 @@ interface Row {
 }
 export default function fins(el: HTMLElement) {
   const rows = JSON.parse(el.querySelector<HTMLScriptElement>('script[data-embed="fins"]')!.textContent!) as Row[];
-  const points = [...el.querySelectorAll<SVGGElement>("g.pt")];
+  const points = [...el.querySelectorAll<SVGGElement>("g.fins-pt")];
   const fields = [...el.querySelectorAll<HTMLElement>("[data-k]")];
   const bar = el.querySelector<HTMLElement>("[data-k-w]");
   const show = (i: number) => {

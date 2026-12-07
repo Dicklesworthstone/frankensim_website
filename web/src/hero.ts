@@ -113,9 +113,10 @@ export function wheelSvg() {
       return `${band}<text class="sl" data-i="${i}" x="${f1(lx)}" y="${f1(ly + dy)}" text-anchor="${anchorText}">${escape(d.short)}${d.components ? `<tspan class="sl-n" dx="5">${d.components}</tspan>` : ""}</text>`;
     })
     .join("");
-  // The contact band's own small label, outside the ring beside it.
+  // The contact band's own label, outside the ring beside it: the name the readout gives the band's chords
+  // ("Contact & friction + Heat"), so the drawing and the readout call it the same thing.
   const [cx, cy] = at(R_LABEL, (split + sec("MECH").b) / 2);
-  const contactLabel = `<text class="sl-sub" x="${f1(cx)}" y="${f1(cy - 2)}">contact</text>`;
+  const contactLabel = `<text class="sl-sub" x="${f1(cx)}" y="${f1(cy - 2)}">${escape(GWORDS.Tr.name)}</text>`;
   return {
     svg: `<svg class="wh-svg" viewBox="-60 -6 ${SIZE + 120} ${SIZE + 12}" role="img" aria-label="${escape(`The physics domains as a wheel: ${domainsOnKernel} of ${domainsWithCode} have Components on one shared kernel; ${pairs.length} pairs of domains are coupled by gallery devices.`)}"><defs>${grads.join("")}</defs><g class="chs">${chords}</g><g class="scs">${rings}</g>${contactLabel}</svg>`,
     sectors,

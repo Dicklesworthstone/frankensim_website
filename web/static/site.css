@@ -1,11 +1,13 @@
+/* Inter and JetBrains Mono, cut by fontsource into one file per script: each face declares the characters its file
+   holds (fontsource's own ranges), so a sign it lacks goes to the cuts below rather than to a system font. */
 @font-face {
   font-family: Inter;
   src: url(/fonts/inter-latin.woff2) format("woff2");
   font-weight: 100 900;
   font-display: swap;
   unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
-    U+2122, U+2190-2199, U+2212, U+2215, U+2264-2265, U+00D7, U+FEFF, U+FFFD;
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: Inter;
@@ -20,8 +22,8 @@
   font-weight: 100 800;
   font-display: swap;
   unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
-    U+2122, U+2190-2199, U+2212, U+2215, U+2264-2265, U+00D7, U+FEFF, U+FFFD;
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: "JetBrains Mono";
@@ -29,6 +31,33 @@
   font-weight: 100 800;
   font-display: swap;
   unicode-range: U+0370-03FF;
+}
+/* The signs fontsource's files leave out, cut from the same families when the site is built (src/fonts.ts, which
+   checks these ranges against the cuts): an arrow, ≤, √, ✓, superscript digits and minus, ₑ and ṁ. Each cut is a
+   family of its own, named in --sans and --mono right after the face it completes, so the browser reaches it only
+   for text that needs one of these signs; declared as more faces of Inter and JetBrains Mono, every run of text
+   consulted them, which cost 13% more layout at load (6x CPU, rv5/loadcost3.log). JetBrains Mono has no ✓, ₑ, ṁ or
+   superscript minus, so mono text takes those from Inter's cut. */
+@font-face {
+  font-family: "Inter Symbols";
+  src: url(/fonts/inter-symbols.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+1E41, U+2070, U+2074-2079, U+207B, U+2091, U+2192, U+221A, U+2264, U+2713;
+}
+@font-face {
+  font-family: "JetBrains Mono Symbols";
+  src: url(/fonts/mono-symbols.woff2) format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+  unicode-range: U+2070, U+2074-2079, U+2192, U+2218, U+221A, U+2264;
+}
+@font-face {
+  font-family: "JetBrains Mono Symbols";
+  src: url(/fonts/inter-symbols.woff2) format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+  unicode-range: U+1E41, U+207B, U+2091, U+2713;
 }
 /* The display serif, one cut: a few words in a headline, in Fraunces italic (the chronometer's and the music
    sites' serif, so the main site shares a voice with its machines). */
@@ -61,11 +90,11 @@
   --ok: #4ade80;
   --warn: #fbbf24;
   --chapter: #22d3ee;
-  /* "Apple Symbols" draws the few signs neither Inter nor the system face has (∝): named here, it is found in this
-     list instead of by the system's own fallback search, which costs one long lookup while the page is laid out. It
-     is the font that search picks, so nothing looks different. */
-  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Apple Symbols", sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* Two signs are in neither family: ∘, which the system face draws, and ∝, which "Apple Symbols" draws in sans
+     text (named here, it is found in this list instead of by the system's own fallback search, a long lookup while
+     the page is laid out; it is the font that search picks) and Menlo in mono text. */
+  --sans: Inter, "Inter Symbols", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Apple Symbols", sans-serif;
+  --mono: "JetBrains Mono", "JetBrains Mono Symbols", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --serif: Fraunces, "Iowan Old Style", Georgia, serif;
   --gutter: max(clamp(1rem, 4vw, 2rem), env(safe-area-inset-left), env(safe-area-inset-right));
   --wide: 84rem;
@@ -752,9 +781,9 @@ footer.end {
 }
 
 /* ---------- Print ---------- */
-/* A printed page looks like the screen: the backgrounds are kept (without them the light text would print white on
-   white), the header prints once at the top rather than over every page, nothing is contained (a contained chapter
-   would print as one block that cannot break across pages), and a figure or card is not split between pages. */
+/* A printed page looks like the screen: the backgrounds are kept (without them the light text prints near-white on
+   white and the bars vanish), the header prints once at the top rather than over every page, the skip link and the
+   menu do not print, and a figure or card is not split between pages. */
 @media print {
   html {
     -webkit-print-color-adjust: exact;
@@ -769,10 +798,10 @@ footer.end {
   .scroll-mark {
     display: none !important;
   }
-  .chapter,
-  .chapter > section,
-  .close {
-    contain: none !important;
+  /* Text filled by a clipped gradient prints with a hairline box around it: the headline's words print in one colour. */
+  html .hero .d1 em.serif {
+    background: none;
+    color: #67e8f9;
   }
   .fig,
   .op-vis,
@@ -785,10 +814,106 @@ footer.end {
   pre {
     break-inside: avoid;
   }
+  /* A figure taller than a page still breaks; a drawing inside it must not, or its box stays on one page while the
+     drawing is pushed to the next, over whatever follows. */
+  .wh-plot,
+  .bk-p,
+  .bk-fan,
+  .rt-plot,
+  .es-plot,
+  .ct-plot,
+  .dm-plot,
+  .fc-pic,
+  .mc-pic {
+    break-inside: avoid;
+  }
+  /* The brake's runs (both plots, the numbers, the digest) fit on one page and print on one: broken between pages, the
+     second plot was drawn on the next page over the numbers under it. */
+  .bk-run {
+    break-inside: avoid;
+  }
   h1,
   h2,
   h3,
   .fig-head {
     break-after: avoid;
+  }
+}
+
+/* ---------- A chapter's Share link (src/parts.ts) ----------
+   Out of the flow, on the right of the opener's first line and centred on it: the opener is as tall with it as without,
+   at every width. The link is empty in the markup (its name is its aria-label): the icon and the word are drawn here,
+   and the word's box is as wide as "Copied", so the link never changes size. Nothing here moves on scroll. */
+.op-copy {
+  position: relative;
+}
+.share {
+  position: absolute;
+  top: calc((0.75rem * 1.4 - 1.75rem) / 2);
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 1.75rem;
+  padding: 0 0.65rem 0 0.55rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--line-2);
+  background: rgb(4 9 13 / 0.6);
+  color: var(--soft);
+  font: 500 0.72rem/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+.share::before {
+  content: "";
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3.5M7.5 8 12 3.5 16.5 8'/%3E%3Cpath d='M6 11.5H5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7.5a1 1 0 0 0-1-1h-1'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3.5M7.5 8 12 3.5 16.5 8'/%3E%3Cpath d='M6 11.5H5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7.5a1 1 0 0 0-1-1h-1'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.share::after {
+  content: "Share";
+  min-width: calc(6ch + 0.72em);
+}
+.share[data-done]::after {
+  content: "Copied";
+}
+.share:hover,
+.share:focus-visible,
+.share[data-done] {
+  color: var(--chapter);
+  border-color: color-mix(in srgb, var(--chapter) 55%, transparent);
+}
+/* On a narrow phone the kicker and the word would meet: the icon alone, still a 28 px target, says it. */
+@media (max-width: 380px) {
+  .share {
+    padding: 0;
+    width: 1.75rem;
+    justify-content: center;
+  }
+  .share::after {
+    display: none;
+  }
+}
+@media (max-width: 340px) {
+  .share {
+    top: calc((0.75rem * 1.4 - 1.5rem) / 2);
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+@media print {
+  .share {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share {
+    transition: none;
   }
 }
