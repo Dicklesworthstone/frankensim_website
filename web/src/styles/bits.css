@@ -10,10 +10,12 @@
   fill: rgb(96 165 250 / 0.08);
 }
 .bc-1 {
-  fill: #93c5fd;
+  fill: none;
+  stroke: #93c5fd;
+  stroke-width: 3;
 }
 .bc.wasm .bc-1 {
-  fill: #c4b5fd;
+  stroke: #c4b5fd;
 }
 
 /* ---------- The opener ---------- */
@@ -278,6 +280,10 @@
 }
 
 /* ---------- The pinned header ---------- */
+.code.fsim.pn-code {
+  height: auto;
+  font-size: 0.8rem;
+}
 .pn-wrap {
   display: grid;
   gap: 1.2rem;

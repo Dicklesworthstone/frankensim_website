@@ -1,6 +1,10 @@
 import { apps, gallery, receiptNoClaim, residuals, show } from "../data";
+import { FALL, WAVE } from "../figures/_plot";
+import { highlight } from "../fsim";
 import { blob, escape } from "../layout";
-import { chapterClose, chapterOpen, figure, grouped, pct, powers, section, type Chapter } from "../parts";
+import { drum as drumLive, elevator as elevatorLive } from "../live";
+import { excerpt, strip } from "../liveparts";
+import { chapterClose, chapterOpen, embed, figure, grouped, icon, pct, powers, section, type Chapter } from "../parts";
 
 /* Numbers read straight from the gallery receipt, for the figures below. */
 import { RECEIPT_FILE } from "../data";
@@ -93,13 +97,13 @@ const residualArt = () => {
 
 export const computed: Chapter = {
   id: "computed",
-  number: "03",
+  number: "04",
   label: "Computed",
   short: "Computed",
   colour: "#34d399",
   title: "Behaviour is *computed*, never put in.",
   thesis:
-    "No rate, amplitude or event time is typed into a gallery device: every parameter is declared in its description or read from a cited data sheet. The watch's beat, the elevator's catch and the drum's echo come out of the physics, and each is checked against an independent closed-form answer.",
+    "Every parameter of a gallery device comes from its description or a cited data sheet. The watch's beat, the elevator's catch and the drum's echo come out of the physics, each checked against an independent closed form.",
   sections: [
     ["emergent", "Watch beat", `${watch.beat.toFixed(3)} Hz`, `emerges from a balance whose free swing is ${watch.free.toFixed(3)} Hz`],
     ["emergent", "Elevator catch", `${(elevator.plate + elevator.dent).toFixed(2)} mm`, "of fall before a pawl bites a tooth plate"],
@@ -117,7 +121,6 @@ const ruler = (lo: number, hi: number, marks: [number, string, string][], unit: 
     .join("")}<span class="r-end lo">${lo.toFixed(digits)}</span><span class="r-end hi">${hi.toFixed(digits)} ${unit}</span></div>`;
 };
 const emergentFigure = () => {
-  const gpct = apps.flyer.groundPct;
   const cards = [
     {
       k: "Watch escapement",
@@ -143,7 +146,8 @@ const emergentFigure = () => {
       k: "Elevator safety catch",
       v: `${(elevator.plate + elevator.dent).toFixed(2)} mm`,
       t: "How far the platform falls before it is caught",
-      body: ruler(0, elevator.limit + 0.1, [
+      // The ruler spans only the end of the fall, where the plate, the catch and the limit sit within 0.1 mm of each other.
+      body: ruler(Math.floor((elevator.plate - 0.06) * 100) / 100, Math.ceil((elevator.limit + 0.05) * 100) / 100, [
         [elevator.plate, "tooth plate", "ref"],
         [elevator.plate + elevator.dent, "caught", "got"],
         [elevator.limit, "requirement", "lim"],
@@ -164,7 +168,6 @@ const emergentFigure = () => {
   ];
   const minis = [
     [`${sci(ruchardt)}`, "Rüchardt gas-spring frequency, relative to closed form"],
-    [`+${apps.flyer.groundN.toFixed(0)} N`, `ground-effect lift on the Flyer at rail exit (+${gpct}%), from mirror vortex images`],
   ];
   return figure({
     name: "emergent",
@@ -173,11 +176,57 @@ const emergentFigure = () => {
     kind: "data",
     source: ["receipt", "fsim", "apps"],
     caption: "Every reference is a closed form computed independently of the run.",
-    chips: ["no-mock run", "estimates, labelled as such", "closed-form oracles"],
-    how: `From ${"`"}examples/assemblies/summary-receipt.json${"`"}: the watch's ${"`"}beat_hz${"`"}, ${"`"}free_hz${"`"}, ${"`"}steady_amplitude_rad${"`"} and ${"`"}closed_form_amplitude_rad${"`"}; the elevator's ${"`"}plate_top_m${"`"} plus its ${"`"}penetration_m${"`"}; the drum's ${"`"}arrival_samples${"`"}. The elevator's requirement is the ${"`"}caught${"`"} clause of elevator.fsim. The receipt says of itself: “${receiptNoClaim}” The Flyer's ground-effect lift is from apps/wright-flyer/README.md at this commit (the engine's free-air lattice gives ${apps.flyer.freeN.toLocaleString("en-US")} N, with ground effect ${apps.flyer.withN.toLocaleString("en-US")} N).`,
+    chips: ["no-mock run", "every answer labelled", "closed-form oracles"],
+    how: `From ${"`"}examples/assemblies/summary-receipt.json${"`"}: the watch's ${"`"}beat_hz${"`"}, ${"`"}free_hz${"`"}, ${"`"}steady_amplitude_rad${"`"} and ${"`"}closed_form_amplitude_rad${"`"}; the elevator's ${"`"}plate_top_m${"`"} plus its ${"`"}penetration_m${"`"}; the drum's ${"`"}arrival_samples${"`"}. The elevator's requirement is the ${"`"}caught${"`"} clause of elevator.fsim. The receipt says of itself: “${receiptNoClaim}”`,
     body: `<ul class="em">${cards
       .map((c) => `<li class="em-card"><p class="em-k">${escape(c.k)}</p><p class="em-v">${escape(c.v)}</p><p class="em-t">${escape(c.t)}</p>${c.body}<p class="em-f">${powers(escape(c.foot))}</p></li>`)
       .join("")}</ul><ul class="em-mini">${minis.map(([v, t]) => `<li><b>${powers(escape(v!))}</b><span>${escape(t!)}</span></li>`).join("")}</ul>`,
+  });
+};
+
+/* ---------- Delete one line, lose the catch (live) ---------- */
+const catchFigure = () => {
+  const { written, deleted, plan, clause, limit, every } = elevatorLive;
+  const mm = (m: number) => (m * 1000).toFixed(4);
+  const msAt = (step: number) => (step * plan.dt_s * 1000).toFixed(2);
+  // The pawl's pin joint as committed, with the leaf spring's clause marked: the line the figure deletes.
+  const pin = highlight(excerpt(elevatorLive.fsim, [clause.trim()]));
+  const a = pin.indexOf('<span class="t-k">:stiffness</span>');
+  const endTok = '<span class="t-n">0rad</span>';
+  const b = pin.indexOf(endTok, a) + endTok.length;
+  if (a < 0 || b < endTok.length) throw Error("elevator.fsim: the leaf spring's clause is not where the figure marks it");
+  const code = `${pin.slice(0, a)}<span class="leaf">${pin.slice(a, b)}</span>${pin.slice(b)}`;
+  const y = (m: number) => ((m / FALL.top) * 100).toFixed(2);
+  const yTicks = [0, 0.5, 1, 1.5, 2, 2.5].map((v) => `<span class="ct-yl" style="--y:${y(v / 1000)}%">${v}</span>`).join("");
+  const xMs = (plan.horizon_s * 1000) | 0;
+  const xTicks = Array.from({ length: Math.floor(xMs / 5) + 1 }, (_, i) => i * 5)
+    .map((t) => `<span class="ct-xl" style="--x:${((t / (plan.horizon_s * 1000)) * 100).toFixed(2)}%">${t}</span>`)
+    .join("");
+  const grid = [0.5, 1, 1.5, 2].map((v) => `<line class="ct-g" x1="0" x2="${FALL.w}" y1="${((v / 1000 / FALL.top) * FALL.h).toFixed(1)}" y2="${((v / 1000 / FALL.top) * FALL.h).toFixed(1)}"/>`).join("");
+  const lineAt = (m: number, cls: string) => `<line class="${cls}" x1="0" x2="${FALL.w}" y1="${((m / FALL.top) * FALL.h).toFixed(1)}" y2="${((m / FALL.top) * FALL.h).toFixed(1)}"/>`;
+  const plate = elevator.plate / 1000;
+  const plot = `<div class="ct-plot" role="img" aria-label="The platform's fall over ${(plan.horizon_s * 1000).toFixed(1)} ms: as written it stops at ${mm(written.max)} mm; with the leaf spring deleted it is still falling at ${mm(deleted.max)} mm">
+<p class="lv-k ct-ax">Fall, mm</p><div class="ct-fall"><svg viewBox="0 0 ${FALL.w} ${FALL.h}" preserveAspectRatio="none" aria-hidden="true">${grid}${lineAt(limit, "ct-lim")}${lineAt(plate, "ct-plate")}<path class="ct-d" d="${deleted.fallPath}"/><path class="ct-w" d="${written.fallPath}"/><path class="ct-live" data-o="live"/></svg>${yTicks}<span class="ct-tag lim" style="--y:${y(limit)}%">requirement ${(limit * 1000).toFixed(1)}</span><span class="ct-tag plate" style="--y:${y(plate)}%">tooth plate ${(plate * 1000).toFixed(2)}</span></div>
+<div class="ct-turn"><svg viewBox="0 0 ${FALL.w} ${FALL.th}" preserveAspectRatio="none" aria-hidden="true"><path class="ct-d" d="${deleted.turnPath}"/><path class="ct-w" d="${written.turnPath}"/><path class="ct-live" data-o="liveturn"/></svg><span class="ct-tl">pawl angle</span></div><div class="ct-xs">${xTicks}<span class="ct-xu">ms after the start</span></div></div>`;
+  const card = (k: "written" | "deleted") => {
+    const r = elevatorLive[k];
+    const caught = !r.falling;
+    return `<div class="ct-card ${k === "written" ? "w" : "d"}" data-card="${k}"><p class="lv-k">${k === "written" ? "As written" : "Leaf spring deleted"}</p><p class="ct-v"><b data-o="${k}-max">${mm(r.max)}</b><small>mm</small><span class="ct-say">${caught ? "caught" : "still falling"}</span></p><p class="ct-s">${caught ? `at step <span data-o="${k}-at">${grouped(r.at)}</span> (${msAt(r.at)} ms), inside the ${(limit * 1000).toFixed(1)} mm requirement` : `when the run ends at ${msAt(r.at)} ms, past the ${(limit * 1000).toFixed(1)} mm requirement`}</p><p class="ct-s">the pawl ${caught ? "swings" : "moves"} <span data-o="${k}-sw">${r.swing.toFixed(3)}</span> rad</p></div>`;
+  };
+  const data = { plan: { steps: plan.steps, dt: plan.dt_s, horizon: plan.horizon_s }, every, clause, runs: Object.fromEntries((["written", "deleted"] as const).map((k) => [k, { digest: elevatorLive[k].digest }])) };
+  const pow = Math.log2(plan.dt_s);
+  return figure({
+    name: "catch",
+    live: true,
+    engine: true,
+    result: `As written, the platform is caught at *${mm(written.max)} mm*. Delete one clause and it is *still falling* at ${mm(deleted.max)} mm`,
+    hint: "Pick a description, then run it in your tab: the fall is drawn as it is computed.",
+    kind: "live",
+    source: ["fsim", "engine", "receipt"],
+    caption: "Both runs were computed when this page was built.",
+    chips: [`${grouped(plan.steps)} steps of 2^${pow < 0 ? "−" : ""}${Math.abs(pow)} s`, "one clause deleted", "the catch is no input"],
+    how: `${"`"}elevator.fsim${"`"} as committed, and the same file with ${"`"}${clause.trim()}${"`"} deleted from the pawl's ${"`"}pin${"`"} joint. Each runs its whole time plan, ${grouped(plan.steps)} steps of 2^${pow} s, in FrankenSim's browser runtime ${"`"}fs-runtime-wasm${"`"}: when the page was built, under Bun's JavaScriptCore, and in your tab, in a Worker. The fall is the ${"`"}fall${"`"} probe (the platform's position) and the pawl's angle the ${"`"}turn${"`"} probe, read every step; the drawing keeps every ${every}th. Nothing in the file says where the platform stops: the cut rope, the pawl's spring, the tooth plates' Hertz contacts and the shoes' cited friction card decide it. The tooth plate's height and the requirement are the gallery receipt's ${"`"}plate_top_m${"`"} and the file's ${"`"}caught${"`"} clause. A digest is FNV-1a 64 over every step's probe snapshot, so equal digests mean the same run, bit for bit.`,
+    body: `<div class="ct" data-view="written"><div class="ct-top"><div class="tabs" role="tablist" aria-label="The description"><button type="button" role="tab" aria-selected="true" data-view="written">As written</button><button type="button" role="tab" aria-selected="false" data-view="deleted">Leaf spring deleted</button></div><button type="button" class="chip-btn ct-run" data-run>Run it in your tab</button></div><div class="ct-main"><div class="ct-left"><pre class="code fsim ct-ex" tabindex="0" aria-label="The pawl's pin joint in elevator.fsim; the marked clause is the leaf spring">${code}</pre><div class="ct-cards">${card("written")}${card("deleted")}</div></div>${plot}</div>${strip({ digest: written.digest, what: "at build, Bun · JavaScriptCore" })}${embed("catch", data)}</div>`,
   });
 };
 
@@ -205,35 +254,43 @@ const ledgerFigure = () => {
   });
 };
 
-/* ---------- The drum, still (a live version may replace this body later) ---------- */
+/* ---------- Strike the drum (live): stick speed and microphone distance are edits to the description ---------- */
+/** Peak pressure as the lane prints it. */
+const pa = (x: number) => (x >= 100 ? x.toFixed(0) : x.toFixed(1));
 const drumFigure = () => {
-  // Drawn in HTML on a percentage axis, so its type stays the page's size at every width.
-  const s0 = 44;
-  const s1 = 60;
-  const at = (s: number) => `${(((s - s0) / (s1 - s0)) * 100).toFixed(2)}%`;
-  const lanes = [
-    ["Batter-side microphone", drum.batter, drum.batterPa, "got"],
-    ["Resonant-side microphone", drum.resonant, drum.resonantPa, "alt"],
-  ] as const;
-  const ticks = Array.from({ length: (s1 - s0) / 4 + 1 }, (_, i) => s0 + i * 4)
-    .map((s) => `<span style="--at:${at(s)}"><b>${s}</b></span>`)
+  const { runs, plan, speeds, mics, gap, soundSpeed, speedClause, micClause } = drumLive;
+  const first = runs.find((r) => r.v === 2 && r.z === 0.35)!;
+  if (first.mb !== drum.batter || first.mr !== drum.resonant) throw Error("The drum in the page's engine and in the gallery receipt hear the strike at different samples");
+  const n = plan.steps;
+  const at = (s: number) => ((s / (n - 1)) * 100).toFixed(2);
+  const ticks = Array.from({ length: Math.floor((n - 1) / 40) + 1 }, (_, i) => i * 40)
+    .map((s) => `<span class="dm-xl" style="--x:${at(s)}%">${s}</span>`)
     .join("");
-  const lane = lanes
-    .map(
-      ([name, s, pa, c]) =>
-        `<div class="dr-lane ${c}"><p class="dr-lab"><b>${name}</b><span>sample ${s} · peak ${pa >= 100 ? pa.toFixed(0) : pa.toFixed(1)} Pa</span></p><div class="dr-track"><i class="dr-pre" style="--w:${at(s)}"></i><i class="dr-dot" style="--at:${at(s)}"></i></div></div>`,
-    )
-    .join("");
+  const lane = (k: "mb" | "mr", name: string, arrive: number, peak: number) =>
+    `<div class="dm-lane ${k}"><p class="dm-lab"><b>${name}</b><span>arrives at sample <b class="dm-n" data-o="${k}">${arrive}</b>${k === "mb" ? ` · time of flight <b class="dm-n" data-o="tof">${first.tof.toFixed(2)}</b>` : ""} · peak <b class="dm-n" data-o="p${k}">${pa(peak)}</b> Pa</span></p><div class="dm-tr"><svg viewBox="0 0 ${WAVE.w} ${WAVE.h}" preserveAspectRatio="none" aria-hidden="true"><line class="dm-z" x1="0" x2="${WAVE.w}" y1="${WAVE.mid}" y2="${WAVE.mid}"/><path class="dm-w" data-o="w${k}" d="${first.wave![k]}"/></svg>${k === "mb" ? `<i class="dm-m tof" data-o="xtof" style="--x:${at(first.tof)}"></i>` : ""}<i class="dm-m arr" data-o="x${k}" style="--x:${at(arrive)}"></i></div></div>`;
+  const group = (label: string, key: string, items: number[], on: number, unit: string, fmt: (x: number) => string) =>
+    `<div class="dm-ctl" role="group" aria-label="${label}"><span class="lv-k">${label}</span>${items.map((x) => `<button type="button" class="chip-btn" data-${key}="${x}" aria-pressed="${x === on}">${fmt(x)} ${unit}</button>`).join("")}</div>`;
+  const data = {
+    plan: { steps: n, dt: plan.dt_s },
+    gap,
+    c: soundSpeed,
+    speed: speedClause,
+    mic: micClause,
+    runs: runs.map(({ v, z, digest }) => ({ v, z, digest })),
+    audio: 0.25,
+  };
   return figure({
     name: "drum",
+    live: true,
+    engine: true,
     result: `The strike reaches the microphone at *sample ${drum.batter}*; time of flight says *${drum.tof.toFixed(2)}*`,
-    hint: "The dashed line is where the distance and the speed of sound put it.",
-    kind: "data",
-    source: ["receipt", "fsim"],
+    hint: "Change the stick's speed or move the microphone; then strike it and listen.",
+    kind: "live",
+    source: ["fsim", "engine", "receipt"],
     caption: `A hickory stick, two Mylar heads, sealed nitrogen, ${(rate / 1000).toFixed(0)} kHz microphones.`,
-    chips: [`sound speed ${drum.c.toFixed(2)} m/s`, `air ${drum.rho.toFixed(3)} kg/m³`, `${(rate / 1000).toFixed(0)} kHz`],
-    how: `${"`"}drum_strike.fsim${"`"} run through ${"`"}frankensim run${"`"}; ${"`"}arrival_samples${"`"}, the peak pressures and the exterior air's density and sound speed are from ${"`"}summary-receipt.json${"`"}. The predicted arrival is the microphone's distance divided by that sound speed, in samples at the description's ${rate} Hz. The same file runs in a browser through ${"`"}fs-runtime-wasm${"`"}.`,
-    body: `<div class="dr" role="img" aria-label="The strike reaches the batter-side microphone at sample ${drum.batter} and the resonant-side microphone at sample ${drum.resonant}; time of flight predicts ${drum.tof.toFixed(2)}"><div class="dr-plot"><div class="dr-grid" aria-hidden="true">${ticks}</div><div class="dr-tof" style="--at:${at(drum.tof)}" aria-hidden="true"><span>time of flight ${drum.tof.toFixed(2)}</span></div>${lane}</div><p class="dr-ax">sample index at ${grouped(rate)} Hz</p></div>`,
+    chips: [`sound speed ${drum.c.toFixed(2)} m/s`, `${n} steps of 1/${grouped(rate)} s`, `${data.audio} s of sound, rendered here`],
+    how: `${"`"}drum_strike.fsim${"`"} as committed, with the stick's ${"`"}:linear-velocity${"`"} and the batter-side microphone's ${"`"}:position${"`"} rewritten when you choose another speed or distance. FrankenSim's browser runtime, ${"`"}fs-runtime-wasm${"`"}, loads the file with its cited cards (the Mylar heads, the hickory stick, the nitrogen) and steps it ${n} times at ${grouped(rate)} Hz; the lanes are the two ${"`"}microphone${"`"} probes, each scaled to its own peak. The arrival is the first sample past a thousandth of the peak, as the gallery's oracle reads it. Time of flight is not an input: the stick closes its ${gap * 1000} mm gap, then sound crosses to the microphone, (gap ÷ speed + distance ÷ ${soundSpeed.toFixed(2)} m/s) × ${grouped(rate)} − 1, with the exterior air's sound speed from ${"`"}summary-receipt.json${"`"}. All ${runs.length} choices were run when the page was built; the tab runs the one you pick and compares digests (FNV-1a 64 over every step's probe snapshot). The sound is the batter-side microphone, ${data.audio} s of it, rendered by the runtime's ${"`"}render_f32${"`"} one step per sample, then played: the engine renders about twice as slowly as real time, so it is not streamed.`,
+    body: `<div class="dm"><div class="dm-top">${group("Stick", "speed", speeds, 2, "m/s", String)}${group("Microphone", "mic", mics, 0.35, "m", (z) => z.toFixed(2))}<p class="dm-go"><button type="button" class="chip-btn dm-play" data-play>${icon("play")}Strike and listen</button><span class="dm-snd" data-o="snd" aria-live="polite"></span></p></div><div class="dm-plot" role="img" aria-label="The two microphones' pressure over ${n} samples: the strike reaches the batter side at sample ${drum.batter}, against ${drum.tof.toFixed(2)} by time of flight, and the resonant side at sample ${drum.resonant}">${lane("mb", "Batter-side microphone", first.mb, first.peakMb)}${lane("mr", "Resonant-side microphone", first.mr, first.peakMr)}<div class="dm-xs">${ticks}<span class="dm-xu">sample at ${grouped(rate)} Hz</span></div></div>${strip({ digest: first.digest, what: "at build, Bun · JavaScriptCore" })}${embed("drum", data)}</div>`,
   });
 };
 
@@ -247,6 +304,14 @@ export function renderComputed() {
       kicker: "The gallery's descriptions declare geometry, materials and contacts. None of these results is among their inputs.",
       more: ["The emergence checklist", blob("docs/EMERGENCE_CHECKLIST.md")],
       body: emergentFigure(),
+    }) +
+    section({
+      id: "catch",
+      eyebrow: "Delete one line",
+      title: "Delete one line. *Lose the catch.*",
+      kicker: "Cut the rope and the pawl swings out on its leaf spring to bite a tooth plate. Delete the spring's clause and the same machine falls through. Elevator and mine-hoist safety catches and fall-arrest brakes work this way, and here it is computed from the file.",
+      more: ["elevator.fsim", blob("examples/assemblies/elevator.fsim")],
+      body: catchFigure(),
     }) +
     section({
       id: "ledger",

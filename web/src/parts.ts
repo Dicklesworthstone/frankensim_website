@@ -1,14 +1,14 @@
 import { escape } from "./layout";
 
 /** The tag on a figure: `data` draws recorded results, `repo` reads the repository, `example` is a worked example. */
-export type Kind = "data" | "repo" | "example";
-const KIND: Record<Kind, string> = { data: "Recorded results", repo: "From the repository", example: "Worked example" };
+export type Kind = "data" | "repo" | "example" | "live";
+const KIND: Record<Kind, string> = { data: "Recorded results", repo: "From the repository", example: "Worked example", live: "Runs in your tab" };
 
 /**
  * Where the numbers in a figure come from. Every figure names its sources, so that nothing on the page is a mock-up
  * of the engine or a number without a file behind it.
  */
-export type Source = "receipt" | "levelc" | "fsim" | "readme" | "commit" | "registry" | "maturity" | "ledger" | "tree" | "cli" | "apps";
+export type Source = "receipt" | "levelc" | "fsim" | "readme" | "commit" | "registry" | "maturity" | "ledger" | "tree" | "cli" | "apps" | "projects" | "kitchen" | "engine";
 const SOURCE: Record<Source, [string, string]> = {
   receipt: ["summary-receipt.json", "examples/assemblies/summary-receipt.json: the gallery's no-mock end-to-end run, retained in the repository"],
   levelc: ["receipts-v1.jsonl", "data/vv-corpus/level-c/receipts-v1.jsonl: comparisons with published experiments, one receipt each"],
@@ -21,10 +21,13 @@ const SOURCE: Record<Source, [string, string]> = {
   tree: ["source tree", "counted in the FrankenSim repository at the commit this page was built from"],
   cli: ["fs-cli", "crates/fs-cli: the stages `frankensim run` executes"],
   apps: ["apps/", "each app's own README, page source and engine manifest in the FrankenSim repository"],
+  projects: ["their repositories", "the projects beside FrankenSim that build on it, each read at its commit at HEAD when this page was built"],
+  kitchen: ["kitchen grades", "data/kitchens/grades/*/receipt.jsonl: one receipt per kitchen scenario, graded against a published lab test"],
+  engine: ["fs-runtime-wasm", "crates/fs-runtime-wasm: FrankenSim's browser runtime, built from this commit (/engine/BUILD.json), run when the page was built and again in your tab"],
 };
 
-export const icon = (name: keyof typeof ICONS) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+/** An icon: a 24-unit line drawing in the text's colour. Its stroke is set by the `.i` rule in static/site.css. */
+export const icon = (name: keyof typeof ICONS) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 export const ICONS = {
   down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   right: '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -43,6 +46,10 @@ export const ICONS = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
   terminal: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3M12.5 15H17"/>',
   flask: '<path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+  left: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.3 2.3 4.4-4.6"/>',
+  nodes: '<circle cx="12" cy="12" r="2.6"/><circle cx="4.5" cy="5.5" r="1.8"/><circle cx="19.5" cy="5.5" r="1.8"/><circle cx="4.5" cy="18.5" r="1.8"/><circle cx="19.5" cy="18.5" r="1.8"/><path d="m6 6.8 4 3.4M18 6.8l-4 3.4M6 17.2l4-3.4M18 17.2l-4-3.4"/>',
 } as const;
 
 /** A heading with one phrase picked out: `Same seed, *same bits*.`; `_phrase_` sets it in the serif italic. */
@@ -115,7 +122,7 @@ export function section(o: {
     : `<section class="sec" id="${o.id}" aria-labelledby="${o.id}-title"><div class="wrap"><div class="sec-head wide"><div>${head}${kicker}</div>${more}</div><div class="sec-body">${o.body}</div></div></section>`;
 }
 
-const SHORT: Record<Kind, string> = { data: "Recorded", repo: "Repository", example: "Example" };
+const SHORT: Record<Kind, string> = { data: "Recorded", repo: "Repository", example: "Example", live: "Live" };
 /** The figure's tags as one chip, which a phone shows in place of the separate ones. */
 function oneTag(kind: Kind | undefined, source: Source[]) {
   if (!kind && !source.length) return "";
@@ -146,13 +153,15 @@ export function figure(o: {
   className?: string;
   /** Mounts the figure's script (src/figures/<name>.ts) when it comes near. */
   live?: boolean;
+  /** The figure runs FrankenSim's engine in the reader's tab: coming within 1.5 screens starts it (client/home.ts). */
+  engine?: boolean;
 }) {
   if (o.caption && wordCount(o.caption) > 12) throw Error(`The ${o.name} figure's caption has ${wordCount(o.caption)} words; a caption has at most 12`);
   const sources = (o.source ?? []).map((s) => `<span class="src" title="${escape(SOURCE[s][1])}"><i></i>${escape(SOURCE[s][0])}</span>`).join("");
   const chips = o.chips?.length ? `<ul class="fig-chips" aria-label="Method">${o.chips.map((c) => `<li>${powers(escape(c))}</li>`).join("")}</ul>` : "";
   const how = o.how ? `<details class="fig-how"><summary>How we measured</summary><p class="fig-how-body">${copy(o.how)}</p></details>` : "";
   const foot = o.caption || chips || how ? `\n<figcaption class="fig-foot">${o.caption ? `<p class="cap">${copy(o.caption)}</p>` : ""}${chips}${how}</figcaption>` : "";
-  return `<figure class="fig ${o.className ?? ""}" id="fig-${o.name}"${o.live ? ` data-fig="${o.name}"` : ""}>
+  return `<figure class="fig ${o.className ?? ""}" id="fig-${o.name}"${o.live ? ` data-fig="${o.name}"` : ""}${o.engine ? " data-engine" : ""}>
 <header class="fig-head"><div class="fig-lead"><p class="result">${powers(title(o.result)).replace(/`(.+?)`/g, "<code>$1</code>")}</p><p class="hint">${escape(o.hint)}</p></div><div class="fig-tags">${sources}${o.kind ? `<span class="tagged ${o.kind}">${KIND[o.kind]}</span>` : ""}${oneTag(o.kind, o.source ?? [])}</div></header>
 <div class="fig-body">${o.body}</div>${foot}</figure>`;
 }

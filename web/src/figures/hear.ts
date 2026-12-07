@@ -1,7 +1,7 @@
 /**
- * The listening pairs: each button plays its clip, and only on a press. Nothing is fetched before then (the audio
- * elements are made on the first press, with preload "none" until then). One clip plays at a time; pressing the
- * playing one stops it. The buttons change only their icon and colour, so nothing moves.
+ * The listening pairs: each button plays its clip, and only on a press. Nothing is fetched before then: a button's
+ * audio element is made on its first press. One clip plays at a time; pressing the playing one stops it. The buttons
+ * change only their icon and colour, so nothing moves.
  */
 export default function hear(el: HTMLElement) {
   const buttons = [...el.querySelectorAll<HTMLButtonElement>(".hr-play")];
@@ -28,12 +28,15 @@ export default function hear(el: HTMLElement) {
         a = new Audio();
         a.preload = "auto";
         a.src = b.dataset.src!;
-        a.addEventListener("ended", () => {
+        // The button stops showing play when the clip ends, or when it fails part way (a dropped connection).
+        const over = () => {
           if (playing === b) {
             mark(b, false);
             playing = null;
           }
-        });
+        };
+        a.addEventListener("ended", over);
+        a.addEventListener("error", over);
         audio.set(b, a);
       }
       playing = b;

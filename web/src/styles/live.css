@@ -1,0 +1,864 @@
+/* The live figures (src/live.ts, src/liveparts.ts, src/figures/_engine.ts): FrankenSim's engine in the reader's tab.
+   Every box a live run writes into has its size from the build: times in .tm boxes, digests in 16 monospace
+   characters, numbers in fixed-width boxes, refusals over the readout rather than below it. A reply changes text and
+   colour, never a height. Nothing here animates. */
+
+.tm {
+  display: inline-block;
+  min-width: 7ch;
+  margin-right: 0.55rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #fff;
+}
+.tm:empty {
+  display: none;
+}
+
+/* ---------- The strip: the build's answer, and the reader's ---------- */
+.lvs {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.65rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: rgb(0 0 0 / 0.22);
+}
+.lvs-r {
+  display: grid;
+  grid-template-columns: 4.8rem 16.5ch minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.lvs-k {
+  font: 600 0.64rem/1.55 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lvs-d {
+  font: 500 0.76rem/1.55 var(--mono);
+  color: var(--soft);
+}
+.lvs-n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.lvs-tab .lvs-k {
+  color: color-mix(in srgb, var(--chapter) 70%, #fff);
+}
+.lvs[data-state="same"] .lvs-tab .lvs-d {
+  color: var(--chapter);
+}
+.lvs[data-state="same"] .lvs-say {
+  color: var(--ok);
+  font-weight: 600;
+}
+.lvs[data-state="refused"] .lvs-say {
+  color: var(--warn);
+  font-weight: 600;
+}
+.lvs[data-state="differs"] .lvs-say {
+  color: #f87171;
+  font-weight: 600;
+}
+.lvs[data-state="new"] .lvs-say {
+  color: #fff;
+}
+/* On a phone each line of the strip is two lines, always: the digest, then what it says. */
+@media (max-width: 559px) {
+  .lvs-r {
+    grid-template-columns: 4.1rem minmax(0, 1fr);
+    row-gap: 0;
+    gap: 0 0.6rem;
+    font-size: 0.74rem;
+  }
+  .lvs-n {
+    grid-column: 2;
+  }
+  .lvs-d {
+    font-size: 0.72rem;
+  }
+}
+
+/* A small pill button inside a figure. */
+.chip-btn {
+  padding: 0.24rem 0.7rem;
+  border: 1px solid var(--line-2);
+  border-radius: 99rem;
+  background: rgb(255 255 255 / 0.02);
+  font: 600 0.74rem/1.35 var(--sans);
+  white-space: nowrap;
+  color: var(--soft);
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    color 0.2s,
+    background-color 0.2s;
+}
+.chip-btn:hover {
+  border-color: var(--chapter);
+  color: #fff;
+}
+.chip-btn:focus-visible {
+  outline: 2px solid var(--chapter);
+  outline-offset: 2px;
+}
+.chip-btn[aria-pressed="true"] {
+  border-color: var(--chapter);
+  background: color-mix(in srgb, var(--chapter) 16%, transparent);
+  color: #fff;
+}
+
+/* A panel a live figure writes its numbers into. */
+.lv-panel {
+  padding: 1rem 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 24%, var(--line));
+  border-radius: 1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chapter) 7%, transparent), transparent 70%), rgb(3 8 11 / 0.6);
+}
+.lv-k {
+  font: 600 0.66rem/1.3 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- 03 Describe: edit the watch ---------- */
+.es {
+  display: grid;
+  gap: 1.1rem;
+}
+.es-knobs {
+  display: grid;
+  gap: 0.7rem;
+}
+@media (min-width: 640px) {
+  .es-knobs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .es-knobs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.kn {
+  padding: 0.75rem 0.95rem 0.6rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.018);
+}
+.kn-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.6rem;
+  white-space: nowrap;
+}
+.kn-h label {
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--soft);
+}
+.kn-h output {
+  min-width: 8ch;
+  text-align: right;
+  font: 650 0.92rem/1.3 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.kn input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 1.5rem;
+  margin: 0.3rem 0 0.15rem;
+  accent-color: var(--chapter);
+  cursor: pointer;
+}
+.kn-l {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font: 500 0.64rem/1.3 var(--mono);
+  white-space: nowrap;
+  color: var(--faint);
+}
+.kn-l code {
+  color: color-mix(in srgb, var(--chapter) 60%, #fff);
+}
+.es-main {
+  display: grid;
+  gap: 1.1rem;
+}
+@media (min-width: 900px) {
+  .es-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  }
+}
+/* The readout and the refusal share one box: the refusal lies over the readout, so its text never sizes the box. */
+.es-out {
+  position: relative;
+}
+.es-read {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.es-read,
+.es-ref {
+  padding: 1rem 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 24%, var(--line));
+  border-radius: 1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chapter) 7%, transparent), transparent 70%), rgb(3 8 11 / 0.6);
+}
+.es-ref {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+  background: linear-gradient(180deg, rgb(251 191 36 / 0.07), transparent 70%), rgb(3 8 11 / 0.96);
+}
+.es-nums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+.es-k {
+  font: 600 0.66rem/1.3 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.es-v {
+  margin-top: 0.25rem;
+  white-space: nowrap;
+}
+.es-v b {
+  display: inline-block;
+  min-width: 6ch;
+  font-size: clamp(1.5rem, 2.4vw, 1.95rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.es-v small {
+  margin-left: 0.35rem;
+  font: 500 0.8rem/1 var(--mono);
+  color: var(--muted);
+}
+.es-x {
+  display: grid;
+  gap: 0.05rem;
+  margin-top: 0.3rem;
+  font: 500 0.7rem/1.45 var(--mono);
+  white-space: nowrap;
+  color: var(--muted);
+}
+.es-x b {
+  display: inline-block;
+  min-width: 5ch;
+  font-weight: 650;
+  color: var(--soft);
+}
+.es-x span:first-child b {
+  color: var(--chapter);
+}
+.es-plot {
+  position: relative;
+  height: 8.6rem;
+  margin-bottom: 0.9rem;
+  padding-left: 2.6rem;
+}
+.es-plot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.es-plot line,
+.es-plot path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.es-g {
+  stroke: var(--line-2);
+  stroke-width: 1;
+}
+.es-cap {
+  stroke: var(--warn);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.7;
+}
+.es-law {
+  stroke: #fff;
+  stroke-width: 1.2;
+  stroke-dasharray: 6 5;
+  opacity: 0.55;
+}
+.es-law[data-off] {
+  opacity: 0;
+}
+.es-sw {
+  stroke: var(--chapter);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.es-yl {
+  position: absolute;
+  left: 0;
+  top: var(--y);
+  transform: translateY(-50%);
+  font: 500 0.62rem/1 var(--mono);
+  white-space: nowrap;
+  color: var(--faint);
+}
+.es-yl.c {
+  color: var(--warn);
+}
+.es-xl {
+  position: absolute;
+  left: 2.6rem;
+  bottom: -1.05rem;
+  font: 500 0.62rem/1 var(--mono);
+  color: var(--faint);
+}
+.es-xl.r {
+  left: auto;
+  right: 0;
+}
+.es-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.3rem 1rem;
+  margin-top: auto;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+  font: 500 0.7rem/1.45 var(--mono);
+  white-space: nowrap;
+  color: var(--muted);
+}
+.es-foot b {
+  font-weight: 650;
+  color: var(--soft);
+}
+.es-rc {
+  margin-top: 0.6rem;
+  font: 600 0.82rem/1.4 var(--mono);
+  color: var(--muted);
+}
+.es-rc code {
+  color: var(--warn);
+}
+.es-rm {
+  margin-top: 0.45rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #fff;
+}
+.es-rj {
+  margin-top: 0.7rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: #030a0e;
+  font: 450 0.68rem/1.55 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--soft);
+}
+.es-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.es-views {
+  position: relative;
+  flex: 1;
+}
+.code.fsim.es-ex {
+  height: 17rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code.fsim.es-ex .ln {
+  padding-left: calc(1.1rem + 2ch);
+  text-indent: -2ch;
+}
+.kv {
+  border-radius: 3px;
+  transition: background-color 0.2s;
+}
+.kv.on {
+  background: color-mix(in srgb, var(--chapter) 26%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--chapter) 60%, transparent);
+  color: #fff;
+}
+.es-free {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.es-bad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.es-bad span {
+  margin-right: 0.2rem;
+}
+@media (max-width: 559px) {
+  .es-bad span {
+    display: none;
+  }
+  .es-bad .chip-btn {
+    padding: 0.2rem 0.55rem;
+    font-size: 0.7rem;
+  }
+}
+.es-ta {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  resize: none;
+  font: 450 0.74rem/1.6 var(--mono);
+  white-space: pre;
+  color: #cfe6ec;
+}
+.es-ta:focus-visible {
+  outline: 2px solid var(--chapter);
+  outline-offset: 1px;
+}
+
+/* ---------- 04 Computed: delete one line, lose the catch ---------- */
+.ct {
+  --cut: #f87171;
+  display: grid;
+  gap: 1rem;
+}
+.ct-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+}
+.ct-run {
+  padding: 0.42rem 1rem;
+  border-color: color-mix(in srgb, var(--chapter) 55%, transparent);
+  font-size: 0.84rem;
+  color: #fff;
+}
+.ct-run:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.ct-main {
+  display: grid;
+  gap: 1.1rem;
+}
+@media (min-width: 900px) {
+  .ct-main {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: start;
+  }
+}
+.ct-left {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.code.fsim.ct-ex {
+  height: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code.fsim.ct-ex .ln {
+  padding-left: calc(1.1rem + 2ch);
+  text-indent: -2ch;
+}
+.leaf {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--chapter) 45%, transparent);
+  transition:
+    color 0.2s,
+    box-shadow 0.2s;
+}
+.ct[data-view="deleted"] .leaf {
+  box-shadow: 0 0 0 1px rgb(248 113 113 / 0.5);
+  text-decoration: line-through;
+  text-decoration-color: var(--cut);
+  opacity: 0.75;
+}
+.ct-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+.ct-card {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.018);
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.ct[data-view="written"] .ct-card.w {
+  border-color: color-mix(in srgb, var(--chapter) 55%, transparent);
+  background: color-mix(in srgb, var(--chapter) 7%, transparent);
+}
+.ct[data-view="deleted"] .ct-card.d {
+  border-color: rgb(248 113 113 / 0.55);
+  background: rgb(248 113 113 / 0.06);
+}
+.ct-v {
+  margin-top: 0.3rem;
+  white-space: nowrap;
+}
+.ct-v b {
+  display: inline-block;
+  min-width: 6ch;
+  font-size: clamp(1.35rem, 2.1vw, 1.65rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.ct-v small {
+  margin-left: 0.3rem;
+  font: 500 0.78rem/1 var(--mono);
+  color: var(--muted);
+}
+.ct-say {
+  display: block;
+  margin-top: 0.15rem;
+  font: 650 0.68rem/1.3 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--chapter);
+}
+.ct-card.d .ct-say {
+  color: var(--cut);
+}
+.ct-s {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.ct-s span {
+  display: inline-block;
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.ct-s span[data-o$="-at"] {
+  min-width: 6ch;
+}
+.ct-plot {
+  position: relative;
+  min-width: 0;
+  padding-left: 2.3rem;
+}
+.ct-ax {
+  margin: 0 0 0.5rem -2.3rem;
+}
+.ct-fall {
+  position: relative;
+  height: 13rem;
+}
+.ct-fall svg,
+.ct-turn svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ct-plot line,
+.ct-plot path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.ct-g {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.ct-lim {
+  stroke: var(--warn);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+.ct-plate {
+  stroke: var(--line-3);
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+.ct-w {
+  stroke: var(--chapter);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  transition: opacity 0.2s;
+}
+.ct-d {
+  stroke: var(--cut);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: opacity 0.2s;
+}
+.ct-live {
+  stroke: #fff;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.ct[data-view="written"] .ct-d,
+.ct[data-view="deleted"] .ct-w {
+  opacity: 0.32;
+}
+.ct-yl {
+  position: absolute;
+  left: -2.3rem;
+  top: var(--y);
+  transform: translateY(-50%);
+  font: 500 0.62rem/1 var(--mono);
+  color: var(--faint);
+}
+.ct-tag {
+  position: absolute;
+  left: 0.4rem;
+  top: var(--y);
+  font: 500 0.62rem/1 var(--mono);
+  white-space: nowrap;
+}
+.ct-tag.plate {
+  transform: translateY(-130%);
+  color: var(--muted);
+}
+.ct-tag.lim {
+  transform: translateY(35%);
+  color: var(--warn);
+}
+.ct-turn {
+  position: relative;
+  height: 3.4rem;
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.4rem;
+}
+.ct-tl {
+  position: absolute;
+  left: -2.3rem;
+  top: 0.4rem;
+  font: 500 0.62rem/1.2 var(--mono);
+  width: 2rem;
+  color: var(--faint);
+}
+.ct-xs {
+  position: relative;
+  height: 2rem;
+  margin-top: 0.35rem;
+}
+.ct-xl {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  transform: translateX(-50%);
+  font: 500 0.62rem/1 var(--mono);
+  color: var(--faint);
+}
+.ct-xu {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font: 500 0.62rem/1 var(--mono);
+  color: var(--faint);
+}
+
+/* ---------- 07 Same bits: the cells this tab filled ---------- */
+.pr.live .pr-ok {
+  background: color-mix(in srgb, var(--ok) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 60%, transparent);
+  color: #dcfce7;
+}
+.pr.live code[data-live] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 45%, transparent);
+}
+.pr.off .pr-ok,
+.pr.off code[data-live] {
+  box-shadow: inset 0 0 0 1px rgb(248 113 113 / 0.7);
+  color: #fecaca;
+}
+
+/* ---------- 04 Computed: strike the drum ---------- */
+.dm {
+  display: grid;
+  gap: 1.1rem;
+}
+.dm-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 1.4rem;
+}
+.dm-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.dm-ctl .lv-k {
+  margin-right: 0.3rem;
+}
+.dm-go {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-left: auto;
+}
+.dm-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 1rem;
+  border-color: color-mix(in srgb, var(--chapter) 55%, transparent);
+  font-size: 0.84rem;
+  color: #fff;
+}
+.dm-play svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  fill: currentColor;
+  stroke: none;
+}
+.dm-snd {
+  display: inline-block;
+  width: 19ch;
+  overflow: hidden;
+  font: 500 0.7rem/1.3 var(--mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+@media (max-width: 639px) {
+  .dm-go {
+    margin-left: 0;
+  }
+}
+.dm-plot {
+  display: grid;
+  gap: 0.9rem;
+}
+.dm-lab {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  font-size: 0.86rem;
+}
+.dm-lab > b {
+  font-weight: 650;
+  color: var(--soft);
+}
+.dm-lab > span {
+  font: 500 0.74rem/1.5 var(--mono);
+  color: var(--muted);
+}
+/* Each number keeps the width of the widest it can be (sample 107, time of flight 106.49, peak 16.7 Pa). */
+.dm-n {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: right;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.dm-n[data-o="tof"] {
+  min-width: 6ch;
+}
+.dm-n[data-o="pmb"],
+.dm-n[data-o="pmr"] {
+  min-width: 4ch;
+}
+.dm-tr {
+  position: relative;
+  height: 4.6rem;
+  margin-top: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: rgb(0 0 0 / 0.25);
+  overflow: hidden;
+}
+.dm-tr svg {
+  width: 100%;
+  height: 100%;
+}
+.dm-tr line,
+.dm-tr path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.dm-z {
+  stroke: var(--line-2);
+  stroke-width: 1;
+}
+.dm-w {
+  stroke: var(--chapter);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.dm-lane.mr .dm-w {
+  stroke: #a78bfa;
+}
+/* A marker spans its lane and is moved with a transform, so a new arrival moves nothing else. */
+.dm-m {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translateX(calc(var(--x) * 1%));
+}
+.dm-m::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+.dm-m.tof::before {
+  border-left: 1px dashed var(--warn);
+}
+.dm-m.arr::before {
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  opacity: 0.85;
+}
+.dm-xs {
+  position: relative;
+  height: 1.9rem;
+}
+.dm-xl {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  transform: translateX(-50%);
+  font: 500 0.62rem/1 var(--mono);
+  color: var(--faint);
+}
+.dm-xu {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font: 500 0.62rem/1 var(--mono);
+  color: var(--faint);
+}

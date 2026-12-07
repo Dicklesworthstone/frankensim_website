@@ -14,7 +14,12 @@ const isFile = (p: string) => existsSync(p) && statSync(p).isFile();
 /** Workers static assets, as far as this site uses them. */
 export function assets(request: Request): Response {
   const url = new URL(request.url);
-  let p = decodeURIComponent(url.pathname);
+  let p: string;
+  try {
+    p = decodeURIComponent(url.pathname);
+  } catch {
+    return missing(); // a malformed escape (/%E0%A4) names no file
+  }
   if (p.includes("..")) return missing();
   const redirect = (to: string) => new Response(null, { status: 307, headers: { Location: to + url.search } });
   if (p.endsWith("/index.html")) return redirect(p.slice(0, -"index.html".length));

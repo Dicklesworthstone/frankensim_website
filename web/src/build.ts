@@ -1,8 +1,8 @@
 /**
- * Builds frankensim.org into out/ (or OUT_DIR): the home page, the 404 page, and the files the old site served that
- * must keep working (the issue viewer under /beads/, /fs-wasm/BUILD.json and its engine, the share images at
- * /opengraph-image, /twitter-image and /icon). Every number comes from src/data.ts, read from the FrankenSim
- * checkout at HEAD.
+ * Builds frankensim.org into out/ (or OUT_DIR): the home page, the docs and their search index, the 404 page, the
+ * engine the live figures run (/engine/), and the files the old site served that must keep working (the issue viewer
+ * under /beads/, /fs-wasm/BUILD.json and its engine, the share images at /opengraph-image, /twitter-image and /icon).
+ * Every number comes from src/data.ts and src/world.ts, read from the FrankenSim checkout and its neighbours at HEAD.
  *
  * The build never removes a file. It overwrites what it writes; a file left in the output folder by an earlier
  * build stays, and the build says how many there are (their names carry content hashes, so they are harmless, but
@@ -10,10 +10,14 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { hash, posters } from "./assets";
+import { clips, hash, posters } from "./assets";
+import { atlasFile } from "./chapters/rust";
+import { docBody, docPages, docsIndex, searchPage } from "./docs";
 import { gallery, head, workspace } from "./data";
 import { home, homeNav } from "./home";
 import { DESCRIPTION, host, origin, shell, type Shell } from "./layout";
+import { engineFiles, engineManifest } from "./live";
+import { mining, robotics } from "./world";
 
 const root = resolve(import.meta.dir, "..");
 const out = resolve(root, process.env.OUT_DIR ?? "out");
@@ -39,8 +43,13 @@ function copyTree(from: string, to: string, skip: (rel: string) => boolean) {
   walk(from);
 }
 
-/* ---------- Posters ---------- */
+/* ---------- Posters, and the listening pairs of chapter 06 ---------- */
 for (const p of Object.values(posters)) for (const f of [p.lg, p.sm]) emit(f.url, readFileSync(f.disk));
+for (const c of clips) for (const f of Object.values(c.files)) emit(f.url, readFileSync(f.disk));
+// Chapter 02's pictures: each project's own render, read from its repository at HEAD (src/world.ts).
+for (const img of [robotics.image, mining.image]) emit(img.url, img.bytes);
+// The crate atlas's readout lines (src/chapters/rust.ts), fetched by its script.
+emit(atlasFile.url, atlasFile.text);
 
 /* ---------- Styles ---------- */
 // The shared components, then one file per chapter, so that each can be written on its own.
@@ -61,6 +70,11 @@ function asset(file: string) {
   if (!versions.has(file)) versions.set(file, `${file}?v=${hash(readFileSync(join(root, "static", file)))}`);
   return versions.get(file)!;
 }
+
+/* ---------- The engine the live figures run (src/live.ts): FrankenSim's browser runtime, under /engine/ ---------- */
+// Content-hashed names (worker.js keeps them a year); the receipt keeps its name. Nothing here loads before first
+// paint: the page's scripts start the Worker when a live figure comes near, or at idle after load.
+for (const f of [engineFiles.wasm, engineFiles.worker, ...Object.values(engineFiles.devices), engineFiles.receipt]) emit(f.url.slice(1), f.bytes);
 
 /* ---------- Scripts ---------- */
 // Every module in src/figures/ starts the figure of the same name, mounted when it comes near (client/home.ts).
@@ -83,6 +97,7 @@ const bundle = await Bun.build({
     },
   ],
   entrypoints: [join(root, "src/client/home.ts")],
+  define: { FS_ENGINE: JSON.stringify(JSON.stringify(engineManifest)) },
   target: "browser",
   format: "esm",
   splitting: true,
@@ -124,8 +139,17 @@ page({
 const missing = `<section class="missing"><div class="wrap"><p class="kick"><span class="joint on" aria-hidden="true"></span>404</p><h1 class="d2">This page is not on frankensim.org.</h1><p class="lede">It may have moved when the site was rebuilt. The machines and the engine are a click away.</p><div class="cta"><a class="btn go" href="/">FrankenSim home</a><a class="btn" href="/#machines">The machines</a><a class="btn" href="/beads/">The tracker</a></div></div></section>`;
 emit("404.html", shell({ path: "/404/", title: "Page not found", share: SHARE, head: `<link rel="stylesheet" href="${homeCss}">`, solid: true, body: missing, version: asset }));
 
+/* ---------- The docs (src/docs.ts), indexed by Pagefind at the end of this script ---------- */
+const docsCssText = readFileSync(join(root, "static/docs.css"), "utf8");
+const docsCss = `/assets/docs.${hash(docsCssText)}.css`;
+emit(docsCss, docsCssText);
+const docsHead = `<link rel="stylesheet" href="${docsCss}"><script type="module" src="${asset("/docs.js")}"></script>`;
+for (const d of docPages) page({ path: d.url, title: d.title, description: `${d.deck}.`, share: SHARE, head: docsHead, solid: true, body: docBody(d) });
+page({ path: "/docs/", title: "Docs", description: `FrankenSim's docs: describe a device, run it and read its evidence. ${docPages.length} searchable pages.`, share: SHARE, head: docsHead, solid: true, body: docsIndex });
+page({ path: "/search/", title: "Search the docs", description: "Search FrankenSim's docs.", share: SHARE, head: docsHead, solid: true, body: searchPage });
+
 /* ---------- Files ---------- */
-for (const f of readdirSync(join(root, "static"))) if (f !== "home.css") emit(f, readFileSync(join(root, "static", f)));
+for (const f of readdirSync(join(root, "static"))) if (f !== "home.css" && f !== "docs.css") emit(f, readFileSync(join(root, "static", f)));
 // The share images and the icon of the old site, as image/png at the same addresses (worker.js sets the type).
 const legacy = join(root, "media/legacy");
 emit("opengraph-image", readFileSync(join(legacy, "opengraph-image.png")));
@@ -141,8 +165,9 @@ copyTree(join(site, "public/beads"), "beads", (rel) => /(^|\/)\.DS_Store$/.test(
 {
   const viewer = readFileSync(join(site, "public/beads/index.html"), "utf8");
   const tags = `<link rel="canonical" href="${origin}/beads/graph"><meta name="description" content="Explore FrankenSim's issue dependency graph: critical paths, bottlenecks, cycles and the execution frontier."><meta property="og:type" content="website"><meta property="og:site_name" content="FrankenSim"><meta property="og:url" content="${origin}/beads/graph"><meta property="og:title" content="FrankenSim Project Graph"><meta property="og:description" content="The build is a graph. Explore critical paths, bottlenecks, cycles and the execution frontier."><meta property="og:image" content="${host}/beads/graph/opengraph-image?v=1"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="FrankenSim project dependency graph"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="FrankenSim Project Graph"><meta name="twitter:description" content="The build is a graph. Explore critical paths, bottlenecks, cycles and the execution frontier."><meta name="twitter:image" content="${host}/beads/graph/twitter-image?v=1"><meta name="twitter:image:alt" content="FrankenSim project dependency graph">`;
-  if (!viewer.includes("</head>") || !viewer.includes('<base href="/beads/">')) throw Error("public/beads/index.html has changed shape");
-  emit("beads/graph.html", viewer.replace("<title>FrankenSim · Project Graph</title>", "<title>FrankenSim Project Graph</title>").replace("</head>", `${tags}</head>`));
+  const title = "<title>FrankenSim · Project Graph</title>";
+  if (!viewer.includes("</head>") || !viewer.includes('<base href="/beads/">') || !viewer.includes(title)) throw Error("public/beads/index.html has changed shape");
+  emit("beads/graph.html", viewer.replace(title, "<title>FrankenSim Project Graph</title>").replace("</head>", `${tags}</head>`));
 }
 // The fs-wasm engine and its build receipt, which FrankenSim's capability-maturity.json cites by address.
 const wasmDir = join(site, "public/fs-wasm");
@@ -168,21 +193,30 @@ for (const [pkg, name] of [
 ] as const) {
   emit(`fonts/${name}-license.txt`, readFileSync(join(root, "node_modules", pkg, "LICENSE")));
 }
-emit("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/beads/", ...["chronometer", "turbine", "wright-flyer", "kitchen-lab", "music", "instrument-tests", "music-plan"].map((p) => `/${p}/`)].map((p) => `<url><loc>${origin}${p}</loc></url>`).join("")}</urlset>`);
+emit("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/docs/", ...docPages.map((d) => d.url), "/beads/", ...["chronometer", "turbine", "kitchen-lab", "music", "instrument-tests", "music-plan"].map((p) => `/${p}/`)].map((p) => `<url><loc>${origin}${p}</loc></url>`).join("")}</urlset>`);
 emit("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
 emit("build.json", JSON.stringify({ frankensim: head, built: new Date().toISOString().slice(0, 10), crates: workspace.crates, gallery: gallery.length }, null, 2));
 
-// What an earlier build left behind (the build never removes files).
+// The list of every file this build wrote, which src/check.ts reads (written before the count below, so that it is
+// not counted as left over).
+emit("build-files.json", JSON.stringify([...written].sort()));
+// What an earlier build left behind (the build never removes files). Pagefind's index (pagefind/) is written below,
+// after the count, and is not counted.
 const stale: string[] = [];
 const scan = (dir: string) => {
   for (const name of readdirSync(dir)) {
     const abs = join(dir, name);
+    if (relative(out, abs) === "pagefind") continue;
     if (statSync(abs).isDirectory()) scan(abs);
     else if (!written.has(relative(out, abs))) stale.push(relative(out, abs));
   }
 };
 scan(out);
-emit("build-files.json", JSON.stringify([...written].sort()));
+
+// The docs' search index: Pagefind reads every page with `data-pagefind-body` (the docs' articles) and writes
+// pagefind/, which static/docs.js loads on the first search.
+const pf = Bun.spawnSync([join(root, "node_modules/.bin/pagefind"), "--site", out, "--quiet"], { stdout: "pipe", stderr: "pipe" });
+if (pf.exitCode !== 0) throw Error(`pagefind: ${pf.stderr.toString()}`);
 console.log(
   `Built frankensim.org from frankensim@${head.short} (${head.date}): ${written.size} files, home ${(readFileSync(join(out, "index.html")).length / 1024).toFixed(0)} KB, ${figureNames.length} figure scripts.` +
     (stale.length ? ` ${stale.length} files from earlier builds remain in ${relative(root, out)}/ (start from an empty folder before a deploy).` : ""),

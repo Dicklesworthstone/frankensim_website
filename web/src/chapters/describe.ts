@@ -1,7 +1,10 @@
 import { cards, catalogue, contractVersion, counts, fsimVersion, gallery, galleryCommit, receipt, stages, type Assembly, type Physics } from "../data";
+import { SWING, law, sci, swingY } from "../figures/_plot";
 import { highlight } from "../fsim";
 import { blob, escape } from "../layout";
-import { chapterClose, chapterOpen, figure, grouped, icon, powers, section, type Chapter } from "../parts";
+import { LAW_TOLERANCE, watch } from "../live";
+import { excerpt, strip } from "../liveparts";
+import { chapterClose, chapterOpen, embed, figure, grouped, icon, powers, section, type Chapter } from "../parts";
 
 const PHYS: Record<Physics, [label: string, colour: string]> = {
   mechanics: ["Mechanics", "#60a5fa"],
@@ -33,7 +36,7 @@ const cellsArt = () => {
 
 export const describe: Chapter = {
   id: "describe",
-  number: "02",
+  number: "03",
   label: "Describe",
   short: "Describe",
   colour: "#a855f7",
@@ -61,7 +64,6 @@ interface Example {
 const examples = (): Example[] => {
   const wire = byId("joule_heated_wire");
   const drum = byId("drum_strike");
-  const watch = byId("pocket_watch_escapement");
   return [
     {
       id: wire.id,
@@ -83,16 +85,7 @@ const examples = (): Example[] => {
       ],
       mark: (l) => (/\(interface "hit"|\(probe/.test(l) ? "hl" : undefined),
     },
-    {
-      id: watch.id,
-      tab: "Watch escapement",
-      note: "A balance, a spiral hairspring and an escapement, with an oil card for the pivots.",
-      out: [
-        [watch.result.label, watch.result.value, watch.result.note],
-        ["Lines in the description", `${watch.lines}`, "rate and amplitude are not among its inputs"],
-      ],
-      mark: (l) => (/spiral-spring|:material/.test(l) ? "hl" : undefined),
-    },
+    // The watch escapement's description is in the next figure, where the reader can edit and run it.
   ];
 };
 
@@ -110,14 +103,64 @@ const codeFigure = () => {
     .join("");
   return figure({
     name: "fsim",
-    result: `Three devices, *${ex.reduce((n, e) => n + byId(e.id).lines, 0)} lines* of description`,
-    hint: "Pick a device; read what it says, then what came out.",
+    result: `Two devices, *${ex.reduce((n, e) => n + byId(e.id).lines, 0)} lines* of description`,
+    hint: "Pick a device; read what it says, then what came out. The watch is next, live.",
     kind: "repo",
     source: ["fsim", "receipt", "readme"],
     caption: "The files as committed; highlighted clauses carry the cited data.",
     chips: [`.fsim v${fsimVersion}`, `Component contract v${contractVersion}`, "units checked at admission"],
-    how: `Each description is the committed file in examples/assemblies/, shown unchanged. The drum's and the watch's results are from ${"`"}summary-receipt.json${"`"}, the gallery's retained no-mock run through ${"`"}frankensim run${"`"}. The wire's is the closed-form check its row in examples/assemblies/README.md records. The comparisons are with closed-form models, and every result is an estimate, labelled as one.`,
+    how: `Each description is the committed file in examples/assemblies/, shown unchanged. The drum's result is from ${"`"}summary-receipt.json${"`"}, the gallery's retained no-mock run through ${"`"}frankensim run${"`"}. The wire's is the closed-form check its row in examples/assemblies/README.md records. The comparisons are with closed-form models, and every result is an estimate, labelled as one.`,
     body: `<div class="fs-tabs">${radios}<div class="fs-bar">${tabs}</div><div class="fs-panes">${panes}</div></div>`,
+  });
+};
+
+/* ---------- Edit the watch, live ---------- */
+/** The token a knob's value is in the highlighted text: the number with its unit, as `highlight` spans it. */
+const token = (k: (typeof watch.knobs)[number]) => k.from.slice(k.pre.length).replace(/\)$/, "");
+const escapementFigure = () => {
+  const { base, thin, knobs, plan, cap, bad } = watch;
+  const values = Object.fromEntries(knobs.map((k) => [k.id, k.base]));
+  const thinLaw = law(knobs, { ...values, blade: thin.at }).beat;
+  const knobRows = knobs
+    .map((k) => {
+      const v = `${k.base} ${k.unit}`;
+      return `<div class="kn"><p class="kn-h"><label for="kn-${k.id}">${escape(k.label)}</label><output id="kv-${k.id}" for="kn-${k.id}">${escape(v)}</output></p><input type="range" id="kn-${k.id}" data-knob="${k.id}" min="0" max="${k.values.length - 1}" step="1" value="${k.values.indexOf(k.base)}" aria-valuetext="${escape(v)}"><p class="kn-l"><span>${k.values[0]}</span><code>${escape(k.law)}</code><span>${k.values[k.values.length - 1]} ${escape(k.unit)}</span></p></div>`;
+    })
+    .join("");
+  // The lines the knobs rewrite, with each value in a span the script rewrites.
+  let lines = highlight(excerpt(watch.fsim, knobs.map((k) => k.from)));
+  for (const k of knobs) {
+    const t = `<span class="t-n">${escape(token(k))}</span>`;
+    if (!lines.includes(t)) throw Error(`The ${k.id} knob's value is not one token of the highlighted text`);
+    lines = lines.replace(t, `<span class="t-n kv" data-kv="${k.id}">${escape(token(k))}</span>`);
+  }
+  const grid = [1, 2, 3].map((a) => `<line class="es-g" x1="0" x2="${SWING.w}" y1="${swingY(a)}" y2="${swingY(a)}"/>`).join("");
+  const yLab = (a: number, text: string, cls = "") => `<span class="es-yl${cls}" style="--y:${((swingY(a) / SWING.h) * 100).toFixed(2)}%">${text}</span>`;
+  const plot = `<div class="es-plot" role="img" aria-label="The balance's swing, each half-swing, over ${plan.horizon_s} s: it climbs from its start to a steady ${base.amp.toFixed(4)} rad"><svg viewBox="0 0 ${SWING.w} ${SWING.h}" preserveAspectRatio="none" aria-hidden="true">${grid}<line class="es-cap" x1="0" x2="${SWING.w}" y1="${swingY(cap)}" y2="${swingY(cap)}"/><line class="es-law" data-o="lawline" x1="0" x2="${SWING.w}" y1="${swingY(base.amp).toFixed(1)}" y2="${swingY(base.amp).toFixed(1)}"/><path class="es-sw" data-o="path" d="${base.path}"/></svg>${yLab(1, "1")}${yLab(2, "2")}${yLab(3, "3 rad")}${yLab(cap, `cap ${cap}`, " c")}<span class="es-xl">0 s</span><span class="es-xl r">${plan.horizon_s} s</span></div>`;
+  const num = (k: string, v: string, unit: string, o: string) =>
+    `<div class="es-n"><p class="es-k">${k}</p><p class="es-v"><b data-o="${o}">${v}</b><small>${unit}</small></p><p class="es-x"><span>×<b data-o="${o}x">1.000</b> computed</span><span>×<b data-o="${o}l">1.000</b> by the law</span></p></div>`;
+  const readout = `<div class="es-read" data-view="read"><div class="es-nums">${num("Beat", base.beat.toFixed(4), "Hz", "beat")}${num("Swing", base.amp.toFixed(4), "rad", "amp")}</div>${plot}<p class="es-foot"><span>Energy books <b data-o="res">${sci(base.residual)} J</b></span><span>Cap ${cap} rad: <b data-o="cap">${base.amp <= cap ? "met" : "over"}</b></span></p></div>`;
+  const refusal = `<div class="es-ref" data-view="ref" data-hidden><p class="es-k">FrankenSim stopped, and says why</p><p class="es-rc"><code data-o="rcode"></code><span data-o="rstage"></span></p><p class="es-rm" data-o="rmsg"></p><pre class="es-rj" data-o="rjson"></pre></div>`;
+  const free = `<div class="es-free" data-view="free" data-hidden><p class="es-bad" role="group" aria-label="Try a bad edit"><span>Try a bad edit:</span>${bad.map((b) => `<button type="button" class="chip-btn" data-bad="${b.id}" title="${escape(b.note)}">${escape(b.label)}</button>`).join("")}<button type="button" class="chip-btn" data-bad="reset">As written</button></p><textarea class="code es-ta" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="pocket_watch_escapement.fsim, editable: FrankenSim runs what you type"></textarea></div>`;
+  const data = {
+    knobs: knobs.map(({ id, unit, si, values: v, base: b, from, pre, post, beat, swing }) => ({ id, unit, si, values: v, base: b, from, pre, post, beat, swing })),
+    base: { beat: base.beat, amp: base.amp, digest: base.digest },
+    plan: { steps: plan.steps, dt: plan.dt_s, horizon: plan.horizon_s },
+    cap,
+    bad: bad.map(({ id, from, to, refusal: r }) => ({ id, from, to, refusal: { code: r.code, message: r.message } })),
+  };
+  return figure({
+    name: "escapement",
+    live: true,
+    engine: true,
+    result: `Thicken the hairspring to ${thin.at} µm: the beat rises *×${(thin.beat / base.beat).toFixed(3)}*, and k ∝ t³ predicts *×${thinLaw.toFixed(3)}*`,
+    hint: "Drag a knob, or edit the file itself. A bad edit stops the engine, and it says why.",
+    kind: "live",
+    source: ["fsim", "engine", "receipt"],
+    caption: "The committed gallery file, run by FrankenSim in this tab.",
+    chips: [`${plan.horizon_s} s of watch, ${grouped(plan.steps)} steps`, "one engine: build and tab", "k ∝ t³ · swing² ∝ torque × gap ÷ beat"],
+    how: `${"`"}pocket_watch_escapement.fsim${"`"} as committed. Each knob rewrites one clause (the hairspring's ${"`"}:blade-thickness${"`"}, the mainspring's torque, the pivot's oil ${"`"}:gap${"`"}, the balance's thickness), and the page sends the new text to FrankenSim's browser runtime, ${"`"}fs-runtime-wasm${"`"}, in a Worker. It loads the file with its cited card packs, steps ${plan.horizon_s} s of watch at ${plan.dt_s * 1000} ms (${grouped(plan.steps)} steps) and reads the balance's angle. The beat (eight upward zero crossings) and the swing (the mean of the last eight turning points) are read from that angle as the gallery's receipt reads them: as written, the receipt's ${base.beat.toFixed(4)} Hz and ${base.amp.toFixed(4)} rad. The law beside each is not an input. It scales the as-written run by closed forms: beat ∝ √(k/I), with the hairspring's k ∝ t³ and the balance's I ∝ its thickness; and swing² ∝ torque × gap ÷ beat, from the energy of each swing: the mainspring's work (∝ torque) against the oil film's viscous loss (∝ drag × beat × swing², with drag ∝ 1/gap). The build runs every knob at both ends of its range and stops if a run strays from its law by more than ${(LAW_TOLERANCE * 100).toFixed(1)}%. The first view was computed when the page was built, by the same module under Bun's JavaScriptCore; a digest is FNV-1a 64 over every step's probe snapshot, so equal digests mean the same run, bit for bit. A bad edit is answered with the engine's own refusal JSON, shown as it comes.`,
+    body: `<div class="es"><div class="es-knobs">${knobRows}</div><div class="es-main"><div class="views es-out">${readout}${refusal}</div><div class="es-desc"><div class="tabs" role="tablist" aria-label="The description"><button type="button" role="tab" aria-selected="true" data-view="lines">The lines you change</button><button type="button" role="tab" aria-selected="false" data-view="free">Edit the whole file</button></div><div class="views es-views"><pre class="code fsim es-ex" data-view="lines" tabindex="0" aria-label="The clauses of pocket_watch_escapement.fsim the knobs rewrite">${lines}</pre>${free}</div></div></div>${strip({ digest: base.digest, what: "at build, Bun · JavaScriptCore" })}${embed("escapement", data)}</div>`,
   });
 };
 
@@ -148,7 +191,7 @@ const pipelineFigure = () => {
     caption: "The same description runs natively or in a browser tab.",
     chips: [`${grouped(counts.components)} Component types in ${counts.componentCrates} crates`, `replay audit ${receipt.replayClean ? "clean" : "open"}`, `resume ${receipt.resumeIdempotent ? "idempotent" : "open"}`],
     how: `The stage names are read from ${"`"}crates/fs-cli/src/assembly_run.rs${"`"}; the catalogue's slots are the rows of the generated lowering-registry tables in docs/ASSEMBLY_REFERENCE.md. Component types are counted as ${"`"}impl … Component for${"`"} lines outside test files at this commit, a count that misses an impl split across lines. Replay and resume are the gallery receipt's drills.`,
-    body: `<div class="pipe"><p class="pipe-in"><span class="pf">.fsim</span>text or JSON</p><ol class="stages">${nodes}</ol><div class="pipe-out"><p><span class="po">${icon("terminal")}</span><b>frankensim run</b> with a durable ledger, <code>explain</code> and <code>replay-audit</code></p><p><span class="po">${icon("globe")}</span><b>fs-runtime-wasm</b> in a browser: load, set inputs, step, read probes</p></div></div><ul class="cat">${groups}</ul>`,
+    body: `<div class="pipe"><p class="pipe-in"><span class="pf">.fsim</span>text or JSON</p><ol class="stages">${nodes}</ol><div class="pipe-out"><p><span class="po">${icon("terminal")}</span><span><b>frankensim run</b> with a durable ledger, <code>explain</code> and <code>replay-audit</code></span></p><p><span class="po">${icon("globe")}</span><span><b>fs-runtime-wasm</b> in a browser: load, set inputs, step, read probes</span></p></div></div><ul class="cat">${groups}</ul>`,
   });
 };
 
@@ -182,6 +225,14 @@ export function renderDescribe() {
       kicker: "A description names what the device is made of and where each number comes from. It never says how the device behaves.",
       more: ["The assembly reference", blob("docs/ASSEMBLY_REFERENCE.md")],
       body: codeFigure(),
+    }) +
+    section({
+      id: "edit",
+      eyebrow: "Edit one, live",
+      title: "Change a number. *It's a different watch.*",
+      kicker: "Turn a knob and the description changes; FrankenSim runs the new file right here, in your browser. Hairsprings, pivots and oil films, the stuff of precision mechanisms, computed in milliseconds.",
+      more: ["The watch's description", blob("examples/assemblies/pocket_watch_escapement.fsim")],
+      body: escapementFigure(),
     }) +
     section({
       id: "pipeline",

@@ -5,7 +5,9 @@
 import { determinism, determinismCells, explicits, gallery, goldens, goldenSet, parity, wasmBits } from "../data";
 import { highlight } from "../fsim";
 import { blob, escape } from "../layout";
-import { chapterClose, chapterOpen, figure, powers, section, type Chapter } from "../parts";
+import { sameBits } from "../live";
+import { strip } from "../liveparts";
+import { chapterClose, chapterOpen, embed, figure, powers, section, type Chapter } from "../parts";
 
 /** A float's value from the bits a test pins: "0x3f78…" as an f64 (16 digits) or an f32 (8 digits). */
 const value = (hex: string) => {
@@ -24,8 +26,9 @@ const barcode = (hex: string, cls = "") => {
   const bits = bitsOf(hex);
   const n = bits.length;
   const w = 4;
+  // Each one-bit is a vertical stroke 3 units wide in its 4-unit slot: one short path for the whole word.
   let on = "";
-  for (let i = 0; i < n; i++) if (bits[i] === "1") on += `M${i * w} 0h${w - 1}v10h${-(w - 1)}z`;
+  for (let i = 0; i < n; i++) if (bits[i] === "1") on += `M${i * w + 1.5} 0v10`;
   return `<svg class="bc ${cls}" viewBox="0 0 ${n * w - 1} 10" preserveAspectRatio="none" aria-hidden="true"><rect class="bc-0" width="${n * w - 1}" height="10"/><path class="bc-1" d="${on}"/></svg>`;
 };
 const osc = parity.oscillator;
@@ -38,12 +41,12 @@ const bitsArt = () => `<div class="op-vis"><p class="op-head"><span>forced_oscil
 
 export const bits: Chapter = {
   id: "bits",
-  number: "06",
+  number: "07",
   label: "Same bits",
   short: "Same bits",
   colour: "#60a5fa",
   title: "Same bits, *everywhere*.",
-  thesis: "The browser runs the same Rust, compiled to WebAssembly, and its tests demand the native answer to the last bit. Every frozen result names exactly what it depends on.",
+  thesis: "A device runs in a browser tab on the same Rust, compiled to WebAssembly, and its tests hold it to the native answer bit for bit. Every frozen result names exactly what it depends on.",
   sections: [
     ["parity", "Drum, in the browser", wasmBits.drumBits, "the same 32 bits in WebAssembly as in native Rust"],
     ["goldens", "Frozen goldens", `${goldens}`, "results pinned, each to the code it depends on"],
@@ -78,15 +81,16 @@ const parityFigure = () => {
   return figure({
     name: "parity",
     live: true,
+    engine: true,
     result: `WebAssembly matches native Rust *bit for bit* on the tested devices`,
-    hint: "Each bar is one number's bits; native above, WebAssembly below.",
+    hint: "Each bar is one number's bits; native above, WebAssembly below. Your tab checks them live.",
     kind: "repo",
-    source: ["fsim"],
+    source: ["fsim", "engine"],
     caption: "The bits are the tests' own constants, asserted on every run.",
     chips: [`${parity.tests.length} runtime tests`, "f64 and f32", "drum f64: within 10^−10 Pa"],
-    how: `From ${"`"}${parity.file}${"`"}. The oscillator test loads ${"`"}forced_oscillator.fsim${"`"} with its steel card into the WebAssembly runtime, steps it ${osc.steps} times, reverses the load to ${osc.reversedTo} N for ${osc.reversedFor} more steps, and asserts each probe's 64 bits equal the native Rust values written in the test; it also asserts one rendered audio sample's 32 bits. The drum test asserts its f32 audio sample bit for bit; its f64 microphone pressures agree with native Rust within 10^−10 Pa across instruction sets, and two WebAssembly instances on one machine agree bit for bit. Those are the tested pairs; this figure claims bit-identity only for them.`,
+    how: `From ${"`"}${parity.file}${"`"}. The oscillator test loads ${"`"}forced_oscillator.fsim${"`"} with its steel card into the WebAssembly runtime, steps it ${osc.steps} times, reverses the load to ${osc.reversedTo} N for ${osc.reversedFor} more steps, and asserts each probe's 64 bits equal the native Rust values written in the test; it also asserts one rendered audio sample's 32 bits. The drum test asserts its f32 audio sample bit for bit; its f64 microphone pressures agree with native Rust within 10^−10 Pa across instruction sets, and two WebAssembly instances on one machine agree bit for bit. Those are the tested pairs; this figure claims bit-identity only for them. Your tab then runs the same sequences on the same module, FrankenSim's ${"`"}fs-runtime-wasm${"`"} in a Worker, and writes the bits it computed into the WebAssembly cells; a value that differed would be shown as it came, marked. The oscillator's whole trace (${sameBits.snapshots} steps) is also hashed, FNV-1a 64 over every step's probe snapshot, and compared with the digest the build computed under Bun's JavaScriptCore. What has been checked: the oscillator is bit-identical to native, the drum's f32 sample is bit-identical, and each trace digest matches across V8 (Chrome, Node) and JavaScriptCore (Bun). Nothing is claimed for browsers that have not been tested; your tab shows its own result.`,
     body: `<div class="tabs" role="tablist" aria-label="Device"><button type="button" role="tab" aria-selected="true" data-view="osc">Forced oscillator</button><button type="button" role="tab" aria-selected="false" data-view="drum">Two-headed drum</button></div>
-<div class="views pr-views"><ol class="pr-list" data-view="osc">${oscRows}</ol><ol class="pr-list" data-view="drum" data-hidden>${drumRows}</ol></div>`,
+<div class="views pr-views"><ol class="pr-list" data-view="osc">${oscRows}</ol><ol class="pr-list" data-view="drum" data-hidden>${drumRows}</ol></div>${strip({ digest: sameBits.digest, what: `${sameBits.snapshots} steps, Bun · JavaScriptCore` })}${embed("parity", { seq: sameBits.seq, digest: sameBits.digest, drum: { steps: sameBits.drum.steps, block: sameBits.drum.block, index: sameBits.drum.index, dt: sameBits.drum.dt } })}`,
   });
 };
 
@@ -107,7 +111,7 @@ const goldensFigure = () => {
   const run = determinismCells.filter((c) => c.verdict === "pass" || c.verdict === "fail");
   const targets = [...new Set(run.map((c) => c.target))];
   const profiles = [...new Set(run.map((c) => c.profile))];
-  const grid = `<table class="dm"><caption class="micro">Determinism matrix</caption><thead><tr><th></th>${profiles.map((p) => `<th>${escape(p)}</th>`).join("")}</tr></thead><tbody>${targets
+  const grid = `<table class="dm"><caption class="micro">Determinism matrix</caption><thead><tr><th><span class="sr">Target</span></th>${profiles.map((p) => `<th>${escape(p)}</th>`).join("")}</tr></thead><tbody>${targets
     .map(
       (t) =>
         `<tr><th>${escape(t)}</th>${profiles
@@ -160,7 +164,7 @@ export function renderBits() {
       id: "parity",
       eyebrow: "Native and WebAssembly",
       title: "One answer, *to the last bit*.",
-      kicker: "The browser runtime steps the same description with the same Rust. Its tests fail on a single flipped bit.",
+      kicker: "Put a simulation in a web page and it gives your workstation's answer: the same description, the same Rust, and tests that catch a single flipped bit.",
       more: ["The runtime's tests", blob(parity.file)],
       body: parityFigure(),
     }) +

@@ -1,5 +1,5 @@
 /**
- * `bun run clips`: copies the listening pairs of chapter 05 into media/clips/, with a record of where each file came
+ * `bun run clips`: copies the listening pairs of chapter 06 into media/clips/, with a record of where each file came
  * from. Run it by hand when the pairs should change; the build only copies its output (media/clips/clips.json says
  * what is there, and the build stops if a file is not the one recorded).
  *
@@ -13,7 +13,7 @@
  * It needs ImageMagick and cwebp (the spectrograms are re-encoded at quality 72); the audio is copied byte for byte.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
@@ -82,10 +82,12 @@ for (const [family, note] of PAIRS) {
     const img = p.figures.spectrogram.img[side].split("?")[0]!;
     const src = readFileSync(join(data, img));
     const pic = `${family}-${note}-${side}.webp`;
-    const png = Bun.spawnSync(["magick", join(data, img), "png:-"], { stdout: "pipe" });
+    const png = Bun.spawnSync(["magick", join(data, img), "png:-"], { stdout: "pipe", stderr: "pipe" });
+    if (png.exitCode !== 0) throw Error(`magick: ${png.stderr.toString()}`);
     const enc = Bun.spawnSync(["cwebp", "-quiet", "-q", "72", "-o", join(dest, pic), "--", "-"], { stdin: png.stdout, stdout: "pipe", stderr: "pipe" });
     if (enc.exitCode !== 0) throw Error(`cwebp: ${enc.stderr.toString()}`);
     const size = Bun.spawnSync(["magick", "identify", "-format", "%w %h", join(dest, pic)], { stdout: "pipe" }).stdout.toString().split(" ").map(Number);
+    if (size.length !== 2 || !size.every((n) => n > 0)) throw Error(`magick identify could not size ${pic}`);
     const made = readFileSync(join(dest, pic));
     files[`spectrogram-${side}`] = { file: pic, from: `${app}/${img} (sha256 ${sha256(src)}, re-encoded as WebP at quality 72)`, sha256: sha256(made), bytes: made.length, width: size[0], height: size[1] };
   }
@@ -107,4 +109,3 @@ writeFileSync(
   JSON.stringify({ app: "/instrument-tests/ (apps/instrument-explorer)", built: index.built_utc, appRef: index.ref_sha, copied: new Date().toISOString().slice(0, 10), pairs: out }, null, 1) + "\n",
 );
 console.log(`Copied ${out.length} pairs into media/clips/ from the instrument-tests build of ${index.built_utc} (${index.ref_sha}).`);
-if (!existsSync(join(dest, "clips.json"))) throw Error("clips.json was not written");

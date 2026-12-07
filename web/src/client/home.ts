@@ -27,6 +27,36 @@ const near = new IntersectionObserver(
 );
 for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) near.observe(el);
 
+// FrankenSim's engine, for the figures that run it ([data-engine]): its Worker starts, and fetches and compiles the
+// module off this thread, when one of them comes within 1.5 screens, or when the browser is idle after load,
+// whichever is first, and never before the page's first contentful paint. Nothing engine-related happens before then.
+const engineFigs = document.querySelectorAll<HTMLElement>("[data-engine]");
+if (engineFigs.length) {
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    soon.disconnect();
+    void import("../figures/_engine").then((m) => m.warm());
+  };
+  const soon = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && start(), { rootMargin: "150% 0px" });
+  const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(start, { timeout: 4000 }) : setTimeout(start, 2000));
+  const armed = () => {
+    for (const el of engineFigs) soon.observe(el);
+    if (document.readyState === "complete") idle();
+    else addEventListener("load", idle, { once: true });
+  };
+  if (performance.getEntriesByName("first-contentful-paint").length || !PerformanceObserver.supportedEntryTypes?.includes("paint")) armed();
+  else {
+    const paint = new PerformanceObserver((list) => {
+      if (!list.getEntriesByName("first-contentful-paint").length) return;
+      paint.disconnect();
+      armed();
+    });
+    paint.observe({ type: "paint", buffered: true });
+  }
+}
+
 // Marks the chapter being read in the header: the chapter whose box holds a line 42% of the way down the window.
 // The observer's root is that line, so the browser reports only when a chapter's edge crosses it.
 const spies = [...document.querySelectorAll<HTMLElement>("[data-spy]")];
@@ -53,11 +83,14 @@ for (const c of chapters) spy.observe(c);
 
 // Copy buttons: the text to copy is the data-copy attribute.
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+  let shown = 0;
   b.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(b.dataset.copy!);
       b.dataset.done = "";
-      setTimeout(() => delete b.dataset.done, 1600);
+      // A second click restarts the mark's time rather than being cut short by the first click's.
+      clearTimeout(shown);
+      shown = window.setTimeout(() => delete b.dataset.done, 1600);
     } catch {
       // Without clipboard access the command stays selectable on the page.
     }

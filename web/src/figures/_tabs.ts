@@ -1,7 +1,7 @@
 /**
- * Tabs inside a figure: a row of `[role=tab]` buttons, each with a `data-view`. Choosing one (click, or the arrow
- * keys along the row) marks it selected and reports its view; the figure decides what changes. The build writes the
- * first tab selected, and every view of a figure has the same height, so switching never moves the page.
+ * Tabs inside a figure: a row of `[role=tab]` buttons, each with a `data-view`. Choosing one (click, the arrow keys
+ * along the row, Home or End) marks it selected and reports its view; the figure decides what changes. The build
+ * writes the first tab selected, and every view of a figure has the same height, so switching never moves the page.
  */
 /** Tabs over stacked views (`.views > [data-view]`, home.css): the chosen view is shown, the rest keep their space. */
 export function switchViews(root: HTMLElement, also?: (view: string) => void) {
@@ -30,9 +30,10 @@ export function tabs(root: HTMLElement, choose: (view: string) => void) {
     b.addEventListener("click", () => select(b));
     b.addEventListener("keydown", (e) => {
       const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-      if (!step) return;
+      const to = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : step ? (i + step + all.length) % all.length : -1;
+      if (to < 0) return;
       e.preventDefault();
-      select(all[(i + step + all.length) % all.length]!, true);
+      select(all[to]!, true);
     });
   });
 }

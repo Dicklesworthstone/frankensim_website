@@ -18,8 +18,8 @@ export const MOVED = {
   "/e2e": ["/#machines", true],
   "/lab": ["/#machines", true],
   "/roadmap": ["/beads/", true],
-  "/getting-started": ["/#get-started", false],
-  "/glossary": ["/#describe", false],
+  "/getting-started": ["/docs/getting-started/", true],
+  "/glossary": ["/docs/glossary/", true],
   "/kitchen": ["/kitchen-lab/", false],
   "/kitchen-tests": ["/kitchen-lab/", false],
 };
@@ -46,7 +46,7 @@ export default {
     const moved = MOVED[path];
     if (moved) return Response.redirect(`${url.origin}${moved[0]}`, moved[1] ? 301 : 302);
 
-    if (VIEWER.has(path) && request.method === "GET") {
+    if (VIEWER.has(path) && (request.method === "GET" || request.method === "HEAD")) {
       const page = await env.ASSETS.fetch(new Request(new URL("/beads/", url), request));
       return new Response(page.body, page);
     }
@@ -54,13 +54,18 @@ export default {
     const response = await env.ASSETS.fetch(request);
     const found = response.ok || response.status === 304;
     if (!found) return response;
-    // Hashed names (/assets/) never change; fonts keep fixed names and are kept a week; the rest revalidates.
-    const hashed = url.pathname.startsWith("/assets/");
+    // Hashed names (/assets/, and /engine/<name>.<hash>.<ext>) never change; fonts keep fixed names and are kept a
+    // week; the rest (the engine's BUILD.json included) revalidates.
+    const hashed = url.pathname.startsWith("/assets/") || /^\/engine\/(?:[\w-]+\/)*[\w-]+\.[0-9a-f]{12}\.(?:wasm|js|json)$/.test(url.pathname);
+    const fonts = url.pathname.startsWith("/fonts/");
     const type = TYPED[url.pathname] ?? (url.pathname.endsWith(".wasm") ? "application/wasm" : undefined);
-    if (!hashed && !type && !url.pathname.startsWith("/fonts/")) return response;
+    if (!hashed && !type && !fonts) return response;
     const kept = new Response(response.body, response);
-    if (hashed) kept.headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    else if (url.pathname.startsWith("/fonts/")) kept.headers.set("Cache-Control", "public, max-age=604800");
+    // A 304 revalidates whatever the browser holds, and that may be the 404 page (its ETag is the one that matched):
+    // it keeps the lifetime it was stored with, so a missing hashed file is never kept for a year.
+    if (response.status === 304) kept.headers.delete("Cache-Control");
+    else if (hashed) kept.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    else if (fonts) kept.headers.set("Cache-Control", "public, max-age=604800");
     if (type) kept.headers.set("Content-Type", type);
     return kept;
   },

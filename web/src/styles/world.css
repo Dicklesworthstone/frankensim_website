@@ -1,0 +1,735 @@
+/* 02 In the real world: what the projects take (the opener), the constellation and its readout, the three
+   featured projects, and FrankenSim's own applications. Each featured card keeps its project's colours. */
+
+.wk-link {
+  --wire: #a5b4fc;
+}
+.wk-copy {
+  --wire: #67e8f9;
+}
+.wk-pin {
+  --wire: #94a3b8;
+}
+
+/* ---------- The opener: one bar per thing FrankenSim gives ---------- */
+.wt {
+  padding: 1rem 1.1rem 1.05rem;
+}
+.wt-list {
+  display: grid;
+  gap: 0.62rem;
+}
+.wt-list li {
+  display: grid;
+  grid-template-columns: 9.4rem minmax(0, 1fr) 3.4rem;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 0.84rem;
+}
+.wt-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.wt-name::before {
+  content: "";
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+  background: var(--k);
+}
+.wt-bar {
+  height: 0.62rem;
+  border-radius: 99rem;
+  background: rgb(150 225 240 / 0.06);
+  overflow: hidden;
+}
+.wt-bar i {
+  display: block;
+  width: var(--w);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--k) 55%, transparent), var(--k));
+}
+.wt-list b {
+  font: 700 0.95rem/1 var(--sans);
+  color: #fff;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.wt-list b small {
+  font: 500 0.68rem/1 var(--mono);
+  color: var(--faint);
+}
+.op-k.wk-link::before,
+.op-k.wk-copy::before,
+.op-k.wk-pin::before {
+  height: 0;
+  width: 1rem;
+  border-radius: 0;
+  background: none;
+  border-top: 2px solid var(--wire);
+}
+.op-k.wk-copy::before {
+  border-top-style: dashed;
+}
+.op-k.wk-pin::before {
+  border-top-style: dotted;
+}
+@media (max-width: 479px) {
+  .wt-list li {
+    grid-template-columns: 7.6rem minmax(0, 1fr) 2.8rem;
+    gap: 0.55rem;
+    font-size: 0.78rem;
+  }
+}
+
+/* ---------- The constellation ---------- */
+.cst-plot {
+  position: relative;
+}
+.cst {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.cst-w {
+  max-width: 64rem;
+  margin-inline: auto;
+}
+.cst-n {
+  display: none;
+  max-width: 30rem;
+  margin-inline: auto;
+}
+@media (max-width: 859px) {
+  .cst-w {
+    display: none;
+  }
+  .cst-n {
+    display: block;
+  }
+}
+.ce {
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.ce-link {
+  --wire: #a5b4fc;
+  stroke-width: 1.8;
+}
+.ce-copy {
+  --wire: #67e8f9;
+}
+.ce-pin {
+  --wire: #94a3b8;
+  stroke-width: 1.8;
+}
+.hub-halo {
+  fill: color-mix(in srgb, var(--chapter) 10%, transparent);
+  stroke: color-mix(in srgb, var(--chapter) 30%, transparent);
+  stroke-dasharray: 2 5;
+}
+.hub-box {
+  fill: #0a1220;
+  stroke: color-mix(in srgb, var(--chapter) 70%, #fff);
+  stroke-width: 1.4;
+}
+.hub-name {
+  font: 800 19px var(--sans);
+  letter-spacing: -0.02em;
+  fill: #fff;
+}
+.hub-name.sm {
+  font-size: 16px;
+}
+.cg {
+  font: 600 10.5px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: var(--muted);
+}
+.cn {
+  cursor: pointer;
+  outline: none;
+}
+.cn-hit {
+  fill: transparent;
+}
+.cn-dot {
+  stroke: #04090d;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.25s var(--ease);
+}
+.cd-link {
+  fill: #a5b4fc;
+}
+.cd-copy {
+  fill: #67e8f9;
+}
+.cd-pin {
+  fill: #94a3b8;
+}
+.cn-ring {
+  fill: none;
+  stroke: #fb7185;
+  stroke-width: 1.5;
+}
+.cn-name {
+  font: 650 15px var(--sans);
+  letter-spacing: -0.01em;
+  fill: var(--soft);
+  transition: fill 0.2s;
+}
+.cn-name.sm {
+  font-size: 13.5px;
+}
+.cn:hover .cn-name,
+.cn.on .cn-name {
+  fill: #fff;
+}
+.cn.on .cn-dot {
+  transform: scale(1.45);
+}
+.cn:focus-visible .cn-hit {
+  stroke: var(--chapter);
+  stroke-width: 1.5;
+  fill: color-mix(in srgb, var(--chapter) 8%, transparent);
+}
+.cst-n .cn.on .cn-hit {
+  fill: color-mix(in srgb, var(--chapter) 9%, transparent);
+}
+
+/* The readout: one project, at a fixed height whatever it says. */
+.cr {
+  display: grid;
+  grid-template-rows: 1.75rem 1.6rem 1.7rem;
+  align-content: start;
+  gap: 0.35rem;
+  height: 6.4rem;
+  overflow: hidden;
+  margin-top: 1.1rem;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 30%, var(--line));
+  border-radius: 1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chapter) 9%, transparent), transparent 70%), rgb(3 8 11 / 0.6);
+}
+.cr-top {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem 0.9rem;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.cr-name {
+  font-size: 1.08rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.cr-wire {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 500 0.76rem/1.3 var(--mono);
+  color: color-mix(in srgb, var(--wire) 80%, #fff);
+}
+.cr-wire::before {
+  content: "";
+  flex: none;
+  width: 1rem;
+  border-top: 2px solid var(--wire);
+}
+.cr-wire.wk-copy::before {
+  border-top-style: dashed;
+}
+.cr-wire.wk-pin::before {
+  border-top-style: dotted;
+}
+.cr-site {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: color-mix(in srgb, var(--chapter) 60%, #fff);
+}
+.cr-site svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.cr-site:hover {
+  color: #fff;
+}
+.cr-site[hidden] {
+  display: none;
+}
+.cr-role {
+  overflow: hidden;
+  font-size: 0.92rem;
+  line-height: 1.6rem;
+  color: var(--soft);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cr-takes,
+.cl-takes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  overflow: hidden;
+}
+.cr-takes li,
+.cl-takes li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font: 500 0.74rem/1.7rem var(--mono);
+  color: var(--soft);
+  white-space: nowrap;
+}
+.cr-takes li::before,
+.cl-takes li::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+  background: var(--k);
+}
+@media (max-width: 859px) {
+  .cr {
+    grid-template-rows: 3rem 4.4rem 3.1rem;
+    height: 12.4rem;
+    padding: 0.8rem 0.95rem;
+  }
+  .cr-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1.6rem 1.4rem;
+    align-items: center;
+    gap: 0 0.8rem;
+  }
+  .cr-wire {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .cr-site {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .cr-role {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    font-size: 0.88rem;
+    line-height: 1.45rem;
+    white-space: normal;
+  }
+  .cr-takes {
+    gap: 0 0.8rem;
+    align-content: start;
+  }
+  .cr-takes li {
+    line-height: 1.5rem;
+  }
+}
+
+/* The legend: the three lines, the ring, the six colours. */
+.cst-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem 2rem;
+  margin-top: 0.9rem;
+}
+.cl-wire {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.3rem;
+}
+.cl-wire li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cl-wire li b {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.cl-wire svg {
+  width: 2rem;
+  height: 0.5rem;
+  overflow: visible;
+}
+.cl-wire path {
+  stroke: var(--wire);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.cl-bin svg {
+  width: 1rem;
+  height: 1rem;
+}
+.cl-bin circle:first-child {
+  fill: #a5b4fc;
+}
+.cl-bin circle:last-child {
+  stroke: #fb7185;
+  stroke-width: 1.5;
+}
+
+/* ---------- The featured projects ---------- */
+.featured {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 760px) {
+  .featured {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #fc-piano {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1100px) {
+  .featured {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.1rem;
+  }
+  #fc-piano {
+    grid-column: auto;
+  }
+}
+.fc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--mc) 28%, var(--line));
+  border-radius: 1.3rem;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--mc) 8%, transparent), transparent 40%),
+    color-mix(in srgb, var(--mc-page) 75%, #04090d);
+  box-shadow: 0 30px 70px -50px color-mix(in srgb, var(--mc) 70%, transparent);
+  transition:
+    border-color 0.3s,
+    transform 0.45s var(--ease);
+}
+.fc:hover {
+  border-color: color-mix(in srgb, var(--mc) 65%, transparent);
+  transform: translateY(-2px);
+}
+.fc-pic {
+  position: relative;
+  aspect-ratio: 1920 / 1056;
+  overflow: hidden;
+  border-bottom: 1px solid color-mix(in srgb, var(--mc) 22%, var(--line));
+  background: var(--mc-page);
+}
+.fc-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (min-width: 760px) and (max-width: 1099px) {
+  #fc-piano {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+  #fc-piano .fc-pic {
+    aspect-ratio: auto;
+    border-bottom: 0;
+    border-right: 1px solid color-mix(in srgb, var(--mc) 22%, var(--line));
+  }
+}
+.fc-draw {
+  width: 100%;
+  height: 100%;
+}
+/* The soundboard drawing: the board with its ribs, and its modes band by band, in the card's gold. */
+.fc-draw .dr-board {
+  fill: color-mix(in srgb, var(--mc) 9%, #0b0c14);
+  stroke: var(--mc);
+  stroke-width: 1.4;
+}
+.fc-draw .dr-mesh {
+  fill: none;
+  stroke: color-mix(in srgb, var(--mc) 14%, transparent);
+  stroke-width: 0.6;
+}
+.fc-draw .dr-rib {
+  fill: none;
+  stroke: color-mix(in srgb, var(--mc) 70%, transparent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.fc-draw .dr-bar {
+  fill: color-mix(in srgb, var(--mc) 80%, #fff);
+}
+.fc-draw .dr-axis,
+.fc-draw .dr-tick {
+  fill: none;
+  stroke: color-mix(in srgb, var(--mc) 45%, transparent);
+  stroke-width: 1;
+}
+.fc-draw .dr-t {
+  font: 700 15px var(--sans);
+  fill: #fff;
+}
+.fc-draw .dr-s {
+  font: 500 11px var(--mono);
+  fill: color-mix(in srgb, var(--mc) 55%, #c8c2b4);
+}
+.fc-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 1.15rem 1.25rem 1.1rem;
+}
+.fc-kick {
+  font: 600 0.7rem/1.4 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--mc) 80%, #fff);
+}
+.fc-title {
+  margin-top: 0.45rem;
+  font-size: clamp(1.2rem, 1.6vw, 1.38rem);
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: #fff;
+}
+.fc-line {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.fc-facts {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 1rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid color-mix(in srgb, var(--mc) 18%, var(--line));
+}
+.fc-facts li {
+  display: grid;
+  grid-template-columns: 6.6rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.8rem;
+}
+.fc-facts b {
+  font-size: 1.32rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: var(--mc);
+  font-variant-numeric: tabular-nums;
+}
+.fc-facts span {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.fc-facts code {
+  font-size: 0.78rem;
+}
+.fc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: auto;
+  padding-top: 1rem;
+}
+.fc-credit {
+  font-size: 0.74rem;
+  color: var(--faint);
+}
+.fc-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--mc) 45%, transparent);
+  border-radius: 99rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: color-mix(in srgb, var(--mc) 70%, #fff);
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.fc-go svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.fc-go:hover {
+  background: color-mix(in srgb, var(--mc) 16%, transparent);
+  color: #fff;
+}
+@media (max-width: 479px) {
+  .fc-facts li {
+    grid-template-columns: 5.4rem minmax(0, 1fr);
+  }
+  .fc-facts b {
+    font-size: 1.12rem;
+  }
+}
+.fig-how.solo {
+  margin-top: 1rem;
+}
+.fig-how.solo .fig-how-body {
+  margin-top: 0.7rem;
+  padding: 0.95rem 1.1rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.9rem;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* ---------- FrankenSim's own applications ---------- */
+.own {
+  display: grid;
+  gap: 0.75rem;
+}
+@media (min-width: 640px) {
+  .own {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .own li:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1100px) {
+  .own {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .own li:last-child {
+    grid-column: auto;
+  }
+}
+.oa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 1rem 1.05rem 1.05rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 20%, var(--line));
+  border-radius: 1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chapter) 7%, transparent), transparent 70%), rgb(3 8 11 / 0.5);
+  transition:
+    border-color 0.25s,
+    transform 0.45s var(--ease);
+}
+.oa:hover {
+  border-color: color-mix(in srgb, var(--chapter) 60%, transparent);
+  transform: translateY(-2px);
+}
+.oa-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-right: 1.4rem;
+}
+.oa-ic {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--chapter) 16%, transparent);
+  color: color-mix(in srgb, var(--chapter) 70%, #fff);
+}
+.oa-ic svg {
+  width: 1rem;
+  height: 1rem;
+}
+.oa-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #fff;
+}
+.oa-meta {
+  display: grid;
+  justify-items: start;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+}
+.oa-level {
+  padding: 0.08rem 0.45rem;
+  border-radius: 99rem;
+  font: 600 0.62rem/1.5 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #04090d;
+  background: #a5b4fc;
+}
+.oa-level.lv-L4,
+.oa-level.lv-L5 {
+  background: #fbbf24;
+}
+.oa-level.lv-graded {
+  background: #5eead4;
+}
+.oa-cmd {
+  max-width: 100%;
+  overflow: hidden;
+  font: 500 0.72rem/1.4 var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oa-n {
+  margin-top: 0.55rem;
+  font-size: clamp(1.7rem, 2.4vw, 2.1rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.oa-l {
+  margin-top: 0.45rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.oa-go {
+  position: absolute;
+  top: 1rem;
+  right: 0.9rem;
+  color: var(--faint);
+  transition: color 0.2s;
+}
+.oa-go svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.oa:hover .oa-go {
+  color: #fff;
+}

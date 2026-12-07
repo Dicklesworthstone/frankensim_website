@@ -62,10 +62,11 @@ export const history = {
   since: git("log", "-1", "--format=%cI", firstCommit).trim().slice(0, 10),
 };
 
-/* Counts that take git a few seconds over the whole tree are kept per commit in .cache/ (not committed). */
+/* Counts that take git a few seconds over the whole tree are kept in .cache/ (not committed), per commit and per
+ * the code that counts them, so an edit to that code counts again. */
 const cacheDir = resolve(import.meta.dir, "../.cache");
 function cached<T>(name: string, make: () => T): T {
-  const file = join(cacheDir, `${name}-${head.short}.json`);
+  const file = join(cacheDir, `${name}-${head.short}-${Bun.hash(make.toString()).toString(16).slice(0, 8)}.json`);
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as T;
   const value = make();
   mkdirSync(cacheDir, { recursive: true });
@@ -105,34 +106,52 @@ export interface Crate {
   standalone: boolean;
   contract: boolean;
 }
-const runtimeDeps = (toml: string) => {
-  const names: string[] = [];
-  for (const sec of toml.matchAll(/\n\[(?:dependencies|target\.[^\]\n]*\.dependencies)\]\n([\s\S]*?)(?=\n\[|$)/g))
-    for (const line of sec[1]!.split("\n")) {
-      const m = /^([\w-]+)\s*=/.exec(line);
-      if (m) names.push(m[1]!);
-    }
-  return [...new Set(names)];
-};
+/** A crate's Cargo.toml, read by a TOML parser, so that every way TOML allows of writing a table or a key is read. */
+interface Manifest {
+  package?: { name?: unknown; description?: unknown; metadata?: { frankensim?: { layer?: unknown; description?: unknown } } };
+  dependencies?: Record<string, unknown>;
+  target?: Record<string, { dependencies?: Record<string, unknown> }>;
+  workspace?: unknown;
+}
+/** Its run-time dependencies: [dependencies] and every target's. */
+const runtimeDeps = (toml: Manifest) => [...new Set([toml.dependencies, ...Object.values(toml.target ?? {}).map((t) => t.dependencies)].flatMap((t) => Object.keys(t ?? {})))];
+/** The layers a crate's manifest may name: the README's layer inventory. */
+const LAYER_IDS = new Set(Object.keys(layers));
 /** Each crate's layer, description and run-time dependencies, from its Cargo.toml at HEAD. */
 export const crates: Crate[] = (() => {
   const files = showMany(inventory.manifests);
   const contracts = new Set(inventory.contracts.map((c) => c.replace(/\/CONTRACT\.md$/, "")));
-  return inventory.manifests.map((m) => {
-    const toml = files.get(m)!;
+  const out = inventory.manifests.map((m) => {
+    const toml = Bun.TOML.parse(files.get(m)!) as Manifest;
     const deps = runtimeDeps(toml);
     const dir = m.replace(/\/Cargo\.toml$/, "");
+    const name = toml.package?.name;
+    const layer = toml.package?.metadata?.frankensim?.layer;
+    // A few manifests keep their description under [package.metadata.frankensim] instead.
+    const text = toml.package?.description ?? toml.package?.metadata?.frankensim?.description ?? "";
+    if (typeof name !== "string" || typeof layer !== "string" || !LAYER_IDS.has(layer) || typeof text !== "string")
+      throw Error(`${m}: no name, a layer outside ${[...LAYER_IDS].join(" ")}, or a description that is not text; update src/data.ts`);
     return {
-      name: find(toml, /^name = "([^"]+)"/m, m)[1]!,
+      name,
       dir,
-      layer: /\[package\.metadata\.frankensim\][^[]*?layer = "([^"]+)"/.exec(toml)?.[1] ?? "?",
-      description: (/^description = "([^"]*)"/m.exec(toml)?.[1] ?? "").replaceAll('\\"', '"'),
+      layer,
+      // The Wright Flyer demo is kept off the site entirely (the owner's decision, 2026-12-07): its two crates, fs-flyer
+      // and its browser binding fs-flyer-wasm, are listed by name only, and another description that names it ("… for
+      // the Wright Flyer") is shown without those words. The build stops on a description that still names it.
+      description: /^fs-flyer(?:-wasm)?$/.test(name) ? "" : text.replace(/\s*(?:for|of) the Wright Flyer/gi, ""),
       fsDeps: deps.filter((d) => d.startsWith("fs-")),
       extDeps: deps.filter((d) => !d.startsWith("fs-")),
-      standalone: /^\[workspace\]/m.test(toml),
+      standalone: toml.workspace !== undefined,
       contract: contracts.has(dir),
     };
   });
+  for (const c of out) if (/wright|flyer/i.test(c.description)) throw Error(`${c.dir}/Cargo.toml's description names the Wright Flyer, which the site does not show: update src/data.ts`);
+  // Each layer's crates, counted from the manifests, must be the README's layer inventory.
+  for (const l of LAYER_IDS) {
+    const n = out.filter((c) => c.layer === l).length;
+    if (n !== layers[l]) throw Error(`${n} manifests name layer ${l}; the README's layer inventory says ${layers[l]}`);
+  }
+  return out;
 })();
 
 /** `#[test]` functions and plug-in physics parts (`impl … Component for …` outside test files), at HEAD. */
@@ -156,11 +175,12 @@ export const cards = {
 
 const cliSource = show("crates/fs-cli/src/lib.rs");
 const verbs = [...new Set([...cliSource.matchAll(/verb == "([a-z0-9-]+)"/g)].map((m) => m[1]!))];
-export const cli = { verbs: verbs.length, kitchenVerbs: verbs.filter((v) => v.startsWith("kitchen-")).length };
+export const cli = { verbs: verbs.length, kitchenVerbs: verbs.filter((v) => v.startsWith("kitchen-")).length, names: verbs };
 
 export const contractVersion = Number(find(show("crates/fs-ports/src/component.rs"), /pub const COMPONENT_CONTRACT_VERSION: u16 = (\d+);/, "Component contract version")[1]);
 const schemaPolicy = json<{ frozen: { id: string; current_version: string }[] }>("schema-policy.json");
 export const fsimVersion = Number(schemaPolicy.frozen.find((f) => f.id === "project.fsim")?.current_version);
+if (!Number.isInteger(fsimVersion)) throw Error("schema-policy.json no longer gives project.fsim's current version as a whole number");
 
 /* ---------- The tracker ---------- */
 interface Bead {
@@ -189,11 +209,13 @@ interface Promotion {
   reason: string;
 }
 const maturityFile = json<{ capabilities: Capability[]; promotion_events: Promotion[] }>("capability-maturity.json");
-export const LEVEL_NAMES: Record<string, string> = { L1: "Experimental", L2: "Verified", L3: "Integrated", L4: "Validated", L5: "Supported" };
+/** The public names of the maturity levels. L1 (MATURITY_LEVELS.md's "experimental") reads as "In development". */
+export const LEVEL_NAMES: Record<string, string> = { L1: "In development", L2: "Verified", L3: "Integrated", L4: "Validated", L5: "Supported" };
 export const maturity = (() => {
   const caps = maturityFile.capabilities;
   const levels = Object.fromEntries(Object.keys(LEVEL_NAMES).map((l) => [l, caps.filter((c) => c.level === l).length])) as Record<string, number>;
-  const top = maturityFile.promotion_events.filter((e) => e.to === "L4").pop();
+  // The first promotion to L4: the page calls its capability the first at that level.
+  const top = maturityFile.promotion_events.filter((e) => e.to === "L4").sort((a, b) => a.date.localeCompare(b.date))[0];
   if (!top) throw Error("capability-maturity.json records no promotion to L4");
   const fitted = find(top.reason, /\b(zero|no|\d+) fitted parameters?\b/, "the L4 promotion's fitted parameters")[1]!;
   return {
@@ -627,17 +649,15 @@ export const wasmBits = (() => {
 })();
 
 /* ---------- The live sub-sites: their own sources ---------- */
+/** The FrankenSim crates an app's engine links: the fs-* entries of its manifest's [dependencies]. */
 const engineDeps = (path: string) => {
-  const toml = show(path);
-  const deps = /\n\[dependencies\]\n([\s\S]*?)(\n\[|$)/.exec(toml)?.[1] ?? "";
-  const n = deps.split("\n").filter((l) => /^fs-[\w-]+\s*=/.test(l)).length;
+  const n = Object.keys((Bun.TOML.parse(show(path)) as Manifest).dependencies ?? {}).filter((d) => d.startsWith("fs-")).length;
   if (!n) throw Error(`${path} lists no fs-* dependencies`);
   return n;
 };
 export const apps = (() => {
   const watch = show("apps/pocket-watch/README.md");
   const turbine = show("apps/steam-turbine/README.md");
-  const flyer = show("apps/wright-flyer/README.md");
   const kitchen = show("apps/kitchen-web/index.html");
   const kitchenTest = show("apps/kitchen-web/src/sim/physicsKernels.test.ts");
   const lab = show("apps/instrument-lab/index.html");
@@ -658,15 +678,6 @@ export const apps = (() => {
       meanlineUs: Number(tm[3]),
       components: Number(find(turbine, /\((\d+) coupled component instances audited every step/, "turbine components")[1]),
       crates: engineDeps("apps/steam-turbine/engine-turbine/Cargo.toml"),
-    },
-    flyer: {
-      crates: engineDeps("crates/fs-flyer-wasm/Cargo.toml"),
-      stepHz: Number(find(flyer, /The page steps it at 1\/(\d+) s in a Worker/, "Flyer step")[1]),
-      ...(() => {
-        const g = find(flyer, /add `\+([\d.]+) N` \(`\+([\d.]+)%`\) over the free-air lattice \(`([\d,.]+) N` vs\s+`([\d,.]+) N` against `([\d,.]+) N` of weight\)/, "Flyer ground effect");
-        const lift = find(flyer, /clears the rail release at `([\d.]+) s`/, "Flyer liftoff")[1]!;
-        return { groundN: Number(g[1]), groundPct: Number(g[2]), withN: num(g[3]!), freeN: num(g[4]!), weightN: num(g[5]!), liftoffS: Number(lift) };
-      })(),
     },
     kitchen: { count: k[1]!, kwLow: k[2]!, kwHigh: k[3]!, ftLow: k[4]!, ftHigh: k[5]!, tolerance: tol },
     music: { keys: Number(piano[1]), strings: Number(piano[2]), partials: piano[3]!, modes: Number(piano[4]), clipS: Number(cost[1]), minutes: Number(cost[2]), slower: Number(cost[3]) },
@@ -787,6 +798,11 @@ export const capabilities = (maturityFile.capabilities as CapabilityFull[]).map(
   /** A short fingerprint of the registry's note, so the page's plain-English boundary is re-read when it changes. */
   noteHash: new Bun.CryptoHasher("sha256").update(c.notes).digest("hex").slice(0, 8),
 }));
+/** Capabilities the site leaves off every page, by the owner's decision (2026-12-07): the Wright Flyer demo. */
+const HIDDEN = new Set(["demos.wright-flyer"]);
+/** The capabilities the site shows, and their count by level. */
+export const shownCapabilities = capabilities.filter((c) => !HIDDEN.has(c.id));
+if (HIDDEN.has(maturity.validated.id)) throw Error("The first Validated capability is one the site hides");
 export const MATURITY_FILE = "capability-maturity.json";
 export const maturityNote = (maturityFile as unknown as { note: string }).note;
 

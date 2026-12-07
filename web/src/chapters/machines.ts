@@ -29,7 +29,8 @@ export interface Machine {
   alt: string;
 }
 
-const { watch, turbine, flyer, kitchen, music } = apps;
+// The Wright Flyer sub-site is deliberately not shown anywhere on this site (the owner's decision, 2026-12-07).
+const { watch, turbine, kitchen, music } = apps;
 export const MACHINES: Machine[] = [
   {
     id: "chronometer",
@@ -56,19 +57,6 @@ export const MACHINES: Machine[] = [
     accent: "#7dd3fc",
     page: "#0a0e14",
     alt: "A cutaway of the turbine's rotor, blades and casing, photographed in the running app.",
-  },
-  {
-    id: "wright-flyer",
-    path: "/wright-flyer/",
-    name: "First Flight",
-    tag: "You are Wilbur Wright, 17 December 1903",
-    line: `A six-degree-of-freedom airframe, a vortex-lattice wing and blade-element propellers, stepped ${flyer.stepHz} times a second in a Worker. The same launch replays to the same snapshot digest.`,
-    run: "wasm",
-    runDetail: `${flyer.crates} FrankenSim crates`,
-    specs: ["Chase, pilot, ground cameras", "Wing warp & canard", "Lab panel"],
-    accent: "#e2bd60",
-    page: "#15120e",
-    alt: "The 1903 Wright Flyer on its launch rail at Kill Devil Hills, seen from behind, photographed in the running app.",
   },
   {
     id: "kitchen-lab",
@@ -131,14 +119,17 @@ const img = (m: Machine, sizes: string, eager = false) => {
   return `<img src="${f.url}" srcset="${p.sm.url} ${p.sm.width}w, ${p.lg.url} ${p.lg.width}w" sizes="${sizes}" width="${f.width}" height="${f.height}" alt="${escape(m.alt)}" ${eager ? 'fetchpriority="low"' : 'loading="lazy"'} decoding="async">`;
 };
 
-/** The hero's bench: the seven machines as tiles, each its app's own picture, each a link to it. */
+/** How many machines the page shows, spelled out for a headline ("Six"), so no count is typed in prose. */
+export const machineCount = () => (["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"][MACHINES.length] ?? String(MACHINES.length));
+
+/** The hero's bench: the machines as tiles, each its app's own picture, each a link to it. */
 export const bench = () => `<ul class="bench" aria-label="The machines on frankensim.org">${MACHINES.map(
   (m, i) =>
     `<li class="bt bt${i + 1}" style="--mc:${m.accent}"><a href="${m.path}"><span class="bt-pic">${img(m, i < 3 ? "(min-width: 1100px) 20vw, (min-width: 700px) 46vw, 92vw" : "(min-width: 1100px) 10vw, (min-width: 700px) 23vw, 46vw", true)}</span><span class="bt-name"><b>${escape(m.name)}</b><span>${m.path}</span></span></a></li>`,
 ).join("")}</ul>`;
 
 const card = (m: Machine, i: number) => {
-  const sizes = i < 4 ? "(min-width: 1100px) 56vw, (min-width: 700px) 46vw, 92vw" : "(min-width: 1100px) 31vw, (min-width: 700px) 46vw, 92vw";
+  const sizes = "(min-width: 1100px) 56vw, (min-width: 700px) 46vw, 92vw";
   return `<li class="mc mc${i + 1}${m.id === "music-plan" ? " light" : ""}" style="--mc:${m.accent};--mc-page:${m.page}">
 <div class="mc-pic">${img(m, sizes)}<span class="mc-run r-${m.run}">${m.run === "wasm" ? icon("chip") : m.run === "ts" ? icon("terminal") : icon("wave")}${RUNS[m.run][0]}</span></div>
 <div class="mc-body"><p class="mc-path">frankensim.org${m.path.slice(0, -1)}</p><h4 class="mc-name"><a href="${m.path}">${escape(m.name)}</a></h4><p class="mc-tag">${escape(m.tag)}</p><p class="mc-line">${powers(escape(m.line))}</p>
@@ -162,7 +153,7 @@ export const machines: Chapter = {
   short: "Machines",
   colour: "#22d3ee",
   title: "Machines you can *break with physics*.",
-  thesis: `${MACHINES.length} live sites on frankensim.org. Heat a pocket watch until its case melts, trip a ${turbine.mw} MW turbine, fly the 1903 Wright Flyer, run a dinner rush through ${kitchen.count} kitchens, and hear instruments computed from physics next to real recordings.`,
+  thesis: `${MACHINES.length} live sites on frankensim.org. Heat a pocket watch until its case melts, trip a ${turbine.mw} MW turbine, run a dinner rush through ${kitchen.count} kitchens, and hear instruments computed from physics next to real recordings.`,
   sections: [
     ["bench", "In your browser", `${count("wasm")} machines`, "step FrankenSim's own Rust, compiled to WebAssembly"],
     ["bench", "Inside the watch", `${watch.crates} crates`, `of FrankenSim compiled into the chronometer`],
@@ -185,18 +176,12 @@ export function renderMachines() {
     section({
       id: "bench",
       eyebrow: "The bench",
-      title: "Seven machines, *one engine*.",
+      title: `${machineCount()} machines, *one engine*.`,
       // "built on", not "running on": the kitchen runs TypeScript copies of the engine's solvers and three sites play
       // back native renders (each card's chip says which).
       kicker: "Each is its own site, with its own look, built on FrankenSim. Open one and push it.",
-      body: `<ul class="machines">${MACHINES.map(card).join("")}</ul>`,
-    }) +
-    section({
-      id: "origins",
-      eyebrow: "How each one runs",
-      title: "Every card says *how it computes*.",
-      kicker: "FrankenSim's own rule: a demo states where its behaviour comes from. Each card above carries that chip, and in the repository the apps' READMEs trace each subsystem to its source.",
-      body: `<ul class="origins">${legend}</ul>`,
+      // How each one runs, FrankenSim's own rule for demos, as the key to the cards' chips.
+      body: `<ul class="machines">${MACHINES.map(card).join("")}</ul><div class="og-wrap" id="origins"><p class="og-h"><b>Every card says how it computes.</b> FrankenSim's own rule: a demo states where its behaviour comes from.</p><ul class="origins">${legend}</ul></div>`,
     }) +
     chapterClose
   );

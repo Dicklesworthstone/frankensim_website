@@ -4,7 +4,7 @@
  * of the registry's note it was written from (`noteHash` in data.ts): when the note changes, the build stops until
  * the boundary here is read against the new note and its fingerprint updated.
  */
-import { capabilities } from "./data";
+import { capabilities, shownCapabilities } from "./data";
 
 export const BOUNDARIES: Record<string, [note: string, boundary: string]> = {
   "evidence.colour-algebra": ["891aa703", "Combining results can never claim more confidence than the weakest input; the algebraic laws behind that are tested."],
@@ -30,7 +30,6 @@ export const BOUNDARIES: Record<string, [note: string, boundary: string]> = {
   "cli.cooling-cht": ["a82431aa", "Laminar air through flat-strip aluminium fins, Reynolds 820 to 2,000, solved with the metal in 3-D and matched to a published experiment with zero fitted parameters."],
   "cli.electrothermal": ["92929f12", "Current, Joule heating and temperature solved together from cited resistivity and conductivity cards."],
   "demos.pocket-watch": ["e097ea3c", "The chronometer at /chronometer/: FrankenSim's crates in WebAssembly, with its escapement and audio models disclosed on the page."],
-  "demos.wright-flyer": ["47fa1ea9", "The Flyer at /wright-flyer/: airframe, vortex-lattice wing and blade-element propellers in WebAssembly, with its scripted closures disclosed."],
   "demos.observatory": ["afccbef1", "A showcase pairing reduced fs-wasm kernels with browser visualisers, each module's origin disclosed."],
   "demos.instrument-lab": ["0b5ec602", "The music site at /music/: a WebAssembly drum engine, kit presets and an in-app piano, each part's origin disclosed."],
   "demos.instrument-explorer": ["aa02f3f7", "The instrument tests at /instrument-tests/: offline renders played back beside real recordings."],
@@ -68,7 +67,6 @@ export const NAMES: Record<string, string> = {
   "cli.cooling-cht": "Air and metal heat flow, 3-D",
   "cli.electrothermal": "Electrothermal solve",
   "demos.pocket-watch": "Chronometer",
-  "demos.wright-flyer": "Wright Flyer",
   "demos.observatory": "Observatory",
   "demos.instrument-lab": "Music (Struck)",
   "demos.instrument-explorer": "Instrument tests",
@@ -89,4 +87,11 @@ export function boundary(id: string) {
   if (!cap || !entry) throw Error(`capability-maturity.json has ${id}: write its boundary in src/boundaries.ts`);
   if (entry[0] !== cap.noteHash) throw Error(`The registry's note for ${id} has changed (now ${cap.noteHash}): re-read it and update its boundary in src/boundaries.ts`);
   return entry[1];
+}
+
+// Every capability the site shows has a boundary and a name here, and nothing the site does not show is described.
+{
+  const shown = new Set(shownCapabilities.map((c) => c.id));
+  for (const id of [...Object.keys(BOUNDARIES), ...Object.keys(NAMES)]) if (!shown.has(id)) throw Error(`src/boundaries.ts describes ${id}, which the site does not show`);
+  for (const id of shown) boundary(id);
 }

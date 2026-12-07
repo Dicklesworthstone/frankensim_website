@@ -1,14 +1,19 @@
 /**
  * Checks the built site: one h1 per page, unique ids, every internal link and anchor, the share tags, the old
- * site's addresses, nothing written under a sub-site's path, the size budget, and worker.js's redirects (run
- * against the built folder through the same stand-in for Workers assets that src/serve.ts uses).
+ * site's addresses, nothing written, served or redirected under a sub-site's path, the size budget, worker.js's
+ * redirects, content types and cache lifetimes (run against the built folder through the same stand-in for Workers
+ * assets that src/serve.ts uses), and that no page names a private project or the Wright Flyer, or carries a path on
+ * this machine.
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import worker, { MOVED, SUBSITES } from "../worker.js";
+import { fsimDir } from "./data";
 import { host, origin } from "./layout";
 import { assets } from "./serve";
+import { projectsDir, unshown } from "./world";
 
 const root = resolve(import.meta.dir, "..");
 const out = resolve(root, process.env.OUT_DIR ?? "out");
@@ -22,7 +27,10 @@ for (const f of built) {
 /* ---------- Pages ---------- */
 // The pages this site writes; the issue viewer under /beads/ is its own bundle and is checked for its share tags only.
 const pages = new Map<string, { links: Set<string>; ids: Set<string> }>();
-const ours = ["index.html", "404.html"];
+// The home page, the 404 page, the docs and the search page: every HTML file the build wrote outside the bundles it
+// copies (/beads/, /fs-wasm/).
+const ours = [...built].filter((f) => f.endsWith(".html") && !f.startsWith("beads/") && !f.startsWith("fs-wasm/")).sort();
+for (const f of ["index.html", "404.html", "docs/index.html", "search/index.html", "docs/getting-started/index.html", "docs/glossary/index.html"]) assert(ours.includes(f), `The build did not write ${f}`);
 for (const path of ours) {
   const url = "/" + path.replace(/index\.html$/, "");
   const links = new Set<string>();
@@ -132,13 +140,20 @@ for (const s of SUBSITES) {
   assert.equal(r.headers.get("location"), `${origin}/${s}/?x=1&y=two`, `/${s}?x=1 went to ${r.headers.get("location")}`);
   redirects++;
 }
+// Nothing under a sub-site's path is redirected or served from here (its own Worker answers it on frankensim.org).
+for (const s of SUBSITES) {
+  for (const m of Object.keys(MOVED)) assert(m !== `/${s}` && !m.startsWith(`/${s}/`), `worker.js redirects ${m}, under /${s}/`);
+  for (const p of [`/${s}/`, `/${s}/x?y=1`]) assert.equal((await ask(p)).status, 404, `${p} is answered from this site; it belongs to /${s}/'s own Worker`);
+}
 for (const p of ["/beads", "/beads/", "/beads/issues", "/beads/insights"]) {
   const r = await ask(p);
   assert.equal(r.status, 200, `${p} answered ${r.status}`);
   assert((await r.text()).includes('<base href="/beads/">'), `${p} is not the issue viewer`);
+  const h = await worker.fetch(new Request(origin + p, { method: "HEAD" }), env);
+  assert.equal(h.status, 200, `HEAD ${p} answered ${h.status}`);
 }
 assert.equal((await ask("/beads/graph")).status, 200, "/beads/graph does not answer");
-for (const p of ["/opengraph-image", "/twitter-image", "/icon", "/beads/graph/opengraph-image"]) {
+for (const p of ["/opengraph-image", "/twitter-image", "/icon", "/beads/graph/opengraph-image", "/beads/graph/twitter-image"]) {
   const r = await ask(p);
   assert.equal(r.status, 200, `${p} answered ${r.status}`);
   assert.equal(r.headers.get("content-type"), "image/png", `${p} is served as ${r.headers.get("content-type")}`);
@@ -148,10 +163,63 @@ assert.equal(wasm.headers.get("content-type"), "application/wasm", "the fs-wasm 
 assert.equal((await ask("/no-such-page")).status, 404, "a missing page does not answer 404");
 assert.equal((await ask("/")).status, 200, "the home page does not answer");
 
+// Cache lifetimes: a content-hashed name a year, fonts a week, the rest (the engine's receipt included) revalidated,
+// and a missing file never kept.
+const IMMUTABLE = "public, max-age=31536000, immutable";
+const cacheOf = async (p: string) => (await ask(p)).headers.get("cache-control");
+const engineModule = [...built].find((f) => /^engine\/fs_runtime_wasm_bg\.[0-9a-f]{12}\.wasm$/.test(f));
+assert(engineModule, "The engine's module is not under /engine/ at a hashed name");
+assert.equal((await ask(`/${engineModule}`)).headers.get("content-type"), "application/wasm", "the engine is not served as application/wasm");
+const hashedFiles = [...built].filter((f) => f.startsWith("assets/") || /^engine\/.*\.[0-9a-f]{12}\.(wasm|js|json)$/.test(f));
+assert(hashedFiles.some((f) => f.startsWith("engine/devices/")) && hashedFiles.some((f) => /^engine\/worker\./.test(f)), "The engine's Worker and devices are not under /engine/ at hashed names");
+for (const f of hashedFiles) assert.equal(await cacheOf(`/${f}`), IMMUTABLE, `/${f} is not kept a year`);
+assert.notEqual(await cacheOf("/engine/BUILD.json"), IMMUTABLE, "/engine/BUILD.json keeps its name and must not be kept a year");
+assert.notEqual(await cacheOf("/"), IMMUTABLE, "the home page must not be kept a year");
+assert.equal(await cacheOf("/fonts/inter-latin.woff2"), "public, max-age=604800", "the fonts are not kept a week");
+const gone = await ask("/assets/home.0000000000.css");
+assert.equal(gone.status, 404, "a missing hashed file does not answer 404");
+assert.notEqual(gone.headers.get("cache-control"), IMMUTABLE, "a missing hashed file is kept a year");
+// A 304 for a hashed name may revalidate the 404 page the browser stored there (its ETag is the one that matched).
+const revalidated = await worker.fetch(new Request(`${origin}/${hashedFiles[0]}`), {
+  ASSETS: { fetch: async () => new Response(null, { status: 304, headers: { "Cache-Control": "public, max-age=0, must-revalidate", ETag: '"x"' } }) },
+});
+assert.equal(revalidated.status, 304, "a 304 from the assets is not passed on");
+assert.equal(revalidated.headers.get("cache-control"), null, "a 304 for a hashed name sets a lifetime of its own");
+
+/* ---------- Privacy ---------- */
+// No file this build writes names a project that is not public (PUBLIC in src/world.ts), names the Wright Flyer (its
+// crates fs-flyer and fs-flyer-wasm by name only), or carries a path on this machine. The issue viewer and the fs-wasm
+// engine under /beads/ and /fs-wasm/ are the old site's own files, copied as they were, and are not read here.
+const local = [...new Set([homedir(), projectsDir, fsimDir])];
+const hidden = [...new Set(unshown.map((n) => n.toLowerCase()))];
+let read = 0;
+for (const f of built) {
+  if (f.startsWith("beads/") || f.startsWith("fs-wasm/") || !/\.(html|js|css|json|xml|txt|svg)$/.test(f)) continue;
+  read++;
+  const text = readFileSync(join(out, f), "utf8");
+  for (const p of local) assert(!text.includes(p), `${f} carries the local path ${p}`);
+  // The engine's device bundles are FrankenSim's gallery files and card packs, in base64: only the paths are checked.
+  if (f.startsWith("engine/devices/")) continue;
+  const flyer = /\bwright\b|(?<!fs-)\bflyer\b/i.exec(text);
+  assert(!flyer, `${f} names the Wright Flyer: …${text.slice(Math.max(0, flyer?.index ?? 0) - 60, (flyer?.index ?? 0) + 60)}…`);
+  const lower = text.toLowerCase();
+  for (const n of hidden) assert(!lower.includes(n), `${f} names ${n}, a project that is not public`);
+}
+
+/* ---------- The docs' search ---------- */
+// Pagefind's index exists, and indexes exactly the docs pages (each article carries data-pagefind-body).
+assert(existsSync(join(out, "pagefind/pagefind.js")), "Pagefind's index is missing from out/pagefind/");
+const docsPages = ours.filter((f) => f.startsWith("docs/") && f !== "docs/index.html");
+for (const f of docsPages) assert(readFileSync(join(out, f), "utf8").includes("data-pagefind-body"), `${f} is not indexed for search`);
+assert(!readFileSync(join(out, "index.html"), "utf8").includes("data-pagefind-body"), "The home page should not be in the docs' search index");
+const entry = JSON.parse(readFileSync(join(out, "pagefind/pagefind-entry.json"), "utf8")) as { languages: Record<string, { page_count: number }> };
+const indexed = Object.values(entry.languages).reduce((n, l) => n + l.page_count, 0);
+assert.equal(indexed, docsPages.length, `Pagefind indexed ${indexed} pages; the docs have ${docsPages.length}`);
+
 /* ---------- Budget ---------- */
 const html = readFileSync(join(out, "index.html"));
 const gz = Bun.gzipSync(html).length;
 assert(html.length <= 360_000, `The home page is ${html.length} bytes; the budget is about 350 KB`);
 console.log(
-  `Checked ${pages.size} pages, ${checked} internal references, ${kept.length} kept addresses, ${redirects} redirects. Home: ${(html.length / 1024).toFixed(0)} KB, ${(gz / 1024).toFixed(0)} KB gzipped.`,
+  `Checked ${pages.size} pages, ${checked} internal references, ${kept.length} kept addresses, ${redirects} redirects, ${hashedFiles.length} hashed files' lifetimes, ${read} files for private names and local paths. Home: ${(html.length / 1024).toFixed(0)} KB, ${(gz / 1024).toFixed(0)} KB gzipped.`,
 );

@@ -51,7 +51,7 @@ const barsArt = () =>
 
 export const validated: Chapter = {
   id: "validated",
-  number: "04",
+  number: "05",
   label: "Validated",
   short: "Validated",
   colour: "#fbbf24",

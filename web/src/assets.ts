@@ -1,6 +1,7 @@
 /**
- * Files the pages point at by content hash: the machines' posters (made by `bun run posters`, see src/posters.ts).
- * Their addresses are known here, before any page is written; build.ts copies the bytes to those addresses.
+ * Files the pages point at by content hash: the machines' posters (made by `bun run posters`, see src/posters.ts) and
+ * the listening pairs (`bun run clips`). Their addresses are known here, before any page is written; build.ts copies
+ * the bytes to those addresses.
  */
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -39,8 +40,13 @@ const image = (f: PosterFile): Image => {
   if (bytes.length !== f.bytes) throw Error(`${f.file} is not the file posters.json describes: run \`bun run posters\``);
   return { url: `/assets/posters/${f.file.replace(/\.webp$/, "")}.${hash(bytes)}.webp`, width: f.width, height: f.height, disk };
 };
+/** Posters the site never shows: the Wright Flyer is kept off the site (the owner's decision, 2026-12-07). Its files
+ * stay in media/posters/ but are not published. */
+const UNSHOWN = new Set(["wright-flyer"]);
 export const posters: Record<string, Poster> = Object.fromEntries(
-  Object.entries(ledger).map(([id, p]) => [id, { lg: image(p.files.lg), sm: image(p.files["-sm"]), from: p.from }]),
+  Object.entries(ledger)
+    .filter(([id]) => !UNSHOWN.has(id))
+    .map(([id, p]) => [id, { lg: image(p.files.lg), sm: image(p.files["-sm"]), from: p.from }]),
 );
 export const poster = (id: string) => {
   const p = posters[id];
@@ -48,7 +54,7 @@ export const poster = (id: string) => {
   return p;
 };
 
-/* ---------- The listening pairs of chapter 05 (made by `bun run clips`, see src/clips.ts) ---------- */
+/* ---------- The listening pairs of chapter 06 (made by `bun run clips`, see src/clips.ts) ---------- */
 interface ClipFile {
   file: string;
   from: string;
