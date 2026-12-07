@@ -1,0 +1,110 @@
+import { head, history, workspace } from "./data";
+import { icon } from "./parts";
+
+export const origin = "https://frankensim.org";
+/** Where this build is served. Link previews are fetched from here; the canonical address is always `origin`. */
+export const host = process.env.SITE_ORIGIN?.replace(/\/$/, "") || origin;
+export const repo = "https://github.com/Dicklesworthstone/frankensim";
+export const blob = (path: string) => `${repo}/blob/main/${path}`;
+export const commitUrl = (sha: string) => `${repo}/commit/${sha}`;
+export const escape = (s: string) =>
+  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+/**
+ * The mark: FrankenSim's cyan tile with its F, as the old site had it, now with three stitches across the stem.
+ * The same drawing is static/icon.svg and the favicon.
+ */
+export const markSvg = (id: string) => `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#0891b2"/></linearGradient></defs><rect x="1" y="1" width="30" height="30" rx="8.5" fill="url(#${id})"/><path d="M11.6 8.6h10.2M11.6 8.6v14.8M11.6 15.6h7.4" fill="none" stroke="#04090d" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.7 11.9h5.8M8.7 19.6h5.8" stroke="#04090d" stroke-width="1.2" stroke-linecap="round"/><circle cx="24.4" cy="22.4" r="2.1" fill="#a855f7"/></svg>`;
+
+export interface Shell {
+  title: string;
+  path: string;
+  body: string;
+  description?: string;
+  /** The middle of the header: the chapters of the home page, or the site's sections. */
+  nav?: string;
+  head?: string;
+  /** A solid header from the first pixel, for pages without a hero. */
+  solid?: boolean;
+  /** The page's share card and what it shows. */
+  share: { src: string; wide?: string; alt: string; type?: string };
+  version: (file: string) => string;
+}
+
+/** A file of the web fonts in site.css: Inter and JetBrains Mono cut to one script by unicode-range, and Fraunces' italic. */
+export type Face = "inter-latin" | "inter-greek" | "mono-latin" | "mono-greek" | "serif-italic";
+
+/**
+ * The font files a page preloads, so that every face it uses is in hand by its first layout: a face that arrives
+ * later lays its text out again, and the page jumps. Greek has files of its own, preloaded only by pages that
+ * print Greek (ρ, σ, μ…) in prose or in code. The serif italic is preloaded where a heading uses it.
+ */
+function fonts(body: string) {
+  const greek = (html: string) => [...html.replace(/<[^>]*>/g, "")].some((c) => c.codePointAt(0)! >= 0x370 && c.codePointAt(0)! <= 0x3ff);
+  const page = body.replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/g, "");
+  const code = /<(pre|code|kbd)\b[^>]*>[\s\S]*?<\/\1>/g;
+  const faces = new Set<Face>(["inter-latin", "mono-latin"]);
+  if (/class="[^"]*\bserif\b/.test(page)) faces.add("serif-italic");
+  if (greek(page.replace(code, ""))) faces.add("inter-greek");
+  if ((page.match(code) ?? []).some(greek)) faces.add("mono-greek");
+  return [...faces].map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join("");
+}
+
+export const DESCRIPTION = `FrankenSim is a pure-Rust simulation engine: describe a device as data, and it computes the behaviour from physical laws, natively and in the browser. ${workspace.crates} crates, every one with a contract.`;
+
+const site = (path: string) =>
+  [
+    ["/", "Overview"],
+    ["/beads/", "Tracker"],
+  ]
+    .map(([to, label]) => `<a href="${to}"${path === to ? ' aria-current="page"' : ""}><span class="joint" aria-hidden="true"></span>${label}</a>`)
+    .join("");
+
+export function shell(o: Shell) {
+  const description = o.description || DESCRIPTION;
+  const full = o.path === "/" ? o.title : `${o.title} · FrankenSim`;
+  const where = o.path === "/404/" ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${origin + o.path}">`;
+  const type = o.share.type ?? "image/jpeg";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#04090d"><title>${escape(full)}</title><meta name="description" content="${escape(description)}">${where}<meta property="og:type" content="website"><meta property="og:site_name" content="FrankenSim"><meta property="og:title" content="${escape(full)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${host + o.path}"><meta property="og:image" content="${host + o.share.src}"><meta property="og:image:type" content="${type}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${escape(o.share.alt)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escape(full)}"><meta name="twitter:description" content="${escape(description)}"><meta name="twitter:image" content="${host + (o.share.wide ?? o.share.src)}"><meta name="twitter:image:alt" content="${escape(o.share.alt)}"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">${fonts(o.body)}<link rel="stylesheet" href="${o.version("/site.css")}">${o.head ?? ""}<script type="module" src="${o.version("/site.js")}"></script></head>
+<body${o.solid ? ' class="solid"' : ""}><a class="skip" href="#main">Skip to content</a><header class="top"><div class="bar"><a href="/" class="brand" aria-label="FrankenSim, home">${markSvg("mk-top")}<span>FrankenSim</span></a><nav class="chapters" aria-label="${o.nav ? "Chapters" : "Site"}">${o.nav ?? site(o.path)}</nav><div class="tools">${o.nav ? '<a class="btn sm ghost tracker-link" href="/beads/">Tracker</a>' : ""}<a class="btn go sm" href="${repo}">GitHub${icon("out")}</a><details class="menu"><summary aria-label="Menu">${icon("menu")}</summary><nav aria-label="Menu">${o.nav ? o.nav + site("") : site(o.path)}<a class="btn go" href="${repo}">GitHub${icon("out")}</a></nav></details></div></div><span class="progress" aria-hidden="true"><i></i></span></header>
+<main id="main">${o.body}</main>${footer()}</body></html>`;
+}
+
+/** The footer's columns: a heading and its links. */
+const columns = (): [heading: string, links: [label: string, href: string][]][] => [
+  [
+    "The machines",
+    [
+      ["Chronometer", "/chronometer/"],
+      ["Steam turbine", "/turbine/"],
+      ["Wright Flyer", "/wright-flyer/"],
+      ["Kitchen Lab", "/kitchen-lab/"],
+      ["Music", "/music/"],
+      ["Instrument tests", "/instrument-tests/"],
+      ["Music plan", "/music-plan/"],
+    ],
+  ],
+  [
+    "The engine",
+    [
+      ["Describe a machine", "/#describe"],
+      ["Computed, not put in", "/#computed"],
+      ["Checked against experiments", "/#validated"],
+      ["Get started", "/#get-started"],
+    ],
+  ],
+  [
+    "Source",
+    [
+      ["GitHub", repo],
+      ["Assembly reference", blob("docs/ASSEMBLY_REFERENCE.md")],
+      ["Issue tracker", "/beads/"],
+      ["Bug reports", `${repo}/issues`],
+    ],
+  ],
+];
+
+/** Every page's footer: the project in a line, three columns of links, and the commit the page was built from. */
+const footer = () => `<footer class="end"><div class="wrap"><div class="end-top"><div class="end-brand"><a href="/" class="brand">${markSvg("mk-end")}<span>FrankenSim</span></a><p>Describe the machine. FrankenSim computes the rest, in one Rust repository of ${workspace.crates} crates.</p><p class="end-cmd"><code>frankensim run device.fsim</code></p></div><nav class="end-cols" aria-label="Footer">${columns()
+  .map(([h, links]) => `<div><h2 class="micro">${h}</h2><ul>${links.map(([label, href]) => `<li><a href="${href}">${label}</a></li>`).join("")}</ul></div>`)
+  .join("")}</nav></div><div class="end-base"><span>Open source · MIT with an OpenAI/Anthropic rider · <a href="${blob("LICENSE")}">License</a></span><span class="built">Built from <a href="${commitUrl(head.sha)}">frankensim@${head.short}</a> (${head.date}) · ${history.commits.toLocaleString("en-US")} commits since ${history.since}</span></div></div></footer>`;

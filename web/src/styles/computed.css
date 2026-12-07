@@ -1,0 +1,380 @@
+/* 03 Computed: residuals on a log axis, emergent numbers on rulers, the energy books, the drum's arrival. */
+
+.res-art {
+  padding: 0.6rem 0.2rem 0.2rem;
+}
+.res-art svg {
+  width: 100%;
+  height: auto;
+}
+.res-art .ticks line {
+  stroke: var(--line-2);
+  stroke-dasharray: 2 4;
+}
+.res-art .ticks text {
+  font: 500 12px var(--mono);
+  fill: var(--faint);
+  text-anchor: middle;
+}
+.res-art .ex {
+  font-size: 9px;
+}
+.res-art .dots circle {
+  fill: var(--chapter);
+  fill-opacity: 0.85;
+  stroke: #04090d;
+  stroke-width: 1.5;
+}
+.res-art .dots circle.top {
+  fill: #fff;
+}
+.res-art .nm {
+  font: 600 12px var(--sans);
+  fill: var(--soft);
+}
+/* SVG type is set in the drawing's own units: larger where the drawing is shown small. */
+@media (max-width: 599px) {
+  .res-art .ticks text,
+  .res-art .nm {
+    font-size: 15px;
+  }
+  .res-art .ex {
+    font-size: 11px;
+  }
+}
+
+/* Emergent numbers: four cards, each with a ruler. */
+.em {
+  display: grid;
+  gap: 0.9rem;
+}
+@media (min-width: 760px) {
+  .em {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.em-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.1rem 1.2rem 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 20%, var(--line));
+  border-radius: 1.1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chapter) 6%, transparent), transparent 60%), rgb(3 8 11 / 0.5);
+}
+.em-k {
+  font: 600 0.72rem/1.3 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--chapter);
+}
+.em-v {
+  margin-top: 0.4rem;
+  font-size: clamp(1.8rem, 3vw, 2.3rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.em-t {
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+.em-f {
+  margin-top: auto;
+  padding-top: 0.2rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+/* A ruler: a line, its two ends, and marks placed by --at. */
+.ruler {
+  position: relative;
+  height: 5.4rem;
+  margin: 0.9rem 0.4rem 0.6rem;
+}
+.r-line {
+  position: absolute;
+  inset: 2.6rem 0 auto;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--line-2), var(--line-3), var(--line-2));
+}
+.r-end {
+  position: absolute;
+  top: 3.3rem;
+  font: 500 0.66rem/1 var(--mono);
+  color: var(--faint);
+}
+.r-end.lo {
+  left: 0;
+}
+.r-end.hi {
+  right: 0;
+}
+.r-mark {
+  position: absolute;
+  top: 0;
+  left: var(--at);
+  display: grid;
+  justify-items: center;
+  width: 0;
+}
+.r-mark i {
+  position: absolute;
+  top: 2.15rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  border: 2px solid #04090d;
+  background: rgb(255 255 255 / 0.4);
+}
+.r-mark b {
+  position: absolute;
+  top: 0;
+  font: 600 0.74rem/1.2 var(--mono);
+  color: var(--soft);
+  white-space: nowrap;
+}
+.r-mark small {
+  position: absolute;
+  top: 0.95rem;
+  font-size: 0.68rem;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.r-mark.got i {
+  background: var(--chapter);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--chapter) 22%, transparent);
+}
+.r-mark.got b {
+  color: #fff;
+}
+.r-mark.alt i {
+  background: #a78bfa;
+}
+.r-mark.lim i {
+  border-radius: 2px;
+  background: var(--warn);
+}
+/* Marks below the line where two would collide above it. */
+.r-mark.ref b,
+.r-mark.lim b {
+  top: 3.5rem;
+}
+.r-mark.ref small,
+.r-mark.lim small {
+  top: 4.4rem;
+}
+.r-mark.ref b,
+.r-mark.ref small {
+  transform: translateX(-60%);
+}
+.r-mark.got b,
+.r-mark.got small {
+  transform: translateX(-35%);
+}
+.em-mini {
+  display: grid;
+  gap: 0.7rem;
+}
+@media (min-width: 760px) {
+  .em-mini {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.em-mini li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8rem;
+  padding: 0.8rem 1rem;
+  border: 1px dashed var(--line-2);
+  border-radius: 0.9rem;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.em-mini b {
+  flex: none;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+
+/* The energy books: one row per run, log scale. */
+.lg {
+  position: relative;
+  --name: 13.5rem;
+  --val: 6.6rem;
+}
+.lg-axis {
+  position: relative;
+  height: 1.4rem;
+  margin: 0 var(--val) 0.3rem var(--name);
+  font: 500 0.64rem/1 var(--mono);
+  color: var(--faint);
+}
+.lg-axis span {
+  position: absolute;
+  left: var(--at);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.lg-rows li {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr) var(--val);
+  align-items: center;
+  gap: 0;
+  min-height: 1.75rem;
+  border-top: 1px solid var(--line);
+}
+.lg-name {
+  overflow: hidden;
+  padding-right: 0.8rem;
+  font-size: 0.84rem;
+  color: var(--soft);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lg-bar {
+  position: relative;
+  height: 0.55rem;
+  border-radius: 99rem;
+  background: rgb(255 255 255 / 0.04);
+}
+.lg-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--w);
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--chapter) 35%, transparent), var(--chapter));
+}
+.lg-v {
+  padding-left: 0.8rem;
+  font: 500 0.74rem/1 var(--mono);
+  color: #fff;
+  white-space: nowrap;
+}
+@media (max-width: 639px) {
+  .lg {
+    --name: 0rem;
+    --val: 5.8rem;
+  }
+  .lg-rows li {
+    grid-template-columns: minmax(0, 1fr) var(--val);
+    grid-template-areas: "name name" "bar val";
+    row-gap: 0.25rem;
+    padding: 0.45rem 0;
+  }
+  .lg-name {
+    grid-area: name;
+  }
+  .lg-bar {
+    grid-area: bar;
+  }
+  .lg-v {
+    grid-area: val;
+  }
+  .lg-axis span:nth-child(even) {
+    display: none;
+  }
+}
+
+/* The drum's arrival: two microphone lanes on a sample axis, and the time-of-flight line across both. */
+.dr-plot {
+  position: relative;
+  padding: 2.2rem 0 2rem;
+}
+.dr-grid span {
+  position: absolute;
+  top: 1.6rem;
+  bottom: 1.6rem;
+  left: var(--at);
+  border-left: 1px solid var(--line);
+}
+.dr-grid b {
+  position: absolute;
+  bottom: -1.5rem;
+  transform: translateX(-50%);
+  font: 500 0.72rem/1 var(--mono);
+  color: var(--faint);
+}
+.dr-tof {
+  position: absolute;
+  top: 0;
+  bottom: 1.6rem;
+  left: var(--at);
+  border-left: 1.5px dashed var(--warn);
+}
+.dr-tof span {
+  position: absolute;
+  top: 0;
+  right: 0.5rem;
+  font: 600 0.74rem/1.2 var(--mono);
+  color: var(--warn);
+  white-space: nowrap;
+}
+.dr-lane {
+  position: relative;
+  padding-block: 0.6rem;
+}
+.dr-lane + .dr-lane {
+  margin-top: 0.6rem;
+}
+.dr-lab {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.8rem;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 0.55rem;
+  padding-right: 0.5rem;
+  background: #050c11;
+  font-size: 0.86rem;
+}
+.dr-lab b {
+  color: var(--soft);
+  font-weight: 600;
+}
+.dr-lab span {
+  font: 600 0.8rem/1.4 var(--mono);
+  color: #fff;
+}
+.dr-track {
+  position: relative;
+  height: 2px;
+  background: var(--line-2);
+}
+.dr-pre {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--w);
+  background: color-mix(in srgb, var(--chapter) 55%, transparent);
+}
+.dr-dot {
+  position: absolute;
+  top: 50%;
+  left: var(--at);
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 2px solid #04090d;
+  border-radius: 50%;
+  background: var(--chapter);
+  transform: translate(-50%, -50%);
+}
+.dr-lane.alt .dr-pre {
+  background: rgb(167 139 250 / 0.5);
+}
+.dr-lane.alt .dr-dot {
+  background: #a78bfa;
+}
+.dr-ax {
+  margin-top: 0.3rem;
+  font: 500 0.72rem/1 var(--mono);
+  color: var(--faint);
+  text-align: right;
+}

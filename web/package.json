@@ -1,0 +1,27 @@
+{
+  "name": "frankensim-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun src/build.ts && bun src/check.ts",
+    "check": "bun src/check.ts",
+    "test": "tsc --noEmit -p .",
+    "dev": "bun run build && bun src/serve.ts",
+    "serve": "bun src/serve.ts",
+    "posters": "bun src/posters.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "@fontsource-variable/jetbrains-mono": "5.2.8",
+    "@fontsource/fraunces": "5.3.1",
+    "markdown-it": "15.0.3"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "@types/markdown-it": "14.1.2",
+    "pagefind": "1.6.0",
+    "playwright-core": "1.65.1",
+    "typescript": "5.9.3",
+    "wrangler": "4.166.0"
+  }
+}

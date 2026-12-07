@@ -1,0 +1,398 @@
+/* 04 Validated: error against envelope, the fin chart with its readout, and the three experiments. */
+
+/* Error bars against their envelopes, 0–16%. */
+.eb {
+  position: relative;
+  height: 0.8rem;
+  border-radius: 99rem;
+  background: rgb(255 255 255 / 0.04);
+}
+.eb-env {
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  left: var(--lo);
+  width: max(3px, calc(var(--hi) - var(--lo)));
+  border-radius: 0.3rem;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+}
+.eb-err {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--w);
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--chapter) 45%, transparent), var(--chapter));
+}
+.bars-art {
+  padding: 1rem 1rem 0.7rem;
+}
+.bars-art ul {
+  display: grid;
+  gap: 0.95rem;
+}
+.bars-art li {
+  display: grid;
+  grid-template-columns: 7.6rem minmax(0, 1fr) 3.6rem;
+  align-items: center;
+  gap: 0.8rem;
+}
+.ba-name {
+  font-size: 0.84rem;
+  color: var(--soft);
+}
+.bars-art li b {
+  font: 600 0.8rem/1 var(--mono);
+  color: #fff;
+  text-align: right;
+}
+.ba-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 0.6rem 4.4rem 0 8.4rem;
+  font: 500 0.64rem/1 var(--mono);
+  color: var(--faint);
+}
+@media (max-width: 479px) {
+  .bars-art li {
+    grid-template-columns: 5.6rem minmax(0, 1fr) 3.2rem;
+    gap: 0.5rem;
+  }
+  .ba-axis {
+    margin: 0.6rem 3.7rem 0 6.1rem;
+  }
+}
+
+/* The fin chart, its readout and the mesh ladder. */
+.fins {
+  display: grid;
+  gap: 1.4rem;
+}
+@media (min-width: 1000px) {
+  .fins {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.fins-plot svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.fins .grid line {
+  stroke: var(--line);
+}
+.fins .grid text,
+.fins .ax {
+  font: 500 12px var(--mono);
+  fill: var(--faint);
+  text-anchor: middle;
+}
+.fins .grid g text[x] {
+  text-anchor: end;
+}
+.fins .ax {
+  text-anchor: end;
+}
+.fins .cl {
+  fill: none;
+  stroke: color-mix(in srgb, var(--chapter) 55%, transparent);
+  stroke-width: 2;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+}
+.pt {
+  cursor: pointer;
+  outline: none;
+}
+.pt .env {
+  fill: rgb(255 255 255 / 0.08);
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 1;
+  transition:
+    fill 0.2s,
+    stroke 0.2s;
+}
+.pt .meas {
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.pt .comp {
+  fill: var(--chapter);
+  stroke: #04090d;
+  stroke-width: 2.5;
+}
+.pt .pe {
+  font: 600 12px var(--mono);
+  fill: var(--soft);
+}
+.pt .hit {
+  fill: transparent;
+}
+.pt.on .env,
+.pt:hover .env {
+  fill: color-mix(in srgb, var(--chapter) 18%, transparent);
+  stroke: var(--chapter);
+}
+.pt.on .pe {
+  fill: #fff;
+}
+.pt:focus-visible .env {
+  stroke: #fff;
+  stroke-width: 2;
+}
+/* The chart's type is set in its own units: larger where it is drawn small, so it reads at the same size. */
+@media (max-width: 699px) {
+  .fins .grid text,
+  .fins .ax,
+  .pt .pe {
+    font-size: 22px;
+  }
+}
+.fins-side {
+  display: grid;
+  gap: 1rem;
+}
+.ro {
+  padding: 1rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 30%, var(--line));
+  border-radius: 1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chapter) 9%, transparent), transparent 70%), rgb(3 8 11 / 0.6);
+}
+.ro .micro b {
+  color: #fff;
+  font-weight: 600;
+}
+.ro dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem 1rem;
+  margin-top: 0.8rem;
+}
+.ro dt {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.ro dd {
+  margin-top: 0.1rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.ro dd.c {
+  color: var(--chapter);
+}
+.ro-use {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.ro-use b {
+  color: #fff;
+}
+.ro-bar {
+  height: 0.45rem;
+  border-radius: 99rem;
+  background: rgb(255 255 255 / 0.06);
+  overflow: hidden;
+}
+.ro-bar i {
+  display: block;
+  width: var(--w);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--chapter);
+}
+.ladder {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+.ladder caption {
+  margin-bottom: 0.4rem;
+  text-align: left;
+}
+.ladder th {
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--line-2);
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+}
+.ladder td {
+  padding: 0.4rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.ladder td code {
+  font-size: 0.76rem;
+}
+.lvl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.7rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.lvl-chip {
+  padding: 0.2rem 0.65rem;
+  border-radius: 99rem;
+  background: color-mix(in srgb, var(--chapter) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chapter) 50%, transparent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* The three experiments. */
+.exs {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 900px) {
+  .exs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.ex {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.15rem 1.2rem 1.2rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 22%, var(--line));
+  border-radius: 1.1rem;
+  background: rgb(3 8 11 / 0.5);
+}
+.ex-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+}
+.ex-who {
+  font: 500 0.72rem/1.35 var(--mono);
+  color: var(--muted);
+}
+.ex-v {
+  flex: none;
+  padding: 0.18rem 0.6rem;
+  border-radius: 99rem;
+  background: rgb(74 222 128 / 0.14);
+  box-shadow: inset 0 0 0 1px rgb(74 222 128 / 0.45);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #86efac;
+}
+.ex-name {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #fff;
+}
+.ex-what {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--soft);
+}
+.ex .eb {
+  margin-top: 0.4rem;
+}
+.eb-l {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.eb-l b {
+  color: #fff;
+  font-weight: 650;
+}
+.modes {
+  width: 100%;
+  height: auto;
+  margin-top: auto;
+}
+.ex-pts {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: auto;
+}
+.ex-pts li {
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr) 2.8rem;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.ex-pts .eb {
+  height: 0.5rem;
+}
+.ex-pts b {
+  font: 600 0.74rem/1 var(--mono);
+  color: #fff;
+  text-align: right;
+}
+.ex-dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin-top: auto;
+}
+.ex-dl div {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+}
+.ex-dl dt {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.ex-dl dd {
+  margin-top: 0.15rem;
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.modes .mm {
+  fill: rgb(255 255 255 / 0.55);
+}
+.modes .mc2 {
+  fill: var(--chapter);
+}
+.modes text {
+  font: 500 10px var(--mono);
+  fill: var(--faint);
+  text-anchor: middle;
+}
+.ex-k {
+  display: flex;
+  gap: 0.9rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.ex-k span::before {
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  vertical-align: -0.05em;
+}
+.ex-k .k-m::before {
+  background: rgb(255 255 255 / 0.55);
+}
+.ex-k .k-c::before {
+  background: var(--chapter);
+}

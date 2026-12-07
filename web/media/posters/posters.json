@@ -1,0 +1,177 @@
+{
+  "chronometer": {
+    "from": "frankensim@c2470a9676:apps/pocket-watch/public/opengraph-image.jpg",
+    "sha256": "07fea95ce9ee9577e18b4c636568d4e47c4bbaf82bb8ab74406c03de633ae5dc",
+    "crop": [
+      580,
+      30,
+      600,
+      400
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "chronometer.webp",
+        "width": 600,
+        "height": 400,
+        "bytes": 23812
+      },
+      "-sm": {
+        "file": "chronometer-sm.webp",
+        "width": 480,
+        "height": 320,
+        "bytes": 13854
+      }
+    }
+  },
+  "turbine": {
+    "from": "https://frankensim.org/turbine/, photographed in Chrome at 1440×900 (2026-12-07)",
+    "sha256": "853178301ad1292da54fa89e732e2022009f6dbf08006b706289ed84344c204e",
+    "crop": [
+      345,
+      135,
+      720,
+      480
+    ],
+    "scale": 2,
+    "files": {
+      "lg": {
+        "file": "turbine.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 42880
+      },
+      "-sm": {
+        "file": "turbine-sm.webp",
+        "width": 480,
+        "height": 320,
+        "bytes": 11026
+      }
+    }
+  },
+  "wright-flyer": {
+    "from": "https://frankensim.org/wright-flyer/, photographed in Chrome at 1440×900 (2026-12-07)",
+    "sha256": "45201918886b232ae68b9ecde33c6a5e18a4d7dc1f8f4a15cfb9e3c3d9bcd5ed",
+    "crop": [
+      195,
+      150,
+      1050,
+      700
+    ],
+    "scale": 2,
+    "files": {
+      "lg": {
+        "file": "wright-flyer.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 46306
+      },
+      "-sm": {
+        "file": "wright-flyer-sm.webp",
+        "width": 480,
+        "height": 320,
+        "bytes": 9100
+      }
+    }
+  },
+  "kitchen-lab": {
+    "from": "https://frankensim.org/kitchen-lab/kitchen-assets/web_posters/hero-desktop.webp (fetched 2026-12-07)",
+    "sha256": "82c9603413e10b12dceb3d4b8560a3c840a30407aaacb5eea5161961eea57b85",
+    "crop": [
+      650,
+      100,
+      1270,
+      847
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "kitchen-lab.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 58062
+      },
+      "-sm": {
+        "file": "kitchen-lab-sm.webp",
+        "width": 480,
+        "height": 320,
+        "bytes": 11148
+      }
+    }
+  },
+  "music": {
+    "from": "frankensim@c2470a9676:apps/instrument-lab/public/og.png",
+    "sha256": "4478a376cc70ce541e4b61138362d547036ca733fe8c903fb6000d546095e722",
+    "crop": [
+      570,
+      88,
+      630,
+      420
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "music.webp",
+        "width": 630,
+        "height": 420,
+        "bytes": 16684
+      },
+      "-sm": {
+        "file": "music-sm.webp",
+        "width": 480,
+        "height": 320,
+        "bytes": 8710
+      }
+    }
+  },
+  "instrument-tests": {
+    "from": "https://frankensim.org/instrument-tests/share/og.png (fetched 2026-12-07)",
+    "sha256": "03864d1789dbe92c7608d8760e2470ad8ef78770c4e350eb517dade7adb83746",
+    "crop": [
+      600,
+      48,
+      548,
+      365
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "instrument-tests.webp",
+        "width": 548,
+        "height": 365,
+        "bytes": 26864
+      },
+      "-sm": {
+        "file": "instrument-tests-sm.webp",
+        "width": 480,
+        "height": 320,
+        "bytes": 17038
+      }
+    }
+  },
+  "music-plan": {
+    "from": "https://frankensim.org/music-plan/assets/share-b47c3438954f.png (fetched 2026-12-07)",
+    "sha256": "b47c3438954f6538dc26e37bdd80366e60a99b5ad8fb938ad40d1b0e7446b72b",
+    "crop": [
+      435,
+      60,
+      765,
+      510
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "music-plan.webp",
+        "width": 765,
+        "height": 510,
+        "bytes": 32482
+      },
+      "-sm": {
+        "file": "music-plan-sm.webp",
+        "width": 480,
+        "height": 320,
+        "bytes": 10050
+      }
+    }
+  }
+}

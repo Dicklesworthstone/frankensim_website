@@ -1,0 +1,319 @@
+/* 06 Same bits: barcodes of the tested bits, the goldens by crate, the determinism matrix, the pinned header. */
+
+/* A word's bits as a barcode: lit for a one. */
+.bc {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.bc-0 {
+  fill: rgb(96 165 250 / 0.08);
+}
+.bc-1 {
+  fill: #93c5fd;
+}
+.bc.wasm .bc-1 {
+  fill: #c4b5fd;
+}
+
+/* ---------- The opener ---------- */
+.bb-art {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1.1rem 1rem 1rem;
+}
+.bb-row {
+  display: grid;
+  grid-template-columns: 6.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.8rem;
+  height: 2.4rem;
+}
+.bb-row .bc {
+  height: 2.4rem;
+  border-radius: 0.3rem;
+}
+.bb-k {
+  font: 600 0.7rem/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #93c5fd;
+}
+.bb-k.wasm {
+  color: #c4b5fd;
+}
+.bb-hex {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  margin-top: 0.2rem;
+  padding-left: 7.2rem;
+  font: 500 0.74rem/1.4 var(--mono);
+  color: var(--muted);
+}
+.bb-hex code {
+  padding: 0;
+  background: none;
+  color: #fff;
+}
+@media (max-width: 479px) {
+  .bb-row {
+    grid-template-columns: 5.4rem minmax(0, 1fr);
+  }
+  .bb-hex {
+    padding-left: 0;
+  }
+}
+
+/* ---------- Native against WebAssembly ---------- */
+.pr-views {
+  margin-top: 1.1rem;
+}
+.pr-list {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+}
+.pr {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr) 15rem 7.2rem;
+  align-items: center;
+  gap: 0.6rem 1.1rem;
+  min-height: 4.1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: rgb(255 255 255 / 0.015);
+}
+.pr-what b {
+  display: block;
+  font-size: 0.92rem;
+  color: #fff;
+}
+.pr-what span {
+  display: block;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.pr-bits {
+  display: grid;
+  gap: 4px;
+}
+.pr-line {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  height: 0.95rem;
+}
+.pr-line .bc {
+  height: 0.95rem;
+  border-radius: 2px;
+}
+.pr-k {
+  font: 600 0.62rem/1 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #93c5fd;
+}
+.pr-k.w {
+  color: #c4b5fd;
+}
+.pr-num {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.pr-num code {
+  font-size: 0.8rem;
+}
+.pr-val {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.pr-val code {
+  justify-self: start;
+  font-size: 0.78rem;
+  color: #fff;
+}
+.pr-ok {
+  justify-self: end;
+  padding: 0.22rem 0.6rem;
+  border-radius: 99rem;
+  background: color-mix(in srgb, var(--chapter) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chapter) 55%, transparent);
+  font: 600 0.68rem/1.3 var(--mono);
+  white-space: nowrap;
+  color: #dbeafe;
+}
+.pr-ok.near {
+  background: rgb(255 255 255 / 0.05);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--soft);
+}
+@media (max-width: 999px) {
+  .pr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pr-bits,
+  .pr-num {
+    grid-column: 1 / -1;
+  }
+  .pr-val {
+    grid-column: 1;
+  }
+  .pr-ok {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+/* ---------- Goldens and the determinism matrix ---------- */
+.gd-wrap {
+  display: grid;
+  gap: 1.5rem;
+}
+@media (min-width: 1000px) {
+  .gd-wrap {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    align-items: start;
+  }
+}
+.gd-groups {
+  columns: 3 14rem;
+  column-gap: 0.8rem;
+}
+.gd-g {
+  break-inside: avoid;
+  margin-bottom: 0.8rem;
+  padding: 0.7rem 0.75rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 0.015);
+}
+.gd-o {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.45rem;
+  font: 600 0.76rem/1.3 var(--mono);
+  color: #93c5fd;
+}
+.gd-o span {
+  color: var(--faint);
+}
+.gd-g ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.gd {
+  padding: 0.14rem 0.5rem;
+  border-radius: 0.35rem;
+  background: rgb(96 165 250 / 0.12);
+  font: 500 0.7rem/1.45 var(--mono);
+  color: #dbeafe;
+  cursor: help;
+}
+.gd.x {
+  background: rgb(196 181 253 / 0.18);
+  box-shadow: inset 0 0 0 1px rgb(196 181 253 / 0.6);
+  color: #ede9fe;
+}
+.gd-note .gd.x {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  padding: 0;
+  margin-right: 0.45rem;
+  vertical-align: -0.12rem;
+}
+.gd-side {
+  display: grid;
+  gap: 0.8rem;
+}
+.gd-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.dm {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0.35rem;
+  font-size: 0.8rem;
+}
+.dm caption {
+  margin-bottom: 0.3rem;
+  text-align: left;
+}
+.dm th {
+  font: 500 0.7rem/1.3 var(--mono);
+  color: var(--muted);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dm thead th {
+  text-align: center;
+}
+.dm td {
+  padding: 0;
+}
+.dm-c {
+  display: grid;
+  place-items: center;
+  height: 3rem;
+  border-radius: 0.55rem;
+  font: 700 0.78rem/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.dm-c.pass {
+  background: color-mix(in srgb, var(--chapter) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chapter) 60%, transparent);
+  color: #dbeafe;
+}
+
+/* ---------- The pinned header ---------- */
+.pn-wrap {
+  display: grid;
+  gap: 1.2rem;
+}
+@media (min-width: 1000px) {
+  .pn-wrap {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: center;
+  }
+}
+.pn-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.pn-stats li {
+  padding: 0.8rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 25%, var(--line));
+  border-radius: 0.85rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chapter) 8%, transparent), transparent);
+}
+.pn-stats b {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: #fff;
+}
+.pn-stats small {
+  font-size: 0.95rem;
+  color: var(--faint);
+}
+.pn-stats span {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}

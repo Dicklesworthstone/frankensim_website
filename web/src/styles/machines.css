@@ -1,0 +1,311 @@
+/* 01 Machines: the route map, the seven cards, and the three ways a page runs. Each card keeps its app's colours. */
+
+/* The route map: frankensim.org and its seven paths. */
+.rm {
+  padding: 1rem 1.1rem 1.1rem;
+}
+.rm-root {
+  font: 600 0.86rem/1.2 var(--mono);
+  color: #fff;
+}
+.rm-list {
+  position: relative;
+  margin: 0.7rem 0 0 0.45rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--line-2);
+}
+.rm-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.8rem;
+  padding: 0.34rem 0;
+  font-size: 0.82rem;
+}
+.rm-row::before {
+  content: "";
+  position: absolute;
+  left: -1.1rem;
+  top: 50%;
+  width: 0.8rem;
+  border-top: 1px solid var(--line-2);
+}
+.rm-path {
+  font: 600 0.78rem/1.3 var(--mono);
+  color: var(--mc);
+}
+.rm-name {
+  overflow: hidden;
+  color: var(--soft);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rm-run {
+  font: 500 0.66rem/1.3 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.rm-row.r-wasm .rm-run {
+  color: #67e8f9;
+}
+@media (max-width: 479px) {
+  .rm-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .rm-name {
+    display: none;
+  }
+}
+
+/* The cards: a 12-column bento from 1100 px (7 + 5, 5 + 7, then three of 4), two columns from 700 px, one below. */
+.machines {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 700px) {
+  .machines {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mc7 {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1100px) {
+  .machines {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.1rem;
+  }
+  /* The chronometer's and the kitchen's pictures take the narrower cards: the watch's source is 600 px wide. */
+  .mc1,
+  .mc4 {
+    grid-column: span 5;
+  }
+  .mc2,
+  .mc3 {
+    grid-column: span 7;
+  }
+  .mc5,
+  .mc6,
+  .mc7 {
+    grid-column: span 4;
+  }
+}
+.mc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--mc) 26%, var(--line));
+  border-radius: 1.3rem;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--mc) 7%, transparent), transparent 40%),
+    color-mix(in srgb, var(--mc-page) 70%, #04090d);
+  box-shadow: 0 30px 70px -50px color-mix(in srgb, var(--mc) 70%, transparent);
+  transition:
+    border-color 0.3s,
+    transform 0.45s var(--ease);
+}
+.mc:hover {
+  border-color: color-mix(in srgb, var(--mc) 70%, transparent);
+  transform: translateY(-2px);
+}
+.mc.light {
+  background: linear-gradient(180deg, rgb(238 234 221 / 0.07), transparent 40%), #0a0d0c;
+}
+.mc-pic {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-bottom: 1px solid color-mix(in srgb, var(--mc) 20%, var(--line));
+  background: var(--mc-page);
+}
+@media (min-width: 1100px) {
+  .mc2 .mc-pic,
+  .mc3 .mc-pic {
+    aspect-ratio: 16 / 8;
+  }
+  .mc1 .mc-pic,
+  .mc4 .mc-pic {
+    aspect-ratio: 16 / 11.2;
+  }
+}
+.mc-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mc1 .mc-pic img {
+  object-position: 50% 40%;
+}
+.mc3 .mc-pic img {
+  object-position: 50% 62%;
+}
+/* How it runs, pinned on the picture. */
+.mc-run {
+  position: absolute;
+  top: 0.8rem;
+  left: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.65rem 0.3rem 0.5rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 99rem;
+  background: rgb(3 8 11 / 0.82);
+  font: 600 0.7rem/1.2 var(--mono);
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+.mc-run svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--mc);
+}
+.mc-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 1.15rem 1.3rem 1.25rem;
+}
+.mc-path {
+  font: 500 0.72rem/1.3 var(--mono);
+  color: color-mix(in srgb, var(--mc) 85%, #fff);
+}
+.mc-name {
+  margin-top: 0.35rem;
+  font-size: clamp(1.3rem, 2vw, 1.6rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+/* The whole card opens the site: the name's link covers it. */
+.mc-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.mc-name a:focus-visible {
+  outline: none;
+}
+.mc:has(.mc-name a:focus-visible) {
+  outline: 2px solid var(--mc);
+  outline-offset: 3px;
+}
+.mc-tag {
+  margin-top: 0.3rem;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.02rem;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--mc) 78%, #fff);
+}
+.mc-line {
+  margin-top: 0.75rem;
+  font-size: 0.93rem;
+  line-height: 1.55;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.mc-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.9rem;
+}
+.mc-specs li {
+  padding: 0.16rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--mc) 24%, var(--line));
+  border-radius: 99rem;
+  font-size: 0.74rem;
+  font-weight: 550;
+  color: var(--soft);
+}
+.mc-origin {
+  margin-top: auto;
+  padding-top: 1rem;
+  font: 500 0.74rem/1.45 var(--mono);
+  color: var(--muted);
+}
+.mc-origin b {
+  font-weight: 650;
+  color: #fff;
+}
+.mc-go {
+  position: absolute;
+  right: 1.1rem;
+  bottom: 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--mc);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.mc-go svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.mc:hover .mc-go {
+  opacity: 1;
+}
+
+/* The three ways a page runs. */
+.origins {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 900px) {
+  .origins {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.og {
+  padding: 1.2rem 1.3rem 1.3rem;
+  border: 1px solid var(--line-2);
+  border-radius: 1.2rem;
+  background: rgb(5 12 17 / 0.85);
+}
+.og-n {
+  display: block;
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: #fff;
+}
+.og-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.6rem;
+  font: 600 0.8rem/1.3 var(--mono);
+  color: var(--chapter);
+}
+.og-k svg {
+  width: 1rem;
+  height: 1rem;
+}
+.og p {
+  margin-top: 0.55rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--soft);
+}
+.og p.og-who {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.og-who a {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: var(--line-3);
+  text-underline-offset: 0.2em;
+}

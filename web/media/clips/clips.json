@@ -1,0 +1,203 @@
+{
+ "app": "/instrument-tests/ (apps/instrument-explorer)",
+ "built": "2026-12-02T02:57Z",
+ "appRef": "18888ad01",
+ "copied": "2026-12-07",
+ "pairs": [
+  {
+   "family": "xylophone",
+   "title": "Xylophone",
+   "note": "B4",
+   "duration_s": 0.55,
+   "tally": {
+    "inside": 14,
+    "outside": 0,
+    "no_ruler": 1
+   },
+   "render": {
+    "commit": "cb0604b3ef",
+    "observer": "bar boundary elements, receiver 1 m above the bar",
+    "rendered": "2026-11-24",
+    "f0_hz": 493.85
+   },
+   "recording": {
+    "reference_id": "uiowa-xylophone-xylophone-hardrubber-mf-f4b4",
+    "file": "xylophone.hardrubber.mf.F4B4.aif",
+    "segment_s": [
+     14.398,
+     14.948
+    ],
+    "credit": "University of Iowa Electronic Music Studios, Musical Instrument Samples",
+    "licence": "University of Iowa Musical Instrument Samples: free to use without restriction",
+    "url": "https://theremin.music.uiowa.edu/MIS.html",
+    "f0_hz": 496.84
+   },
+   "level_match": "One shared gain of +31.6 dB puts the louder clip at 0.70 of full scale; the render was set -10.9 dB beforehand so its RMS over 0.0-0.3 s equals the real recording's.",
+   "spectrogram": {
+    "f_lo_hz": 40,
+    "f_hi_hz": 16000,
+    "span_db": 80
+   },
+   "files": {
+    "audio-ours": {
+     "file": "xylophone-B4-ours.m4a",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/audio/analysis/xylophone/B4/ours.m4a",
+     "sha256": "872bceb177eca5272e2608d959ff8c3afbc4244ae6f2354df9034773a75d1402",
+     "bytes": 13258
+    },
+    "spectrogram-ours": {
+     "file": "xylophone-B4-ours.webp",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/img/analysis/xylophone/B4/spectrogram-ours.webp (sha256 812e99d5e9eec90df7d0caf37e6e6ec86cde55922c1ec2a7537942c95d50a133, re-encoded as WebP at quality 72)",
+     "sha256": "53af10eb19b59dcd2125af6b6a50a36f36449cac3eedf59a3fbe3874ce2f3572",
+     "bytes": 1180,
+     "width": 220,
+     "height": 360
+    },
+    "audio-real": {
+     "file": "xylophone-B4-real.m4a",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/audio/analysis/xylophone/B4/real.m4a",
+     "sha256": "9afcab5c14053873ebca7851d9414ec4cb7438d55685d2ef8517dc25c70cd575",
+     "bytes": 13258
+    },
+    "spectrogram-real": {
+     "file": "xylophone-B4-real.webp",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/img/analysis/xylophone/B4/spectrogram-real.webp (sha256 224a725ba7af06a9266e0570705f393317688e7d7ea2d3a59db27c71a49410ac, re-encoded as WebP at quality 72)",
+     "sha256": "0370b46f16ac5c6c3a8bdc6fe2d3f4175ff2469b0071364365426d8e17922a62",
+     "bytes": 2524,
+     "width": 220,
+     "height": 360
+    }
+   }
+  },
+  {
+   "family": "violin",
+   "title": "Violin",
+   "note": "D4",
+   "duration_s": 2.85,
+   "tally": {
+    "inside": 14,
+    "outside": 0,
+    "no_ruler": 1
+   },
+   "render": {
+    "commit": "6989f24381",
+    "observer": "material shell-volume and cavity pressure at 1 m; compact receiver approximation",
+    "rendered": "2026-11-18",
+    "f0_hz": 294.79
+   },
+   "recording": {
+    "reference_id": "uiowa-violin-violin-arco-mf-suld-d4a4",
+    "file": "Violin.arco.mf.sulD.D4A4.aiff",
+    "segment_s": [
+     2.3231,
+     5.1731
+    ],
+    "credit": "University of Iowa Electronic Music Studios, Musical Instrument Samples",
+    "licence": "University of Iowa Musical Instrument Samples: free to use without restriction",
+    "url": "https://theremin.music.uiowa.edu/MIS.html",
+    "f0_hz": 291
+   },
+   "level_match": "One shared gain of +0.0 dB puts the louder clip at 0.70 of full scale; ours was set +10.5 dB beforehand so its RMS over 0.1-0.8 s equals the real recording's.",
+   "spectrogram": {
+    "f_lo_hz": 40,
+    "f_hi_hz": 16000,
+    "span_db": 80
+   },
+   "files": {
+    "audio-ours": {
+     "file": "violin-D4-ours.m4a",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/audio/analysis/violin/D4/ours.m4a",
+     "sha256": "b0eb0d0d37dc8026e8c1a5cf04242c38058257c094a5928fc18140cec54ee793",
+     "bytes": 59770
+    },
+    "spectrogram-ours": {
+     "file": "violin-D4-ours.webp",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/img/analysis/violin/D4/spectrogram-ours.webp (sha256 42d57ba1d22569ac6318b6fdcc85da3a6119f4f8a98a4a8a0ed8a6eac16d46bd, re-encoded as WebP at quality 72)",
+     "sha256": "a1b11a985fe35704b244df5f2ac4956269f8981cf3d61e89208f4e2ab2f5f995",
+     "bytes": 25284,
+     "width": 1140,
+     "height": 360
+    },
+    "audio-real": {
+     "file": "violin-D4-real.m4a",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/audio/analysis/violin/D4/real.m4a",
+     "sha256": "8fb8ef2159e593ad47c88062a8eaa42922e4965caa693016eeb5438a01fdba79",
+     "bytes": 59770
+    },
+    "spectrogram-real": {
+     "file": "violin-D4-real.webp",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/img/analysis/violin/D4/spectrogram-real.webp (sha256 d88f7a1f9495a18d47809e1aa359b82e43ca70d3117a3bed5f4fed8116a0ed7b, re-encoded as WebP at quality 72)",
+     "sha256": "550c90a5ba9844920e7769373aded73fa8fc278ebd7ef7d54cbe3764886f0b57",
+     "bytes": 37788,
+     "width": 1140,
+     "height": 360
+    }
+   }
+  },
+  {
+   "family": "trombone",
+   "title": "Tenor trombone",
+   "note": "G2",
+   "duration_s": 2.36,
+   "tally": {
+    "inside": 11,
+    "outside": 3,
+    "no_ruler": 1
+   },
+   "render": {
+    "commit": "c33f79aa8d",
+    "observer": "full flanged modal radiation load at the bell (modal_baffle); listener by a finite-distance Rayleigh integral over every mouth mode, 1.524 m on axis",
+    "rendered": "2026-11-16",
+    "f0_hz": 98.221
+   },
+   "recording": {
+    "reference_id": "uiowa-tenortrombone-tenortrombone-mf-e2b2",
+    "file": "TenorTrombone.mf. E2B2.aiff",
+    "segment_s": [
+     12.229,
+     14.589
+    ],
+    "credit": "University of Iowa Electronic Music Studios, Musical Instrument Samples",
+    "licence": "University of Iowa Musical Instrument Samples: free to use without restriction",
+    "url": "https://theremin.music.uiowa.edu/MIS.html",
+    "f0_hz": 98.48
+   },
+   "level_match": "One shared gain of +1.7 dB puts the louder clip at 0.70 of full scale; ours was set +10.2 dB beforehand so its RMS over 0.1-0.8 s equals the real recording's.",
+   "spectrogram": {
+    "f_lo_hz": 40,
+    "f_hi_hz": 16000,
+    "span_db": 80
+   },
+   "files": {
+    "audio-ours": {
+     "file": "trombone-G2-ours.m4a",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/audio/analysis/trombone/G2/ours.m4a",
+     "sha256": "5f5152f4182a5704e8f9b800440829de4372d3c89030fa7ab43e59a92799356b",
+     "bytes": 49865
+    },
+    "spectrogram-ours": {
+     "file": "trombone-G2-ours.webp",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/img/analysis/trombone/G2/spectrogram-ours.webp (sha256 e233f4270cb15d67a1ec3d9729499200a93b13aaea0bf455a7ba623e86c42589, re-encoded as WebP at quality 72)",
+     "sha256": "67cfe706c6e9ba37a6245a11e32ef359d087cabadcc653975f76268bf281ee20",
+     "bytes": 21678,
+     "width": 944,
+     "height": 360
+    },
+    "audio-real": {
+     "file": "trombone-G2-real.m4a",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/audio/analysis/trombone/G2/real.m4a",
+     "sha256": "a461d87c358d4a42b13de23f6ce169db4e1f9854d7741bfc062a18c47cb6b3ff",
+     "bytes": 49865
+    },
+    "spectrogram-real": {
+     "file": "trombone-G2-real.webp",
+     "from": "apps/instrument-explorer/dist-cf/instrument-tests/data/img/analysis/trombone/G2/spectrogram-real.webp (sha256 add0879dcd4f5d29f49a3b8a1a185167aaa52f49f2009f63e57e8d216e957376, re-encoded as WebP at quality 72)",
+     "sha256": "43271789f315aabf74b88288ec2f99c7b0a8b921f586d8e1865927f7f170ba86",
+     "bytes": 23028,
+     "width": 944,
+     "height": 360
+    }
+   }
+  }
+ ]
+}
