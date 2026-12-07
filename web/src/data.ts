@@ -504,20 +504,35 @@ const RESULTS: Record<string, () => Result> = {
     note: `${f("pires_fonseca_laminar_fin_cht", "voxel_count")} voxels at Re ${Math.round(f("pires_fonseca_laminar_fin_cht", "reynolds_number"))}`,
     origin: "receipt",
   }),
-  // The arm has no receipt or README row yet; its numbers are the ones its own test records beside the assertion that
-  // the shoulder's stop holds (fs-system's articulated_tree_lowering.rs, the 7-DOF test).
+  // The arm has no receipt or README row yet. fs-fsim's tests admit its file; fs-system's articulated_tree_lowering.rs
+  // builds the same seven steel links in Rust, lowers them into one articulated-tree Component and steps it. That twin's
+  // shoulder stop is tighter than the file's (±0.45 rad against ±1.6 rad), so the numbers its test records about the
+  // stop catching the shoulder are not this device's: the tile says only what the file and the twin share.
   articulated_arm_7dof: () => {
+    const file = show("examples/assemblies/articulated_arm_7dof.fsim");
     const test = show("crates/fs-system/tests/articulated_tree_lowering.rs");
-    const m = find(test, /\(`~([\d.]+) rad` peak vs `> ([\d.]+) rad` unstopped\)/, "the arm's stop, as its test records it");
-    const bound = find(test, /st\.qpos\[1\] < ([\d.]+),\s*"shoulder_pitch limit stop/, "the arm's stop assertion")[1]!;
-    return { value: `${m[1]} rad`, label: "shoulder's peak, caught by its joint stop", note: `without the stop it droops past ${m[2]} rad; its test holds it under ${bound}`, origin: "test" };
+    const joints = file.split(/\n(?= {2}\()/).filter((c) => /^\s*\(joint "/.test(c));
+    const n = joints.length;
+    if (!n || !joints.every((j) => j.includes(":damping") && j.includes(":limits"))) throw Error("articulated_arm_7dof.fsim: every joint was damped and stopped; its gallery tile says so");
+    const links = [...file.matchAll(/\(part "(\w+)"[^\n]*\(cylinder ([\d.]+)m ([\d.]+)m\)/g)];
+    const esc = (s: string) => s.replace(/\./g, "\\.");
+    if (links.length !== n || !links.every((l) => new RegExp(`"${l[1]}",\\s*${esc(l[2]!)},\\s*${esc(l[3]!)},`).test(test))) throw Error("fs-system's 7-DOF test no longer builds the gallery arm's links");
+    find(test, new RegExp(`assert_eq!\\(lowered\\.receipt\\.joints\\.len\\(\\), ${n}\\);[\\s\\S]{0,200}\\.expect\\("single ${n}-DOF articulated node"\\)`), "the arm's lowering into one Component, as its test asserts");
+    find(show("crates/fs-fsim/src/codec.rs"), new RegExp(`expect\\("articulated_arm_7dof\\.fsim admits"\\);[\\s\\S]{0,120}joints\\.len\\(\\), ${n}\\)`), "fs-fsim's admission of the arm's file");
+    return { value: `${n} joints`, label: "lowered whole into one Component", note: "an articulated tree, damped and stopped; its test steps these links", origin: "test" };
   },
-  // Likewise the double pendulum: its test seals a snapshot mid-swing and requires the resumed run to match bit for bit.
+  // The double pendulum: fs-system's test builds the file's two links (same boxes, angles, seed and step) in Rust,
+  // seals a snapshot mid-swing, and requires the resumed run's joint angles and speeds to match the unbroken run's bits.
   double_pendulum: () => {
+    const file = show("examples/assemblies/double_pendulum.fsim");
     const test = show("crates/fs-system/tests/articulated_tree_lowering.rs");
     const m = find(test, /Advance (\d+) steps, snapshot, continue (\d+) more, and compare against a fresh resumed system/, "the pendulum's resume, as its test describes it");
-    find(test, /"snapshot\/resume qpos continuation must be bitwise identical"/, "the pendulum's bitwise assertion");
-    return { value: "0 bits", label: "apart after a snapshot and resume", note: `sealed after ${m[1]} steps, it swings ${m[2]} more exactly as the unbroken run`, origin: "test" };
+    find(test, /"snapshot\/resume qpos continuation must be bitwise identical"[\s\S]{0,400}"snapshot\/resume qvel continuation must be bitwise identical"/, "the pendulum's bitwise assertions");
+    const lengths = [...file.matchAll(/\(box 0\.02m 0\.02m ([\d.]+)m\)/g)].map((x) => x[1]);
+    const twin = find(test, /let \(l1, l2\) = \(([\d.]+)_f64, ([\d.]+)_f64\);/, "the pendulum's link lengths in its test");
+    if (lengths.join() !== `${twin[1]},${twin[2]}` || !/:dt 0\.0005s/.test(file) || !/let dt = 5\.0e-4;/.test(test)) throw Error("fs-system's double-pendulum test no longer builds the gallery file's pendulum");
+    find(show("crates/fs-fsim/src/codec.rs"), /expect\("double_pendulum\.fsim admits"\)/, "fs-fsim's admission of the pendulum's file");
+    return { value: "0 bits", label: "apart after a snapshot and resume", note: `joint angles and speeds, ${m[2]} steps on from a seal at step ${m[1]}`, origin: "test" };
   },
   turek_hron_fsi: () => {
     const m = find(readmeRow("turek_hron_fsi.fsim"), /flag tip deflection \(`([\d.e-]+) m` vs centered symmetry ablation `([\d.e-]+) m`\)/, "Turek-Hron deflection");

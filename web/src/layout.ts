@@ -11,10 +11,12 @@ export const repo = "https://github.com/Dicklesworthstone/frankensim";
  * a path the branch lacks links to the nearest folder it has, so no link opens on nothing.
  */
 export const blob = (path: string) => {
-  if (!published || published.files.has(path) || published.dirs.has(path)) return `${repo}/blob/main/${path}`;
+  // Each segment escaped, so a space, # or ? in a file name stays part of the path (check.ts decodes it back).
+  const url = (p: string) => p.split("/").map(encodeURIComponent).join("/");
+  if (!published || published.files.has(path) || published.dirs.has(path)) return `${repo}/blob/main/${url(path)}`;
   const parts = path.split("/");
   while (parts.length && !published.dirs.has(parts.join("/"))) parts.pop();
-  return parts.length ? `${repo}/tree/main/${parts.join("/")}` : repo;
+  return parts.length ? `${repo}/tree/main/${url(parts.join("/"))}` : repo;
 };
 /** A folder of the repository on GitHub. */
 export const tree = (path: string) => blob(path).replace("/blob/main/", "/tree/main/");
@@ -60,7 +62,7 @@ export type Face = "inter-latin" | "inter-greek" | "mono-latin" | "mono-greek" |
 /**
  * The font files a page preloads, so that every face it uses is in hand by its first layout: a face that arrives
  * later lays its text out again, and the page jumps. Greek has files of its own, preloaded only by pages that
- * print Greek (ρ, σ, μ…) in prose or in code. The serif italic is preloaded where a heading uses it.
+ * print Greek (ρ, σ, μ…) in prose, or in code and figures. The serif italic is preloaded where a heading uses it.
  */
 function fonts(body: string) {
   const greek = (html: string) => [...html.replace(/<[^>]*>/g, "")].some((c) => c.codePointAt(0)! >= 0x370 && c.codePointAt(0)! <= 0x3ff);
@@ -69,7 +71,8 @@ function fonts(body: string) {
   const faces = new Set<Face>(["inter-latin", "mono-latin"]);
   if (/class="[^"]*\bserif\b/.test(page)) faces.add("serif-italic");
   if (greek(page.replace(code, ""))) faces.add("inter-greek");
-  if ((page.match(code) ?? []).some(greek)) faces.add("mono-greek");
+  // Greek in code, or in a figure's SVG text: the figures set their values in mono (the brake's "1/ρₑ", "σ(T)").
+  if ([...(page.match(code) ?? []), ...(page.match(/<text\b[^>]*>[\s\S]*?<\/text>/g) ?? [])].some(greek)) faces.add("mono-greek");
   // The cuts of the signs fontsource leaves out (src/fonts.ts), wherever the page prints one of them.
   const text = page.replace(/<[^>]*>/g, "");
   for (const c of CUTS) if (c.faces.some((f) => [...f.signs].some((s) => text.includes(s)))) faces.add(c.file.replace(/\.woff2$/, "") as Face);

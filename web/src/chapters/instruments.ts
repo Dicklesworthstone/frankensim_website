@@ -25,6 +25,8 @@ export const graded = { notes: instruments.notes, families: instruments.families
 const heldGap = (tuned.rate - heldOut.rate) * 100;
 if (!(heldGap < 1)) throw Error(`Held-out notes grade ${heldOut.rate}, tuned notes ${tuned.rate}: chapter 06 says the held-out notes grade as well`);
 const heldTitle = heldGap <= 0 ? "Notes it never saw *grade just as well*." : "Notes it never saw grade *within a point* of the tuned ones.";
+/** Chapter 06's thesis says the same, in the same two ways. */
+export const heldSentence = heldGap <= 0 ? "Instruments graded against real recordings score as well on notes they never saw." : "On notes they never saw, instruments graded against real recordings score within a point of the tuned ones.";
 
 /* ---------- The grade matrix ---------- */
 /** One drawing of the matrix: how many cells a row holds, and the drawing's measurements in its own units. */
@@ -168,7 +170,7 @@ const heldOutFigure = () => {
   return figure({
     name: "heldout",
     result: `Notes never used for tuning: *${pct(heldOut.rate, 1)}* inside. Tuned notes: *${pct(tuned.rate, 1)}*`,
-    hint: "If the models were fitted to their notes, the held-out bar would be shorter.",
+    hint: heldGap <= 0 ? "If the models were fitted to their notes, the held-out bar would be shorter." : "If the models were fitted to their notes, the held-out bar would be far shorter.",
     kind: "data",
     source: ["ledger"],
     caption: "Same instruments, same grader: one bar tuned on, one never seen.",

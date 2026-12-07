@@ -15,7 +15,7 @@
  * media/share/manifest.json records the drawing each photograph was taken of; src/check.ts compares it with the
  * cards as the build would draw them now and warns when one is stale.
  */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
@@ -25,8 +25,9 @@ import { assets } from "./serve";
 
 const root = resolve(import.meta.dir, "..");
 const out = resolve(root, process.env.OUT_DIR ?? "out");
-const tmp = process.env.STILLS_TMP ?? join(tmpdir(), "frankensim-stills");
-mkdirSync(tmp, { recursive: true });
+// A folder of this run's own (or STILLS_TMP's): two runs at once never photograph each other's frames.
+if (process.env.STILLS_TMP) mkdirSync(process.env.STILLS_TMP, { recursive: true });
+const tmp = mkdtempSync(join(process.env.STILLS_TMP ?? tmpdir(), process.env.STILLS_TMP ? "run-" : "frankensim-stills-"));
 mkdirSync(SHARE_DIR, { recursive: true });
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const all = process.argv.includes("--all");
@@ -50,10 +51,21 @@ const run = (cmd: string[]) => {
   return p.stdout.toString();
 };
 
+// Chrome and the server are stopped however the run ends, a failed photograph included.
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const page = await browser.newPage({ viewport: { width: W, height: HEIGHTS.og }, deviceScaleFactor: 2 });
-// The cards are written into a page of the build's own origin, so their fonts load as the site's do.
-await page.goto(`${base}/robots.txt`);
+const stop = async () => {
+  await browser.close();
+  server?.stop(true);
+};
+let page: Page;
+try {
+  page = await browser.newPage({ viewport: { width: W, height: HEIGHTS.og }, deviceScaleFactor: 2 });
+  // The cards are written into a page of the build's own origin, so their fonts load as the site's do.
+  await page.goto(`${base}/robots.txt`);
+} catch (e) {
+  await stop();
+  throw e;
+}
 
 /**
  * Lays a card out: its number as large as fits beside its words (from 96 px down to 72 px; past that, the words go
@@ -169,53 +181,59 @@ const due = cards.filter((c) =>
   only ? only.includes(c.id) : all || manifest[c.id] !== cardKey(c) || !existsSync(join(SHARE_DIR, `${c.id}.jpg`)) || !existsSync(join(SHARE_DIR, `${c.id}-wide.jpg`)),
 );
 const report: string[] = [];
-for (const c of due) {
-  const home = c.id === "home";
-  const a = await shoot(c, HEIGHTS.og, c.id, home ? join(SHARE_DIR, "opengraph-image.png") : undefined);
-  const b = await shoot(c, HEIGHTS.wide, `${c.id}-wide`, home ? join(SHARE_DIR, "twitter-image.png") : undefined);
-  for (const p of a) report.push(`${c.id}: ${p}`);
-  for (const p of b) report.push(`${c.id}-wide: ${p}`);
-  manifest[c.id] = cardKey(c);
-  console.log(`${c.id}: ${(statSync(join(SHARE_DIR, `${c.id}.jpg`)).size / 1024).toFixed(0)} KB, wide ${(statSync(join(SHARE_DIR, `${c.id}-wide.jpg`)).size / 1024).toFixed(0)} KB`);
-}
-
-// The old site's /icon: the mark at 32 px, drawn large and reduced (a screenshot of a tiny page is not reliable).
-{
-  const svg = readFileSync(join(root, "static/icon.svg"), "utf8");
-  const icon = join(SHARE_DIR, "icon.png");
-  const key = Bun.hash(svg).toString(16);
-  if (all || manifest["icon.svg"] !== key || !existsSync(icon)) {
-    await page.setViewportSize({ width: 256, height: 256 });
-    await page.setContent(`<style>html,body{margin:0;background:transparent}svg{display:block;width:256px;height:256px}</style>${svg}`);
-    const big = join(tmp, "icon@256.png");
-    await page.screenshot({ path: big, type: "png", omitBackground: true, clip: { x: 0, y: 0, width: 256, height: 256 } });
-    run(["magick", big, "-filter", "Lanczos", "-resize", "32x32", "-strip", icon]);
-    manifest["icon.svg"] = key;
+const saveManifest = () => writeFileSync(manifestPath, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 1) + "\n");
+try {
+  for (const c of due) {
+    const home = c.id === "home";
+    const a = await shoot(c, HEIGHTS.og, c.id, home ? join(SHARE_DIR, "opengraph-image.png") : undefined);
+    const b = await shoot(c, HEIGHTS.wide, `${c.id}-wide`, home ? join(SHARE_DIR, "twitter-image.png") : undefined);
+    for (const p of a) report.push(`${c.id}: ${p}`);
+    for (const p of b) report.push(`${c.id}-wide: ${p}`);
+    // A photograph with a problem is kept for looking at, but not recorded as current: check.ts keeps reporting the
+    // card as stale until a clean photograph replaces it.
+    if (a.length || b.length) delete manifest[c.id];
+    else manifest[c.id] = cardKey(c);
+    console.log(`${c.id}: ${(statSync(join(SHARE_DIR, `${c.id}.jpg`)).size / 1024).toFixed(0)} KB, wide ${(statSync(join(SHARE_DIR, `${c.id}-wide.jpg`)).size / 1024).toFixed(0)} KB`);
   }
-}
-writeFileSync(manifestPath, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 1) + "\n");
 
-// Contact sheets: every card and its twin at full size, and every card at 600 × 315, as a feed shows it.
-if (contact) {
-  mkdirSync(contact, { recursive: true });
-  /** Rows of `per` images, each scaled into w × h on a dark ground with a gap, stacked. */
-  const sheet = (files: string[], per: number, w: number, h: number, dest: string) => {
-    const rows: string[] = [];
-    for (let i = 0; i < files.length; i += per) {
-      const row = join(tmp, `row-${w}-${i}.png`);
-      const cells = files.slice(i, i + per).flatMap((f) => ["(", f, "-resize", `${w}x${h}`, "-background", "#1a2228", "-gravity", "center", "-extent", `${w + 24}x${h + 24}`, ")"]);
-      run(["magick", ...cells, "+append", row]);
-      rows.push(row);
+  // The old site's /icon: the mark at 32 px, drawn large and reduced (a screenshot of a tiny page is not reliable).
+  {
+    const svg = readFileSync(join(root, "static/icon.svg"), "utf8");
+    const icon = join(SHARE_DIR, "icon.png");
+    const key = Bun.hash(svg).toString(16);
+    if (all || manifest["icon.svg"] !== key || !existsSync(icon)) {
+      await page.setViewportSize({ width: 256, height: 256 });
+      await page.setContent(`<style>html,body{margin:0;background:transparent}svg{display:block;width:256px;height:256px}</style>${svg}`);
+      const big = join(tmp, "icon@256.png");
+      await page.screenshot({ path: big, type: "png", omitBackground: true, clip: { x: 0, y: 0, width: 256, height: 256 } });
+      run(["magick", big, "-filter", "Lanczos", "-resize", "32x32", "-strip", icon]);
+      manifest["icon.svg"] = key;
     }
-    run(["magick", ...rows, "-background", "#1a2228", "-append", "-quality", "86", dest]);
-  };
-  sheet(cards.flatMap((c) => [join(SHARE_DIR, `${c.id}.jpg`), join(SHARE_DIR, `${c.id}-wide.jpg`)]), 2, 1200, 630, join(contact, "contact-1200.jpg"));
-  sheet(cards.map((c) => join(SHARE_DIR, `${c.id}.jpg`)), 3, 600, 315, join(contact, "contact-600.jpg"));
-  console.log(`Contact sheets in ${contact}`);
-}
+  }
 
-await browser.close();
-server?.stop(true);
+  // Contact sheets: every card and its twin at full size, and every card at 600 × 315, as a feed shows it.
+  if (contact) {
+    mkdirSync(contact, { recursive: true });
+    /** Rows of `per` images, each scaled into w × h on a dark ground with a gap, stacked. */
+    const sheet = (files: string[], per: number, w: number, h: number, dest: string) => {
+      const rows: string[] = [];
+      for (let i = 0; i < files.length; i += per) {
+        const row = join(tmp, `row-${w}-${i}.png`);
+        const cells = files.slice(i, i + per).flatMap((f) => ["(", f, "-resize", `${w}x${h}`, "-background", "#1a2228", "-gravity", "center", "-extent", `${w + 24}x${h + 24}`, ")"]);
+        run(["magick", ...cells, "+append", row]);
+        rows.push(row);
+      }
+      run(["magick", ...rows, "-background", "#1a2228", "-append", "-quality", "86", dest]);
+    };
+    sheet(cards.flatMap((c) => [join(SHARE_DIR, `${c.id}.jpg`), join(SHARE_DIR, `${c.id}-wide.jpg`)]), 2, 1200, 630, join(contact, "contact-1200.jpg"));
+    sheet(cards.map((c) => join(SHARE_DIR, `${c.id}.jpg`)), 3, 600, 315, join(contact, "contact-600.jpg"));
+    console.log(`Contact sheets in ${contact}`);
+  }
+} finally {
+  // What was photographed is recorded even when a later photograph failed; then Chrome and the server stop.
+  saveManifest();
+  await stop();
+}
 const size = cards.reduce((n, c) => n + statSync(join(SHARE_DIR, `${c.id}.jpg`)).size + statSync(join(SHARE_DIR, `${c.id}-wide.jpg`)).size, 0);
 console.log(`${due.length} cards drawn; ${cards.length * 2} in media/share, ${(size / 1024).toFixed(0)} KB.`);
 if (report.length) {

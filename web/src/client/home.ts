@@ -113,13 +113,17 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
 const shares = document.querySelectorAll<HTMLAnchorElement>("a[data-share]");
 if (shares.length) {
   // One status line for every Share link, made now (visually hidden, out of the flow) so it is in place before it speaks.
+  // It goes first in the body: a hidden line placed after the footer still sits 1 px below it and makes the page 1 px
+  // taller once this script runs; at the top it adds nothing.
   const status = document.createElement("p");
   status.className = "sr";
   status.setAttribute("role", "status");
-  document.body.append(status);
+  document.body.prepend(status);
   let shown = 0;
   for (const a of shares) {
     a.addEventListener("click", async (event) => {
+      // A click with a modifier (a new tab, a new window, a download) is the reader's own: the link does what it says.
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       const url = a.href;
       const id = new URL(url).pathname.replaceAll("/", "");

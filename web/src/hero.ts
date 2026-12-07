@@ -22,8 +22,11 @@ const R_OUT = 232;
 const R_LABEL = 244;
 const R_CHORD = 200;
 const GAP = 2.6;
-/** Around the wheel, clockwise from the top: neighbours share the most devices or the most method. */
-const ORDER: DomainId[] = ["MECH", "STRUCT", "ACOUS", "AERO", "FLUID", "THERMO", "CHEM", "NUC", "HEAT", "EM", "CTRL"];
+/**
+ * Around the wheel, clockwise from the top: neighbours share the most devices or the most method (nuclear beside heat,
+ * its decay heat). The two smallest sectors are kept apart: side by side at the bottom, their labels met.
+ */
+const ORDER: DomainId[] = ["MECH", "STRUCT", "ACOUS", "AERO", "FLUID", "THERMO", "CHEM", "HEAT", "NUC", "EM", "CTRL"];
 if (ORDER.length !== DOMAIN_IDS.length || DOMAIN_IDS.some((d) => !ORDER.includes(d))) throw Error("The wheel's order does not hold every domain");
 
 /** Sector angles: proportional to Components, with a floor so a small domain stays visible and labelled. */
@@ -100,6 +103,8 @@ export function wheelSvg() {
       return `<path class="ch" data-i="${nSec + k}" d="${d}" stroke="url(#wg${k})" stroke-width="${WIDTH(p.devices.length)}"/><path class="ch-hit" data-i="${nSec + k}" d="${d}" stroke-width="${Math.max(14, WIDTH(p.devices.length) + 6)}"/>`;
     })
     .join("");
+  /** Each label's anchor point, alignment and characters, to keep the labels apart (below). */
+  const marks: { name: string; x: number; y: number; anchor: string; chars: number }[] = [];
   const rings = sectors
     .map((s, i) => {
       const d = domains.find((x) => x.id === s.id)!;
@@ -110,9 +115,27 @@ export function wheelSvg() {
       const anchorText = cos > 0.25 ? "start" : cos < -0.25 ? "end" : "middle";
       const [lx, ly] = at(R_LABEL + (anchorText === "middle" ? 6 : 0), m);
       const dy = Math.sin(m * RAD) > 0.25 ? 12 : Math.sin(m * RAD) < -0.25 ? -2 : 5;
+      marks.push({ name: d.short, x: lx, y: ly + dy, anchor: anchorText, chars: d.short.length + (d.components ? String(d.components).length + 1 : 0) });
       return `${band}<text class="sl" data-i="${i}" x="${f1(lx)}" y="${f1(ly + dy)}" text-anchor="${anchorText}">${escape(d.short)}${d.components ? `<tspan class="sl-n" dx="5">${d.components}</tspan>` : ""}</text>`;
     })
     .join("");
+  // No two labels may meet at any size they are set at (13 units on a wide screen, 19 on a phone, 25 on the share
+  // card). Their boxes are estimated from their characters (0.56 em each); when a sector grows, its neighbours move, and
+  // two small ones side by side at the bottom once printed over each other.
+  for (const fs of [13, 19, 25]) {
+    const box = (l: (typeof marks)[number]) => {
+      const w = l.chars * fs * 0.56;
+      const x0 = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - w : l.x - w / 2;
+      return { x0, x1: x0 + w, y0: l.y - fs * 0.75, y1: l.y + fs * 0.2 };
+    };
+    marks.forEach((a, i) =>
+      marks.slice(i + 1).forEach((b) => {
+        const p = box(a);
+        const q = box(b);
+        if (Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) > 2 && Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) > 2) throw Error(`The wheel's labels ${a.name} and ${b.name} would overlap at ${fs} units: change ORDER in src/hero.ts`);
+      }),
+    );
+  }
   // The contact band's own label, outside the ring beside it: the name the readout gives the band's chords
   // ("Contact & friction + Heat"), so the drawing and the readout call it the same thing.
   const [cx, cy] = at(R_LABEL, (split + sec("MECH").b) / 2);
@@ -134,7 +157,7 @@ function wheelRows() {
       k: d.components ? "Physics domain" : `Physics domain · ${d.note}`,
       name: d.name,
       n: String(d.components || d.primary.length),
-      unit: d.components ? `Components on the kernel, in ${d.contributing.length} crate${d.contributing.length === 1 ? "" : "s"}` : `crate${d.primary.length === 1 ? "" : "s"} of ${d.note!.toLowerCase()}`,
+      unit: d.components ? `Component${d.components === 1 ? "" : "s"} on the kernel, in ${d.contributing.length} crate${d.contributing.length === 1 ? "" : "s"}` : `crate${d.primary.length === 1 ? "" : "s"} of ${d.note!.toLowerCase()}`,
       d: d.method + (used ? `. In ${used} gallery device${used === 1 ? "" : "s"}.` : "."),
       c: d.colour,
     };
@@ -165,12 +188,16 @@ const summary = () => ({
 
 /** The five numbers under the thesis, each linked to the chapter that shows it. */
 const proofs = (): { ic: Parameters<typeof icon>[0]; phrase: string; value: string; detail: string; to: string; colour: string }[] => {
+  // The pairs come from the devices that couple two or more domains; the tile says each of those was run from its
+  // file, which a result taken from a test that builds the device in Rust (src/data.ts, origin "test") would not be.
+  const notRun = devices.filter((d) => d.doms.length >= 2 && d.result.origin === "test");
+  if (notRun.length) throw Error(`${notRun.map((d) => d.id).join(", ")} couple domains but were not run from their files: the hero says each coupled device was`);
   const worst = residuals[0]!;
   const [m, e] = worst.j.toExponential(1).split("e") as [string, string];
   return [
     { ic: "globe", phrase: "Physics domains on one kernel", value: `${domainsOnKernel}`, detail: `of ${domainsWithCode} with code in the repository`, to: "#physics", colour: "#22d3ee" },
     { ic: "cube", phrase: "Physics Components, one contract", value: `${componentTotals.physics}`, detail: `in ${componentTotals.crates} crates, behind contract v${contractVersion}`, to: "#kernel", colour: "#818cf8" },
-    { ic: "nodes", phrase: "Domain pairs coupled", value: `${pairs.length}`, detail: `across ${devices.length} devices, run from their files`, to: "#coupling", colour: "#f472b6" },
+    { ic: "nodes", phrase: "Domain pairs coupled", value: `${pairs.length}`, detail: `in ${coupledDevices} devices, each run from its file`, to: "#coupling", colour: "#f472b6" },
     { ic: "file", phrase: "Cited material and interface cards", value: corpus.cards.toLocaleString("en-US"), detail: `${corpus.properties} properties, ${corpus.interface} interface cards`, to: "#substrate", colour: "#34d399" },
     { ic: "shield", phrase: "Worst energy residual", value: `${m}×10^${Number(e) < 0 ? "−" : ""}${Math.abs(Number(e))} J`, detail: `across ${residuals.length} receipted runs`, to: "#ledger", colour: "#818cf8" },
   ];

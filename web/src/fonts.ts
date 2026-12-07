@@ -9,8 +9,12 @@
  * - JetBrains Mono, from @expo-google-fonts/jetbrains-mono: Google Fonts' own instances of the 2.211 build fontsource
  *   ships. It has no variable file, so the cut is the SemiBold instance: the page sets these signs at 500 to 650.
  * - What JetBrains Mono has no glyph for (✓, ₑ, ṁ, ⁻) is drawn in mono text from the Inter cut, which static/site.css
- *   also declares for the mono cut's family. ∝ and ∘ are in neither family; the font stacks in static/site.css name
- *   the system fonts that draw them.
+ *   also declares for the mono cut's family. ∝ is in neither family, and ∘ is in JetBrains Mono only (the mono cut
+ *   holds it); the font stacks in static/site.css name the system fonts that draw them elsewhere.
+ *
+ * Both families are under the SIL Open Font License 1.1 with no reserved font name, so a subset may keep its name. Each
+ * cut keeps its source's copyright, licence and licence-address records (name IDs 0, 13 and 14), and the build serves
+ * the licence beside the fonts (/fonts/inter-license.txt, /fonts/jetbrains-mono-license.txt).
  *
  * Each cut is a family of its own ("Inter Symbols", "JetBrains Mono Symbols"), named in the font stacks right after
  * the family it completes: the browser reaches it only for text that needs one of its signs. Declared as further
@@ -34,6 +38,8 @@ export interface Cut {
   axes: string[];
 }
 const SUPERSCRIPTS = "⁰⁴⁵⁶⁷⁸⁹";
+/** The licence's description and address in the name table, kept besides HarfBuzz's defaults (0–6, the copyright first). */
+const LICENCE_NAME_IDS = [13, 14];
 export const CUTS: Cut[] = [
   {
     file: "inter-symbols.woff2",
@@ -75,11 +81,14 @@ export async function cutFonts(root: string, css: string) {
   for (const cut of CUTS) {
     const signs = [...new Set(cut.faces.flatMap((f) => [...f.signs]))].join("");
     const source = readFileSync(join(root, "node_modules", cut.from));
-    const sfnt = await subsetFont(source, signs, { targetFormat: "sfnt" });
+    const sfnt = await subsetFont(source, signs, { targetFormat: "sfnt", preserveNameIds: LICENCE_NAME_IDS });
     const face = new Face(new Blob(new Uint8Array(sfnt)));
     const has = new Set(face.collectUnicodes());
     const missing = [...signs].filter((c) => !has.has(c.codePointAt(0)!));
     if (missing.length) throw Error(`${cut.from} has no glyph for ${missing.join(" ")}: src/fonts.ts declares it for /fonts/${cut.file}`);
+    const names = new Set(face.listNames().map((n) => n.nameId));
+    const dropped = [0, ...LICENCE_NAME_IDS].filter((id) => !names.has(id));
+    if (dropped.length) throw Error(`/fonts/${cut.file} lost its copyright or licence records (name IDs ${dropped.join(", ")}), which the OFL asks each copy to carry`);
     const axes = Object.keys(face.getAxisInfos());
     if (cut.axes.some((a) => !axes.includes(a))) throw Error(`/fonts/${cut.file} lost its ${cut.axes.join(" and ")} axes (it has ${axes.join(", ") || "none"})`);
     for (const f of cut.faces) {
@@ -87,7 +96,7 @@ export async function cutFonts(root: string, css: string) {
       const range = rule?.match(/unicode-range:\s*([^;]*);/)?.[1]?.replace(/\s+/g, " ").trim();
       if (range !== unicodeRange(f.signs)) throw Error(`static/site.css must declare /fonts/${cut.file} for ${f.family} with unicode-range: ${unicodeRange(f.signs)} (it has ${range ?? "no such rule"})`);
     }
-    out.push({ file: cut.file, bytes: new Uint8Array(await subsetFont(source, signs, { targetFormat: "woff2" })) });
+    out.push({ file: cut.file, bytes: new Uint8Array(await subsetFont(source, signs, { targetFormat: "woff2", preserveNameIds: LICENCE_NAME_IDS })) });
   }
   return out;
 }

@@ -39,6 +39,12 @@ export default async function brake(el: HTMLElement) {
       choose(Number(b.dataset.i));
       say(Number(b.dataset.i));
     });
+  // So does a click on a curve or its point on σ(T): the mouse always passes over a curve before it clicks it, and that
+  // pass has already shown the run, silently, so the pick itself would not speak again. (A tap spoke as it picked.)
+  plots.addEventListener("click", (e) => {
+    const t = (e.target as Element).closest("[data-i]");
+    if (t && plots.contains(t)) say(Number(t.getAttribute("data-i")));
+  });
   run.querySelector(".bk-ctl")!.addEventListener("keydown", (e) => {
     const k = (e as KeyboardEvent).key;
     const n = buttons.length;

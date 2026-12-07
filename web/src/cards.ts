@@ -49,6 +49,8 @@ const marked = (s: string) =>
     .replace(/\*(.+?)\*/g, "<em>$1</em>");
 const sentences = (s: string) => plain(s).split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map((x) => x.trim());
 const grouped = (n: number) => n.toLocaleString("en-US");
+/** "a, b and c". */
+const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 /** 10^−12 as 10<sup>−12</sup>, with a true minus. */
 const sup = (s: string) => escape(s).replace(/\^([−-]?\d+)/g, (_, e: string) => `<sup>${e.replace("-", "−")}</sup>`);
 /** "1 → 115": an arrow drawn, not a glyph the web fonts lack. */
@@ -296,6 +298,8 @@ const finsChart = () => {
   const lo = 3;
   const hi = 7.2;
   const Y = (nu: number) => 370 - ((nu - lo) / (hi - lo)) * 330;
+  // The axes are fixed to this experiment's range: a point off them stops the build rather than leaving the chart.
+  if (!pts.every((p) => p.re > 700 && p.re < 2120 && [p.computed, p.measured * (1 + p.envelope), p.measured * (1 - p.envelope)].every((v) => v > lo && v < hi))) throw Error("A fin point lies outside the validated card's axes (src/cards.ts finsChart)");
   const worst = pts.reduce((a, b) => (b.err > a.err ? b : a));
   let out = "";
   for (let v = 3; v <= 7; v++) out += `<line x1="58" x2="470" y1="${f1(Y(v))}" y2="${f1(Y(v))}" stroke="#ffffff" stroke-opacity=".06"/><text x="44" y="${f1(Y(v) + 5)}" text-anchor="end" class="m" font-size="14" fill="#6f8790">${v}</text>`;
@@ -384,9 +388,13 @@ const constellation = () => {
   return `<svg viewBox="0 0 484 404" preserveAspectRatio="xMidYMid meet" style="padding:10px 8px 6px"><defs><radialGradient id="cg"><stop offset="0" stop-color="#a3e635" stop-opacity=".3"/><stop offset="1" stop-color="#a3e635" stop-opacity="0"/></radialGradient></defs><circle cx="${box.x + box.w / 2}" cy="${f1(cy)}" r="100" fill="url(#cg)"/>${lines}${nodes}<rect x="${box.x}" y="${f1(cy - 27)}" width="${box.w}" height="54" rx="14" fill="#0b1408" stroke="#d9f99d" stroke-width="2"/><text x="${box.x + box.w / 2}" y="${f1(cy + 7)}" text-anchor="middle" font-size="20" font-weight="800" fill="#f7fee7">FrankenSim</text>${key}</svg>`;
 };
 
+/** The atlas's layers, top to bottom. */
+const ATLAS_ORDER = ["TOOL", "L6", "L5", "L4", "L3", "L2", "L1", "L0", "UTIL"];
 /** 09 and the crate atlas: every crate, by layer, shaded by its tests. */
 const atlas = () => {
-  const order = ["TOOL", "L6", "L5", "L4", "L3", "L2", "L1", "L0", "UTIL"];
+  const order = ATLAS_ORDER;
+  const lost = crates.filter((c) => !order.includes(c.layer));
+  if (lost.length) throw Error(`The atlas card has no row for layer ${lost[0]!.layer} (${lost[0]!.name})`);
   const shade = (t: number) => (t >= 400 ? "#ffd8b0" : t >= 100 ? "#fb923c" : t >= 20 ? "#d2691e" : t >= 1 ? "#8a4214" : "#3d2414");
   const per = 18;
   const s = 18;
@@ -412,12 +420,20 @@ const commands = () => {
   const pres = [...page.html.matchAll(/<pre[^>]*>([\s\S]*?)<\/pre>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/^\$ /, ""));
   if (pres.length < 3) throw Error("The getting-started page no longer has its commands in <pre> blocks; src/cards.ts shows them");
   const names = [...page.html.matchAll(/<span class="gs-n">\d+<\/span>([^<]+)/g)].map((m) => m[1]!);
+  if (names.length !== pres.length) throw Error(`The getting-started page names ${names.length} steps for ${pres.length} commands; src/cards.ts shows each with its name`);
+  /** A command's first line, marked as continued when the command goes on below it. */
+  const first = (p: string) => {
+    const [line, ...rest] = p.split("\n");
+    const shown = clip(line!.replace(/\s*\\$/, ""), 44);
+    return rest.some((l) => l.trim()) && !shown.endsWith("…") ? `${shown} …` : shown;
+  };
   return {
     count: pres.length,
+    names,
     html: `<style>.cm{position:absolute;inset:12px;display:flex;flex-direction:column;gap:10px;list-style:none}.cm li{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:8px 14px;border-radius:12px;background:rgb(255 255 255/.03);border:1px solid rgb(150 225 240/.1)}
 .cm p{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700}.cm p i{font:700 13px/24px Mono;font-style:normal;width:24px;height:24px;border-radius:7px;text-align:center;background:rgb(34 211 238/.16);color:#67e8f9}
 .cm code{font:500 14.5px/1.4 Mono;color:#cfe0e6;white-space:pre}.cm code b{color:#22d3ee;font-weight:700}</style><ol class="cm">${pres
-      .map((p, i) => `<li><p><i>${i + 1}</i>${escape(names[i] ?? "")}</p><code><b>$</b> ${escape(clip(p.split("\n")[0]!.replace(/\s*\\$/, ""), 44))}</code></li>`)
+      .map((p, i) => `<li><p><i>${i + 1}</i>${escape(names[i]!)}</p><code><b>$</b> ${escape(first(p))}</code></li>`)
       .join("")}</ol>`,
   };
 };
@@ -443,6 +459,8 @@ const ladder = () => {
   const levels = Object.keys(LEVEL_NAMES).reverse();
   const at = (l: string) => shownCapabilities.filter((c) => c.level === l).length;
   const reached = levels.filter((l) => at(l));
+  // The top row says what its level means; that line is the Validated level's (as chapter 07 words it).
+  if (LEVEL_NAMES[reached[0]!] !== "Validated") throw Error(`The highest level reached is now ${LEVEL_NAMES[reached[0]!]}; the capabilities card calls it "matched to a published experiment"`);
   return `<style>.ld{position:absolute;inset:14px;display:flex;flex-direction:column;gap:12px;list-style:none}.ld li{flex:1;display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:14px;padding:0 20px;border-radius:14px;background:rgb(255 255 255/.03);border:1px solid rgb(150 225 240/.1)}.ld em{font:700 16px Mono;font-style:normal;color:#93c5fd}.ld p{display:flex;flex-direction:column;gap:3px}.ld p span{font-size:22px;font-weight:700;letter-spacing:-.015em}.ld p small{font-size:15px;color:#9fb4bd}.ld b{font-size:44px;font-weight:800;letter-spacing:-.04em;color:#bfdbfe}
 .ld li.top{background:linear-gradient(90deg,rgb(251 191 36/.14),rgb(251 191 36/.03));border-color:rgb(251 191 36/.45)}.ld li.top em{color:#fbbf24}.ld li.top b{color:#fde68a}</style><ol class="ld">${reached
     .map((l, i) => `<li class="${i ? "" : "top"}"><em>${l}</em><p><span>${escape(LEVEL_NAMES[l]!)}</span>${i ? "" : "<small>matched to a published experiment</small>"}</p><b>${at(l)}</b></li>`)
@@ -489,6 +507,13 @@ const proofs = () => {
 };
 /** The hero's own line, cut to the card: the physics it names, on the one contract it names. */
 const HOME_SUB = "Mechanics, heat, fluids, electromagnetics, acoustics, chemistry and control, on one contract.";
+{
+  // The build stops if the hero stops saying this, or if a domain it names has no Component on the kernel.
+  const lede = readFileSync(join(root, "src/hero.ts"), "utf8");
+  if (!lede.includes("Mechanics, heat, fluids, electromagnetics, acoustics, chemistry and control share one") || !lede.includes("one energy-conserving contract")) throw Error("The hero's line has changed; update the home card's HOME_SUB in src/cards.ts");
+  const named = { MECH: "mechanics", HEAT: "heat", FLUID: "fluids", EM: "electromagnetics", ACOUS: "acoustics", CHEM: "chemistry", CTRL: "control" } as const;
+  for (const [id, word] of Object.entries(named)) if (!domains.find((d) => d.id === id)?.components) throw Error(`The home card puts ${word} on one contract, but it has no Component on the kernel`);
+}
 const homeCard = (h: number) => {
   const tall = h === HEIGHTS.og;
   const wheel = wheelSvg().svg.replace('class="wh-svg"', 'class="wh"');
@@ -546,6 +571,11 @@ function chapterCards(): Card[] {
   const rustTile = tile("rust", "Contracts");
   const upward = tile("rust", "Upward dependencies");
   const built = projects.filter((p) => !p.planned);
+  /** The domain pairs most devices couple (the computed card's alt names them). */
+  const most = pairs.filter((p) => p.devices.length === Math.max(...pairs.map((q) => q.devices.length)));
+  /** The atlas's layers, top to bottom, as the picture stacks them. */
+  const stack = ATLAS_ORDER.map((id) => layerInfo.find((l) => l.id === id)!.name);
+  const up = Number(upward.value.replace(/,/g, ""));
   const list: (Page & { id: string; alt: string })[] = [
     {
       id: "physics",
@@ -560,10 +590,7 @@ function chapterCards(): Card[] {
         .filter((d) => d.components)
         .sort((a, b) => b.components - a.components)
         .map((d) => `${d.short} ${d.components}`)
-        .join(", ")}; ${domains
-        .filter((d) => !d.components)
-        .map((d) => d.short.toLowerCase())
-        .join(" and ")} as standalone solvers), and the number ${physicsTile.value}: ${physicsTile.label.toLowerCase()}.`,
+        .join(", ")}${domains.some((d) => !d.components) ? `; ${listed(domains.filter((d) => !d.components).map((d) => d.short.toLowerCase()))} as standalone solvers` : ""}), and the number ${physicsTile.value}: ${physicsTile.label.toLowerCase()}.`,
     },
     {
       id: "shared",
@@ -604,10 +631,10 @@ function chapterCards(): Card[] {
       badge: badge("/computed/"),
       eyebrow: eyebrow("computed"),
       title: sectionTitle("computed.ts", /title: "(Which physics \*meet in one device\*\.)"/),
-      sub: thesis("computed", "None says how it behaves"),
+      sub: thesis("computed", `${devices.length} devices,`),
       stat: { value: pairsTile.value, label: pairsTile.label, caption: pairsTile.caption },
       panel: { label: "Coupled in one System", source: ".fsim files", body: couplingMatrix },
-      alt: `FrankenSim's card for chapter 05: “Which physics meet in one device.” A triangle of the ${possiblePairs} pairs of ${GDOMS.length} domains, ${pairs.length} of them filled with how many of the ${devices.length} gallery devices couple each pair in one System (mechanics and heat most often, in ${Math.max(...pairs.map((p) => p.devices.length))}).`,
+      alt: `FrankenSim's card for chapter 05: “Which physics meet in one device.” A triangle of the ${possiblePairs} pairs of ${GDOMS.length} domains, ${pairs.length} of them filled with how many of the ${devices.length} gallery devices couple each pair in one System (${most.map((p) => `${GWORDS[p.a].name.toLowerCase()} and ${GWORDS[p.b].name.toLowerCase()}`).join(", ")} most often, in ${most[0]!.devices.length}).`,
     },
     {
       id: "validated",
@@ -651,7 +678,7 @@ function chapterCards(): Card[] {
       sub: thesis("rust", "Certified arithmetic", ", each with"),
       stat: { value: rustTile.value, label: "Crates with a contract", caption: `and ${upward.value} of ${/of (\d[\d,]*\d|\d)/.exec(upward.caption)?.[1] ?? "their"} dependencies point up` },
       panel: { label: "The crate atlas, by layer", source: "Cargo.toml", body: atlas },
-      alt: `FrankenSim's card for chapter 09: “One Rust repository, top to bottom.” The crate atlas: all ${crates.length} crates as squares in their layers, from Helm at the top to Substrate and the utilities at the bottom, each shaded by its tests; ${rustTile.value} crates have a contract, and no dependency points up.`,
+      alt: `FrankenSim's card for chapter 09: “One Rust repository, top to bottom.” The crate atlas: all ${crates.length} crates as squares in their layers, from ${stack[0]} and ${stack[1]} at the top to ${stack.at(-2)} and ${stack.at(-1)} at the bottom, each shaded by its tests; ${rustTile.value} crates have a contract, and ${up === 0 ? "no dependency points up" : `${up} dependencies point up`}.`,
     },
   ];
   // The world card's sub-line names what the chapter's thesis names; the build stops if the thesis stops naming them.
@@ -677,11 +704,13 @@ function docsCards(): Card[] {
   const levels = Object.keys(LEVEL_NAMES)
     .reverse()
     .filter((l) => shownCapabilities.some((c) => c.level === l));
+  /** A docs page's section titles, as its card lists them (the first `n`). */
+  const toc = (slug: string, n = 99) => page(slug).toc.slice(0, n).map((t) => t.text.replace(/\s*\(crates\/[^)]*\)/, ""));
   const list: Card[] = [
     docs("getting-started", "#22d3ee", {
       stat: { value: `${cmd.count}`, label: "Commands", caption: "from a clean clone to a device's verdict and its evidence" },
       panel: { label: "Run a device", source: "checked at build", body: () => cmd.html },
-      alt: `FrankenSim's docs card: “Getting started.” The ${cmd.count} commands from a clean clone to a device's verdict: clone, bootstrap, run a device and ask it why.`,
+      alt: `FrankenSim's docs card: “Getting started.” The ${cmd.count} commands from a clean clone to a device's verdict: ${listed(cmd.names.map((n) => n.toLowerCase()))}.`,
     }),
     docs("glossary", "#2dd4bf", {
       stat: { value: `${gl.count}`, label: "Terms", caption: "FrankenSim's words, in plain English" },
@@ -696,14 +725,14 @@ function docsCards(): Card[] {
     docs("writing-a-component", "#818cf8", {
       stat: { value: `v${contractVersion}`, label: "Component contract", caption: `frozen; ${componentTotals.physics} physics Components implement it` },
       panel: { label: "On this page", source: "WRITING_A_COMPONENT.md", body: () => sectionList("writing-a-component") },
-      alt: `FrankenSim's docs card: “Writing a Component.” The page's sections, from the contract's tiers to its guarantees checklist, and the contract version, v${contractVersion}, that ${componentTotals.physics} physics Components implement.`,
+      alt: `FrankenSim's docs card: “Writing a Component.” The page's ${toc("writing-a-component").length} sections, from “${toc("writing-a-component")[0]}” to “${toc("writing-a-component").at(-1)}”, and the contract version, v${contractVersion}, that ${componentTotals.physics} physics Components implement.`,
     }),
     docs("emergence-checklist", "#f472b6", {
       title: "Emergence checklist",
       sub: "What to check before a device or demo ships.",
       quote: "Behaviour is computed, never put in.",
       panel: { label: "Before a device ships", source: "EMERGENCE_CHECKLIST.md", body: () => sectionList("emergence-checklist", true, 3) },
-      alt: "FrankenSim's docs card: “Emergence checklist.” Behaviour is computed, never put in: what must come from cards and geometry, how to test a quantity that was never entered, and how to read the energy ledger and verdicts, each ticked.",
+      alt: `FrankenSim's docs card: “Emergence checklist.” Behaviour is computed, never put in. The checklist's first ${toc("emergence-checklist", 3).length} sections, each ticked: ${toc("emergence-checklist", 3).join("; ")}.`,
     }),
     docs("capabilities", "#60a5fa", {
       stat: { value: `${shown}`, label: "Capabilities", caption: "each at a public level, raised only by evidence" },
@@ -725,12 +754,14 @@ function docsCards(): Card[] {
     stat: { value: `${docPages.length}`, label: "Pages", caption: "searchable, built from the repository" },
     panel: { label: "The docs", source: "frankensim.org/docs", body: () => pageList(false) },
   };
+  // The search card says / searches from any docs page: static/docs.js, which every docs page loads, binds it.
+  if (!readFileSync(join(root, "static/docs.js"), "utf8").includes('e.key === "/"')) throw Error("static/docs.js no longer opens search on /; the search card says it does");
   const search: Page = {
     colour: "#818cf8",
     badge: "frankensim.org/search",
     eyebrow: ["Docs", " · Search"],
     title: "Search *the docs*.",
-    sub: "Every docs page, indexed. Press / anywhere on the site.",
+    sub: "Every docs page, indexed. On any of them, press / to search.",
     stat: { value: `${docPages.length}`, label: "Pages indexed", caption: "from getting started to the crate atlas" },
     panel: { label: "Search", source: "Pagefind", body: () => pageList(true) },
   };

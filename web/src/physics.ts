@@ -87,8 +87,9 @@ const CRATE_DEFAULT: Record<string, Bucket> = {
   "fs-thermal": "HEAT",
   "fs-em": "EM",
   "fs-control": "CTRL",
-  // No Components yet (2026-12-07): mapped ahead of the aero and nuclear epics (frankensim-rc-1109-root-3gc12.11.20 and
-  // .11.21), so their first Components count in their domains. The standalone-note guard below then asks for an update.
+  // Mapped ahead of the aero and nuclear epics (frankensim-rc-1109-root-3gc12.11.20 and .11.21), so their first
+  // Components count in their domains: fs-airscrew's RotorComponent (bead .11.20.4, 2026-12-07) was aero's first, and
+  // fs-nuclear has none yet. The standalone-note guard below asks for an update when one lands.
   "fs-wing": "AERO",
   "fs-airscrew": "AERO",
   "fs-nuclear": "NUC",
@@ -205,7 +206,6 @@ const WORDS: Record<DomainId, DomainWords> = {
     fact: "fs-wing, fs-airscrew and fs-vpm, with aeroacoustic analogies beside them",
     factCite: cite("crates/fs-vpm/src/lib.rs", /[Vv]ortex[- ]particle|PSE/, "fs-vpm's header"),
     caps: [],
-    note: "Standalone solvers",
   },
   HEAT: {
     name: "Heat transfer",
@@ -804,6 +804,33 @@ export const registry = {
   interfaces: [...reference.matchAll(/^\| `interface:\((\w+), family="([\w-]+)"\)` \|[^\n]*\| ([^|\n]+) \|$/gm)].map((m) => ({ kind: m[1]!, family: m[2]!, components: lowered(m[3]!) })),
 };
 if (!registry.parts.length || !registry.interfaces.length) throw Error("docs/ASSEMBLY_REFERENCE.md's registry tables have changed shape");
+
+/**
+ * Domains with Components behind the contract that no clause of a description lowers to yet (none of their types is
+ * named anywhere in the registry's generated tables: parts, interfaces, joints, owner groups, acoustic families,
+ * builtins), and so in no gallery device. Aerodynamics' first Component, a rotor, landed so on 2026-12-07. With the
+ * Cargo features, if any, that gate every one of the domain's Components. Chapter 01's disclosure says so.
+ */
+export const notYetLowered = (() => {
+  const reached = new Set([...reference.matchAll(/`[a-z_]+(?:::[A-Za-z_0-9]+)+`/g)].map((m) => typeName(m[0].slice(1, -1))));
+  if (!["Mass", "HeatCapacity", "SampledController"].every((t) => reached.has(t))) throw Error("docs/ASSEMBLY_REFERENCE.md's registry tables no longer name their Component types as paths");
+  /** The `feature = "…"` gate on the module an impl's file belongs to, in its crate's lib.rs. */
+  const featureOf = (i: Impl) => {
+    const m = /^(crates\/[^/]+\/src)\/([^/.]+)/.exec(i.path);
+    if (!m || m[2] === "lib") return undefined;
+    const lib = tracked(`${m[1]}/lib.rs`).length ? show(`${m[1]}/lib.rs`) : "";
+    return new RegExp(`#\\[cfg\\(feature = "([\\w-]+)"\\)\\]\\s*pub(?:\\([\\w ]+\\))? mod ${m[2]};`).exec(lib)?.[1];
+  };
+  // Only domains no gallery device touches either: acoustics' radiation Component is not lowered, but the drum's
+  // microphones bring acoustics into a device another way.
+  const inGallery = (d: Domain) => devices.some((dev) => dev.doms.some((g) => GWORDS[g].sector === d.id));
+  return domains
+    .filter((d) => d.components && !d.types.some((t) => reached.has(t)) && !inGallery(d))
+    .map((d) => {
+      const gates = impls.filter((i) => bucketOf(i) === d.id).map(featureOf);
+      return { domain: d, features: gates.every(Boolean) ? [...new Set(gates as string[])] : [] };
+    });
+})();
 const brakeSlot = registry.parts.find((p) => p.kind === "solid" && p.rung === brake.fidelity && p.physics.length === brake.physics.length && brake.physics.every((x) => p.physics.includes(x)));
 if (!brakeSlot || brakeSlot.components.join() !== "EddyCurrentBrake,Mass,HeatCapacity") throw Error(`The brake's slot no longer lowers to EddyCurrentBrake, Mass and HeatCapacity: ${brakeSlot?.components.join(", ")}`);
 export const brakeComponents = brakeSlot.components;
