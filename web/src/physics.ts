@@ -87,6 +87,11 @@ const CRATE_DEFAULT: Record<string, Bucket> = {
   "fs-thermal": "HEAT",
   "fs-em": "EM",
   "fs-control": "CTRL",
+  // No Components yet (2026-12-07): mapped ahead of the aero and nuclear epics (frankensim-rc-1109-root-3gc12.11.20 and
+  // .11.21), so their first Components count in their domains. The standalone-note guard below then asks for an update.
+  "fs-wing": "AERO",
+  "fs-airscrew": "AERO",
+  "fs-nuclear": "NUC",
   "fs-ports": "KERNEL",
   "fs-runtime": "KERNEL",
   "fs-couple": "KERNEL",
