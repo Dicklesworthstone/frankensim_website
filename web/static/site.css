@@ -889,8 +889,9 @@ footer.end {
   color: var(--chapter);
   border-color: color-mix(in srgb, var(--chapter) 55%, transparent);
 }
-/* On a narrow phone the kicker and the word would meet: the icon alone, still a 28 px target, says it. */
-@media (max-width: 380px) {
+/* On a narrow phone the kicker and the word would meet: the icon alone, still a 28 px target, says it. Up to 389 px:
+   below that the longest kicker ("06 Checked against reality") comes within 8 px of the word, and at 381 px meets it. */
+@media (max-width: 389px) {
   .share {
     padding: 0;
     width: 1.75rem;
@@ -905,6 +906,14 @@ footer.end {
     top: calc((0.75rem * 1.4 - 1.5rem) / 2);
     width: 1.5rem;
     height: 1.5rem;
+  }
+}
+/* With forced colours (Windows' contrast themes) a background is repainted in the page's own colour, and the icon,
+   drawn as a masked background, would vanish, leaving an empty box on a narrow phone: it keeps the link's colour. */
+@media (forced-colors: active) {
+  .share::before {
+    forced-color-adjust: none;
+    background: LinkText;
   }
 }
 @media print {

@@ -223,12 +223,22 @@ const ratchetSvg = (L: RatchetLayout) => {
     [0, top / 2, top].map((v) => `<line x1="${L.l}" x2="${right}" y1="${f1(yW(v))}" y2="${f1(yW(v))}"/><text x="${L.l - 8}" y="${f1(yW(v) + 4)}" text-anchor="end">${grouped(v)}</text>`).join("") +
     [0, cmax / 2, cmax].map((v) => `<line x1="${L.l}" x2="${right}" y1="${f1(yC(v))}" y2="${f1(yC(v))}"/><text x="${L.l - 8}" y="${f1(yC(v) + 4)}" text-anchor="end">${v}</text>`).join("");
   // One date per day, under a bracket spanning that day's commits (a tick under a day with one).
-  const dates = [...new Set(pts.map((p) => p.date))]
-    .map((d) => {
-      const at = pts.flatMap((p, i) => (p.date === d ? [xs[i]!] : []));
-      const [a, b] = [Math.min(...at), Math.max(...at)];
+  const days = [...new Set(pts.map((p) => p.date))].map((d) => {
+    const at = pts.flatMap((p, i) => (p.date === d ? [xs[i]!] : []));
+    return { d, a: Math.min(...at), b: Math.max(...at) };
+  });
+  // Two days side by side (the last ratchet commit and this page's, a day apart) would print their dates over each
+  // other: each date is moved just far enough from its neighbours, at the largest size kernel.css sets it in this
+  // drawing (14.5 units wide, 12 narrow; JetBrains Mono, 0.6 em a character), and kept on the drawing.
+  const need = 5 * 0.6 * (L.name === "w" ? 14.5 : 12) + 6;
+  const cs = days.map((x) => (x.a + x.b) / 2);
+  for (let i = 1; i < cs.length; i++) cs[i] = Math.max(cs[i]!, cs[i - 1]! + need);
+  for (let i = cs.length - 1; i >= 0; i--) cs[i] = Math.min(cs[i]!, i === cs.length - 1 ? L.w - need / 2 : cs[i + 1]! - need);
+  if (cs[0]! < need / 2) throw Error(`The ratchet's ${L.name === "w" ? "wide" : "narrow"} drawing has ${days.length} days, too many dates to print apart (src/chapters/kernel.ts)`);
+  const dates = days
+    .map(({ d, a, b }, i) => {
       const mark = a === b ? `M${f1(a)} ${L.bracket - 5}V${L.bracket}` : `M${f1(a - 9)} ${L.bracket - 4}V${L.bracket}H${f1(b + 9)}V${L.bracket - 4}`;
-      return `<path class="rt-br" d="${mark}"/><text x="${f1((a + b) / 2)}" y="${L.dates}" text-anchor="middle">${d.slice(5)}</text>`;
+      return `<path class="rt-br" d="${mark}"/><text x="${f1(cs[i]!)}" y="${L.dates}" text-anchor="middle">${d.slice(5)}</text>`;
     })
     .join("");
   const headX = L.name === "w" ? L.l + 6 : 0;
