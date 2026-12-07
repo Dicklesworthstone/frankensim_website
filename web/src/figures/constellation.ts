@@ -3,6 +3,8 @@
  * Both drawings and the first readout are in the page at their final sizes; this moves one class and swaps text.
  * The arrow keys step through the projects in the readout's order.
  */
+import { shared } from "./_pick";
+
 interface Row {
   name: string;
   wire: string;
@@ -11,15 +13,20 @@ interface Row {
   takes: [string, string][];
   site: string;
 }
-export default function constellation(el: HTMLElement) {
-  const rows = JSON.parse(el.querySelector<HTMLScriptElement>('script[data-embed="constellation"]')!.textContent!) as Row[];
+export default async function constellation(el: HTMLElement) {
+  // Every project's readout, kept out of the page (parts.ts `share`): fetched once, when the drawing comes near.
+  const rows = await shared<Row[]>("constellation");
   const field = (k: string) => el.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
   const site = field("site") as HTMLAnchorElement;
   const nodes = [...el.querySelectorAll<SVGGElement>(".cn")];
+  // The readout speaks for a focus, a key, a tap or a click, and is silent while a mouse merely passes over projects.
+  const live = el.querySelector<HTMLElement>(".cr[aria-live]");
   let current = 0;
-  const pick = (i: number) => {
+  const pick = (i: number, speak = true) => {
     if (i === current || i < 0 || i >= rows.length) return;
     current = i;
+    const say = speak ? "polite" : "off";
+    if (live && live.getAttribute("aria-live") !== say) live.setAttribute("aria-live", say);
     const r = rows[i]!;
     for (const n of nodes) n.classList.toggle("on", Number(n.dataset.i) === i);
     field("name").textContent = r.name;
@@ -46,7 +53,7 @@ export default function constellation(el: HTMLElement) {
   const plot = el.querySelector<HTMLElement>(".cst-plot")!;
   plot.addEventListener("pointerover", (e) => {
     const n = at(e);
-    if (n) pick(Number(n.dataset.i));
+    if (n) pick(Number(n.dataset.i), e.pointerType !== "mouse");
   });
   plot.addEventListener("click", (e) => {
     const n = at(e);

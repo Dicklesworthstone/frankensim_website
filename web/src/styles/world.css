@@ -1,4 +1,4 @@
-/* 02 In the real world: what the projects take (the opener), the constellation and its readout, the three
+/* 08 Built on it, the projects: what the projects take (the opener), the constellation and its readout, the three
    featured projects, and FrankenSim's own applications. Each featured card keeps its project's colours. */
 
 .wk-link {
@@ -208,13 +208,14 @@
   fill: color-mix(in srgb, var(--chapter) 9%, transparent);
 }
 
-/* The readout: one project, at a fixed height whatever it says. */
+/* The readout: one project, at a fixed height whatever it says. The height is the rows, their gaps, the padding and
+   the border (the box is border-box), so the last row (what the project takes) is never cut. */
 .cr {
   display: grid;
   grid-template-rows: 1.75rem 1.6rem 1.7rem;
   align-content: start;
   gap: 0.35rem;
-  height: 6.4rem;
+  height: calc(1.75rem + 1.6rem + 1.7rem + 2 * 0.35rem + 2 * 0.85rem + 2px);
   overflow: hidden;
   margin-top: 1.1rem;
   padding: 0.85rem 1.1rem;
@@ -309,10 +310,25 @@
   border-radius: 2px;
   background: var(--k);
 }
+/* Until 1100 px the longest role is two lines. */
+@media (min-width: 860px) and (max-width: 1099px) {
+  .cr {
+    grid-template-rows: 1.75rem 2.9rem 1.7rem;
+    height: calc(1.75rem + 2.9rem + 1.7rem + 2 * 0.35rem + 2 * 0.85rem + 2px);
+  }
+  .cr-role {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    line-height: 1.45rem;
+    white-space: normal;
+  }
+}
 @media (max-width: 859px) {
   .cr {
     grid-template-rows: 3rem 4.4rem 3.1rem;
-    height: 12.4rem;
+    height: calc(3rem + 4.4rem + 3.1rem + 2 * 0.35rem + 2 * 0.8rem + 2px);
     padding: 0.8rem 0.95rem;
   }
   .cr-top {
@@ -345,6 +361,29 @@
   }
   .cr-takes li {
     line-height: 1.5rem;
+  }
+  .cr-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+/* On a phone: the longest role is four lines and the longest list of what a project takes is three, and the name and
+   the site's address are set a little smaller so the two share the first line without touching. */
+@media (max-width: 479px) {
+  .cr {
+    grid-template-rows: 3rem 5.8rem 4.6rem;
+    height: calc(3rem + 5.8rem + 4.6rem + 2 * 0.35rem + 2 * 0.8rem + 2px);
+  }
+  .cr-role {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
+  .cr-name {
+    font-size: 1rem;
+  }
+  .cr-site {
+    font-size: 0.76rem;
   }
 }
 
@@ -702,6 +741,12 @@
   color: var(--muted);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* Five cards in a row are narrowest just above 1100 px: there a command may take two lines rather than be cut. */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .oa-cmd {
+    white-space: normal;
+  }
 }
 .oa-n {
   margin-top: 0.55rem;

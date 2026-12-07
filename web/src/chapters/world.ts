@@ -1,12 +1,13 @@
 /**
- * 02 In the real world: the projects that build on FrankenSim (the constellation), three of them up close, and
- * FrankenSim's own applications. Every number is read when the site is built: the projects from their own
+ * 08 Built on it: the live sub-sites (machines.ts), the projects that build on FrankenSim (the constellation), three
+ * of them up close, and FrankenSim's own applications. Every number is read when the site is built: the projects from their own
  * repositories (src/world.ts), the applications from the FrankenSim checkout.
  */
 import { capabilities, fins, LEVEL_NAMES, maturity } from "../data";
 import { escape } from "../layout";
-import { chapterClose, chapterOpen, copy, embed, figure, grouped, icon, pct, powers, section, type Chapter } from "../parts";
+import { chapterClose, chapterOpen, copy, figure, grouped, icon, pct, powers, section, share, type Chapter } from "../parts";
 import { jazz, KITCHEN_GRADES, mining, ownApps, projects, robotics, TAKES, takeCounts, WIRING, wiringCounts, type Project, type Take, type Wiring } from "../world";
+import { machineSites, renderMachines } from "./machines";
 
 /** "4 link its crates", "1 pins a commit": a group's count and what its projects do, agreeing in number. */
 const PHRASE: Record<Wiring, [one: string, many: string]> = {
@@ -172,7 +173,7 @@ const constellationFigure = () =>
     result: `*${n} projects* build on FrankenSim: ${wired("link")}, ${wired("copy")}, ${wired("pin")}.`,
     hint: "Point at a project, or tap it, to read what it takes.",
     source: ["projects"],
-    body: `<div class="cst-plot">${wideConstellation()}${narrowConstellation()}</div>${readout(projects[0]!)}${legend()}${embed(
+    body: `<div class="cst-plot">${wideConstellation()}${narrowConstellation()}</div>${readout(projects[0]!)}${legend()}${share(
       "constellation",
       projects.map((p) => ({ name: p.name, wire: p.wiring, line: countLine(p), role: p.role, takes: p.takes.map((t) => [t, TAKE_COLOUR[t]]), site: p.site ?? "" })),
     )}`,
@@ -350,28 +351,29 @@ const apps = () => {
     source: ["levelc", "kitchen", "maturity", "cli"],
     body: strip,
     chips: [`${k.scenarios} held-out scenarios`, `${k.standards.length} lab test standards`, `${k.closed}/${k.scenarios} books closed`],
-    how: `Each command is checked against fs-cli's own verb list at HEAD. **Cooling:** the comparison with Pires-Fonseca and Carrasco-Altemani's fin experiment in \`receipts-v1.jsonl\` (chapter 05). **Kitchens:** the ${k.scenarios} receipts in \`${KITCHEN_GRADES}\`, every one a held-out scenario graded against a published lab test (${k.standards.map((s) => s.toUpperCase().replace(/^ASTM-/, "ASTM ").replace(/^FPT-2013-PAN-COOLING$/, "FPT-2013 pan cooling")).join(", ")}). The model's error is compared with a static nameplate estimate; it is smaller in ${k.beatNameplate} of ${k.scenarios}. ${k.closed} of ${k.scenarios} close their energy and mass books within ${sci(k.energy)} and ${sci(k.mass)} relative. These are design screens, not regulatory certification. **Electrothermal and AC networks:** the fields and the oracle families as each capability's entry in \`capability-maturity.json\` lists them (${ownApps.acnet.oracles.join(", ")}). **Instruments:** the committed grade ledger (chapter 06).`,
+    how: `Each command is checked against fs-cli's own verb list at HEAD. **Cooling:** the comparison with Pires-Fonseca and Carrasco-Altemani's fin experiment in \`receipts-v1.jsonl\` (chapter 06). **Kitchens:** the ${k.scenarios} receipts in \`${KITCHEN_GRADES}\`, every one a held-out scenario graded against a published lab test (${k.standards.map((s) => s.toUpperCase().replace(/^ASTM-/, "ASTM ").replace(/^FPT-2013-PAN-COOLING$/, "FPT-2013 pan cooling")).join(", ")}). The model's error is compared with a static nameplate estimate; it is smaller in ${k.beatNameplate} of ${k.scenarios}. ${k.closed} of ${k.scenarios} close their energy and mass books within ${sci(k.energy)} and ${sci(k.mass)} relative. These are design screens, not regulatory certification. **Electrothermal and AC networks:** the fields and the oracle families as each capability's entry in \`capability-maturity.json\` lists them (${ownApps.acnet.oracles.join(", ")}). **Instruments:** the committed grade ledger (chapter 06).`,
   });
 };
 
 /* ---------- The chapter ---------- */
 const need = (ids: string[]) => {
-  for (const id of ids) if (!projects.some((p) => p.id === id)) throw Error(`Chapter 02's thesis names ${id}, which the scan no longer finds`);
+  for (const id of ids) if (!projects.some((p) => p.id === id)) throw Error(`Chapter 08's thesis or the constellation's kicker names ${id}, which the scan no longer finds`);
 };
-need(["franken_robotics", "franken_mining", "franken_chemistry", "franken_oil_refining", "franken_railroads", "jazz_chord_progression_editor_html"]);
+// The thesis names robots, mines, refineries, railroads, chemistry and a concert grand; the kicker adds forestry.
+need(["franken_robotics", "franken_mining", "franken_chemistry", "franken_oil_refining", "franken_railroads", "jazz_chord_progression_editor_html", "franken_forestry"]);
 
 export const world: Chapter = {
   id: "world",
-  number: "02",
-  label: "In the real world",
-  short: "Real world",
-  colour: "#818cf8",
-  title: `The trusted core under *${spell(n)} projects*.`,
-  thesis: `Robots, mines, refineries, railroads, chemistry and a concert grand build on FrankenSim's physics, deterministic math and evidence. ${wired("link")}, ${wired("copy")} and ${wired("pin")}.`,
+  number: "08",
+  label: "Built on it",
+  short: "Built on it",
+  colour: "#a3e635",
+  title: `Built on it: *machines and ${spell(n)} projects*.`,
+  thesis: `The proof of a universal engine is what gets built on it: ${machineSites.count} live sites that each couple several kinds of physics, and robots, mines, refineries, railroads, chemistry and a concert grand built on FrankenSim's physics, math and evidence.`,
   sections: [
-    ["constellation", "Built on FrankenSim", `${n} projects`, `${wired("link")} · ${wired("copy")} · ${wired("pin")}`],
+    ["machines", "Live sites", `${machineSites.count}`, `${machineSites.wasm} step FrankenSim's own Rust in your browser`],
+    ["constellation", "Projects built on it", `${n}`, `${wired("link")} · ${wired("copy")} · ${wired("pin")}`],
     ["featured", "A humanoid, bit for bit", `${robotics.ulp} ULP`, `${grouped(robotics.steps)} steps of a ${robotics.actuators}-actuator G1, against FrankenSim's own fingerprint`],
-    ["featured", "Intel = ARM", `${mining.families}/${mining.families}`, "mining calculation families, byte-identical on both chips"],
   ],
   art: takeChart(),
 };
@@ -379,6 +381,7 @@ export const world: Chapter = {
 export function renderWorld() {
   return (
     chapterOpen(world) +
+    renderMachines() +
     section({
       id: "constellation",
       eyebrow: "Who builds on it",

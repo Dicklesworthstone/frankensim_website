@@ -17,6 +17,8 @@ import { gallery, head, workspace } from "./data";
 import { home, homeNav } from "./home";
 import { DESCRIPTION, host, origin, shell, type Shell } from "./layout";
 import { engineFiles, engineManifest } from "./live";
+import { sharedData } from "./parts";
+import { gcss } from "./physics";
 import { mining, robotics } from "./world";
 
 const root = resolve(import.meta.dir, "..");
@@ -46,7 +48,7 @@ function copyTree(from: string, to: string, skip: (rel: string) => boolean) {
 /* ---------- Posters, and the listening pairs of chapter 06 ---------- */
 for (const p of Object.values(posters)) for (const f of [p.lg, p.sm]) emit(f.url, readFileSync(f.disk));
 for (const c of clips) for (const f of Object.values(c.files)) emit(f.url, readFileSync(f.disk));
-// Chapter 02's pictures: each project's own render, read from its repository at HEAD (src/world.ts).
+// Chapter 08's pictures: each project's own render, read from its repository at HEAD (src/world.ts).
 for (const img of [robotics.image, mining.image]) emit(img.url, img.bytes);
 // The crate atlas's readout lines (src/chapters/rust.ts), fetched by its script.
 emit(atlasFile.url, atlasFile.text);
@@ -60,6 +62,8 @@ const css = [
     .filter((f) => f.endsWith(".css"))
     .sort()
     .map((f) => `/* ---------- ${f} ---------- */\n` + readFileSync(join(styles, f), "utf8")),
+  // The gallery domains' colours, from the table that names them (src/physics.ts).
+  `/* ---------- gallery domains (src/physics.ts) ---------- */\n${gcss()}`,
 ].join("\n");
 const homeCss = `/assets/home.${hash(css)}.css`;
 emit(homeCss, css);
@@ -127,16 +131,22 @@ const js = `<script>document.documentElement.classList.add("js");if(location.has
 const homeHead = `${js}<link rel="stylesheet" href="${homeCss}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}"></script>`;
 const page = (o: Omit<Shell, "version">) => emit(`${o.path}index.html`, shell({ ...o, version: asset }));
 
+// The home page, then the data its figures fetch once a reader points at them (parts.ts `share`), at a hashed name
+// the page carries in a meta tag.
+const homeBody = home();
+const figdata = sharedData();
+const figdataUrl = `/assets/figdata.${hash(figdata)}.json`;
+emit(figdataUrl, figdata);
 page({
   path: "/",
-  title: "FrankenSim · Describe the machine. FrankenSim computes the rest.",
+  title: "FrankenSim · One simulator for all of physics",
   description: DESCRIPTION,
   share: SHARE,
   nav: homeNav,
-  head: homeHead,
-  body: home(),
+  head: `${homeHead}<meta name="fs-figdata" content="${figdataUrl}">`,
+  body: homeBody,
 });
-const missing = `<section class="missing"><div class="wrap"><p class="kick"><span class="joint on" aria-hidden="true"></span>404</p><h1 class="d2">This page is not on frankensim.org.</h1><p class="lede">It may have moved when the site was rebuilt. The machines and the engine are a click away.</p><div class="cta"><a class="btn go" href="/">FrankenSim home</a><a class="btn" href="/#machines">The machines</a><a class="btn" href="/beads/">The tracker</a></div></div></section>`;
+const missing = `<section class="missing"><div class="wrap"><p class="kick"><span class="joint on" aria-hidden="true"></span>404</p><h1 class="d2">This page is not on frankensim.org.</h1><p class="lede">It may have moved when the site was rebuilt. The physics, the kernel and the machines are a click away.</p><div class="cta"><a class="btn go" href="/">FrankenSim home</a><a class="btn" href="/#physics">Every physics</a><a class="btn" href="/#machines">The machines</a><a class="btn" href="/beads/">The tracker</a></div></div></section>`;
 emit("404.html", shell({ path: "/404/", title: "Page not found", share: SHARE, head: `<link rel="stylesheet" href="${homeCss}">`, solid: true, body: missing, version: asset }));
 
 /* ---------- The docs (src/docs.ts), indexed by Pagefind at the end of this script ---------- */

@@ -11,11 +11,11 @@ export const SUBSITES = ["chronometer", "turbine", "kitchen-lab", "instrument-te
 
 /** The old site's pages, and where each now lives. `permanent` ones are 301; the rest may move again (302). */
 export const MOVED = {
-  "/architecture": ["/#rust", true],
-  "/kernel": ["/#rust", true],
+  "/architecture": ["/#shared", true],
+  "/kernel": ["/#kernel", true],
   "/epistemics": ["/#evidence", true],
   "/flagships": ["/#machines", true],
-  "/e2e": ["/#machines", true],
+  "/e2e": ["/#gallery", true],
   "/lab": ["/#machines", true],
   "/roadmap": ["/beads/", true],
   "/getting-started": ["/docs/getting-started/", true],

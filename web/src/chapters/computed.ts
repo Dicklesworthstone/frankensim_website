@@ -1,10 +1,17 @@
-import { apps, gallery, receiptNoClaim, residuals, show } from "../data";
+import { gallery, galleryCommit, receipt as receiptInfo, receiptNoClaim, residuals, show, type Assembly } from "../data";
 import { FALL, WAVE } from "../figures/_plot";
 import { highlight } from "../fsim";
 import { blob, escape } from "../layout";
 import { drum as drumLive, elevator as elevatorLive } from "../live";
 import { excerpt, strip } from "../liveparts";
-import { chapterClose, chapterOpen, embed, figure, grouped, icon, pct, powers, section, type Chapter } from "../parts";
+import { chapterClose, chapterOpen, embed, figure, grouped, icon, pct, powers, section, share, tabList, tabPanel, type Chapter } from "../parts";
+import { brake, coupledDevices, devices, gclass, GDOMS, GWORDS, pairs, possiblePairs, type Device, type G } from "../physics";
+import { spell } from "./physics";
+
+/** The pairs the coupling section's kicker names in words, each checked to be coupled by the gallery. */
+for (const [a, b] of [["M", "T"], ["M", "Tr"], ["M", "F"], ["M", "K"], ["F", "T"], ["T", "EM"], ["S", "T"]] as [G, G][])
+  if (!pairs.some((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a))) throw Error(`No gallery device couples ${a} and ${b} any more: the coupling section's kicker names that pair`);
+const drumDoms = devices.find((d) => d.id === "drum_strike")!.doms.length;
 
 /* Numbers read straight from the gallery receipt, for the figures below. */
 import { RECEIPT_FILE } from "../data";
@@ -57,64 +64,105 @@ const titleOf = (id: string, key: string) => {
   return sub ? `${t.replace(/, \d+ K$/, "")}, ${sub[1]} K` : t;
 };
 
-/* ---------- The opener's picture: every run's energy residual on one log axis ---------- */
+/** The ledger's log axis, joules. */
 const LO = -24;
 const HI = -10;
-const xOf = (j: number, w: number) => ((Math.log10(j) - LO) / (HI - LO)) * w;
-/** 10 to a power, for SVG text: the exponent raised in a tspan (the fonts carry no superscript minus). */
-const tenTo = (p: number) => `10<tspan class="ex" dy="-0.55em">${p < 0 ? "−" : ""}${Math.abs(p)}</tspan>`;
-/**
- * The opener's picture: every run's residual as a dot on one log axis, stacked where dots would overlap (a
- * beeswarm), with the worst and best named.
- */
-const residualArt = () => {
-  const W = 400;
-  const H = 150;
-  const mid = 64;
-  const r = 5.2;
-  const placed: { x: number; k: number }[] = [];
-  const dots = [...residuals]
-    .sort((a, b) => a.j - b.j)
-    .map((d) => {
-      const x = xOf(d.j, W);
-      let k = 0;
-      for (let n = 0; ; n++) {
-        k = n % 2 ? (n + 1) / 2 : -n / 2;
-        if (!placed.some((p) => p.k === k && Math.abs(p.x - x) < 2 * r + 1.5)) break;
-      }
-      placed.push({ x, k });
-      return `<circle cx="${x.toFixed(1)}" cy="${(mid + k * (2 * r + 1.5)).toFixed(1)}" r="${r}"${d === residuals[0] ? ' class="top"' : ""}><title>${escape(titleOf(d.id, d.key))}: ${d.j.toExponential(1)} J</title></circle>`;
-    })
-    .join("");
-  const ticks = [-24, -20, -16, -12]
-    .map((p) => `<g transform="translate(${xOf(10 ** p, W).toFixed(1)} 0)"><line y1="14" y2="${H - 30}"/><text y="${H - 8}">${tenTo(p)}</text></g>`)
-    .join("");
-  const best = residuals[residuals.length - 1]!;
-  const label = (d: typeof worst, anchor: "start" | "end", dy: number) =>
-    `<text class="nm" x="${xOf(d.j, W).toFixed(1)}" y="${mid + dy}" text-anchor="${anchor}">${escape(titleOf(d.id, d.key))}</text>`;
-  return `<div class="op-vis"><p class="op-head"><span>Energy residual of each run, joules</span><span class="op-src">${residuals.length} runs</span></p><div class="op-art res-art"><svg viewBox="-14 0 ${W + 28} ${H}" role="img" aria-label="${residuals.length} energy residuals, from ${best.j.toExponential(0)} to ${worst.j.toExponential(0)} joules"><g class="ticks">${ticks}</g><g class="dots">${dots}</g>${label(worst, "end", -26)}${label(best, "start", 34)}</svg></div><p class="op-cap"><span class="op-k"><b>${powers(sci(worst.j))} J</b> largest</span><span class="op-k" style="--k:#86efac"><b>${powers(sci(best.j))} J</b> smallest</span></p></div>`;
+
+/* ---------- The opener's picture: the gallery's devices, each striped with the domains it couples ---------- */
+const chip = (g: G) => `<i class="${gclass(g)}"></i>`;
+const byBreadth = [...devices].sort((a, b) => b.doms.length - a.doms.length || a.title.localeCompare(b.title));
+const cellsArt = () => {
+  const cells = byBreadth.map((d) => `<li title="${escape(d.title)}"><span class="cell-bars">${d.doms.map(chip).join("")}</span></li>`).join("");
+  const keys = GDOMS.map((g) => `<span class="op-k" style="--k:${GWORDS[g].colour}"><b>${devices.filter((d) => d.doms.includes(g)).length}</b> ${GWORDS[g].short.toLowerCase()}</span>`).join("");
+  return `<div class="op-vis"><p class="op-head"><span>examples/assemblies, by domain</span><span class="op-src">${devices.length} files</span></p><div class="op-art cells-art"><ul class="cells">${cells}</ul></div><p class="op-cap">${keys}</p></div>`;
 };
 
 export const computed: Chapter = {
   id: "computed",
-  number: "04",
-  label: "Computed",
-  short: "Computed",
-  colour: "#34d399",
-  title: "Behaviour is *computed*, never put in.",
-  thesis:
-    "Every parameter of a gallery device comes from its description or a cited data sheet. The watch's beat, the elevator's catch and the drum's echo come out of the physics, each checked against an independent closed form.",
+  number: "05",
+  label: "Behaviour emerges",
+  short: "Emerges",
+  colour: "#f472b6",
+  title: "Behaviour *emerges*.",
+  thesis: `${devices.length} devices, each just a description; ${coupledDevices} couple two or more domains in one System. None says how it behaves: watches settle into their beat, brakes fade as they heat, drums sound on time.`,
   sections: [
+    ["gallery", "Devices", `${devices.length}`, `${coupledDevices} of them couple two or more domains`],
+    ["coupling", "Domain pairs", `${pairs.length} of ${possiblePairs}`, "coupled in one System by gallery devices"],
     ["emergent", "Watch beat", `${watch.beat.toFixed(3)} Hz`, `emerges from a balance whose free swing is ${watch.free.toFixed(3)} Hz`],
-    ["emergent", "Elevator catch", `${(elevator.plate + elevator.dent).toFixed(2)} mm`, "of fall before a pawl bites a tooth plate"],
-    ["ledger", "Energy books", `${sci(worst.j)} J`, `the largest residual across ${residuals.length} runs`],
   ],
-  art: residualArt(),
+  art: cellsArt(),
+};
+
+/* ---------- The gallery: every device, its domains and what came out ---------- */
+const ORIGIN = { receipt: "receipt", commit: "commit", readme: "README", engine: "run here" } as const;
+const brakeRun = brake.runs[0]!;
+const resultOf = (d: Device): Assembly["result"] | { value: string; label: string; note: string; origin: "engine" } =>
+  d.id === "eddy_current_brake"
+    ? { value: `${brakeRun.end.toFixed(2)} m/s`, label: `speed ${Math.round(brake.horizon * 1000)} ms after entering at ${brake.v0} m/s`, note: `the plate warms ${brakeRun.rise.toFixed(2)} K as the brake fades`, origin: "engine" }
+    : d.result;
+const tile = (d: Device) => {
+  const r = resultOf(d);
+  return `<li class="gt"><div class="gt-top"><span class="gt-ds">${d.doms.map((g) => `<span class="${gclass(g)}">${GWORDS[g].short}</span>`).join("")}</span><span class="gt-o o-${r.origin}">${ORIGIN[r.origin]}</span></div><h4 class="gt-name"><a href="${blob(d.file)}">${escape(d.title)}</a></h4><p class="gt-v">${powers(escape(r.value))}</p><p class="gt-l">${escape(r.label)}</p><p class="gt-n">${powers(escape(r.note))}</p></li>`;
+};
+const galleryFigure = () => {
+  const by = (o: string) => byBreadth.filter((d) => resultOf(d).origin === o).length;
+  return figure({
+    name: "gallery",
+    result: `*${devices.length} devices*, each run from its own file; *${coupledDevices}* couple two or more domains in one System`,
+    hint: "Open any tile for its description. The widest couplings come first.",
+    kind: "data",
+    source: ["fsim", "receipt", "readme", "commit"],
+    caption: "Chips: the domains each device couples.",
+    chips: [`${by("receipt")} from the receipt`, `${by("readme")} from the README`, `${by("commit")} from a commit`, `${by("engine")} run here`],
+    how: `Every tile is a file in examples/assemblies/ at this commit. Its domains follow the architecture study's rule: the \`:physics\` of each part, plus control for a \`(controller\` clause, acoustics for a microphone probe, contact and friction for a Hertz, shear-film, dry-friction, escapement or journal-bearing interface, and structures for a shell or a modal part. A device counts for a domain when it has such a clause, so two domains in one device share one System; they need not be bonded to each other directly (the drum's microphones listen without pushing back). ${by("receipt")} results come from \`summary-receipt.json\`, the retained no-mock run of ${receiptInfo.families} device families; ${by("readme")} from the device's row in examples/assemblies/README.md, which records its oracle test; ${by("commit")} from the message of commit ${galleryCommit}; the eddy-current brake's was run by FrankenSim's runtime when this page was built (chapter 02). The comparisons are with closed-form and manufactured solutions; each verdict is an estimate, labelled as one.`,
+    body: `<ul class="gallery">${byBreadth.map(tile).join("")}</ul>`,
+  });
+};
+
+/* ---------- The coupling matrix ---------- */
+const couplingFigure = () => {
+  const rowsG = GDOMS.slice(0, -1);
+  const colsG = GDOMS.slice(1);
+  const most = Math.max(...pairs.map((p) => p.devices.length));
+  const start = pairs.findIndex((p) => p.devices.length === most);
+  const head = `<span class="cm-corner"></span>${colsG.map((g) => `<span class="cm-ch ${gclass(g)}"><span>${GWORDS[g].short}</span></span>`).join("")}`;
+  const body = rowsG
+    .map(
+      (a, r) =>
+        `<span class="cm-rh ${gclass(a)}"><span class="cm-l">${GWORDS[a].name}</span><span class="cm-s">${GWORDS[a].short}</span></span>${colsG
+          .map((b, c) => {
+            if (c < r) return `<span class="cm-x"></span>`;
+            const k = pairs.findIndex((p) => p.a === a && p.b === b);
+            if (k < 0) return `<span class="cm-e" aria-hidden="true">·</span>`;
+            const n = pairs[k]!.devices.length;
+            return `<button type="button" class="cm-c${k === start ? " on" : ""}" data-i="${k}" style="--a:${(0.18 + (0.82 * n) / most).toFixed(2)}" aria-label="${escape(`${GWORDS[a].name} and ${GWORDS[b].name}: ${n} device${n === 1 ? "" : "s"}`)}">${n}</button>`;
+          })
+          .join("")}`,
+    )
+    .join("");
+  const rows = pairs.map((p) => ({ name: `${GWORDS[p.a].name} + ${GWORDS[p.b].name}`, n: `${p.devices.length} device${p.devices.length === 1 ? "" : "s"}`, d: p.devices.map((d) => d.title).join(" · ") }));
+  const r = rows[start]!;
+  const empty = GDOMS.flatMap((a, i) => GDOMS.slice(i + 1).filter((b) => !pairs.some((p) => p.a === a && p.b === b)).map((b) => `${GWORDS[a].short.toLowerCase()}–${GWORDS[b].short.toLowerCase()}`));
+  return figure({
+    name: "coupling",
+    live: true,
+    className: "fig-cm",
+    result: `*${pairs.length} of ${possiblePairs}* pairs of domains coupled in one System by the gallery; the drum alone joins *${devices.find((d) => d.id === "drum_strike")!.doms.length}*`,
+    hint: "Pick a cell to list its devices.",
+    kind: "repo",
+    source: ["fsim"],
+    caption: "Each cell: devices whose clauses bring in both domains.",
+    chips: [`${GDOMS.length} domains`, `${pairs.length} pairs coupled`, `${coupledDevices} multi-domain devices`],
+    how: `Each device's domains as the gallery figure reads them, and a pair counted for every device that has both. Sharing one System is not the same as a direct bond between the two: in the drum, the microphones observe the heads without pushing back, and the conjugate-heat fin's air flow is computed once and then carries heat one way. The ${empty.length} pairs no gallery device couples yet: ${empty.join(", ")}.`,
+    body: `<div class="cm"><div class="cm-grid" tabindex="0" role="group" aria-label="Pairs of domains and the devices that couple them. Arrow keys step through the coupled pairs." aria-describedby="cm-ro">${head}${body}</div><div class="cm-ro" id="cm-ro" aria-live="polite"><p class="cm-rk">Coupled in one System</p><p class="cm-rn" data-k="name">${escape(r.name)}</p><p class="cm-rc" data-k="n">${r.n}</p><p class="cm-rd" data-k="d">${escape(r.d)}</p></div>${share("coupling", { rows, start })}</div>`,
+  });
 };
 
 /* ---------- Emergent numbers, each against its reference ---------- */
 /** A ruler from lo to hi with marks: [value, label, class]. */
 const ruler = (lo: number, hi: number, marks: [number, string, string][], unit: string, digits: number) => {
+  // The rulers' spans are chosen around today's numbers: a mark that moves off its ruler stops the build.
+  for (const [v, l] of marks) if (!(v >= lo && v <= hi)) throw Error(`The emergent figure's "${l}" mark (${v} ${unit}) is off its ruler, ${lo}–${hi}: widen it in src/chapters/computed.ts`);
   const at = (v: number) => (((v - lo) / (hi - lo)) * 100).toFixed(2);
   return `<div class="ruler" role="img" aria-label="${marks.map(([v, l]) => `${l} ${v.toFixed(digits)} ${unit}`).join(", ")}"><span class="r-line"></span>${marks
     .map(([v, l, c]) => `<span class="r-mark ${c}" style="--at:${at(v)}%"><i></i><b>${v.toFixed(digits)}</b><small>${escape(l)}</small></span>`)
@@ -175,8 +223,8 @@ const emergentFigure = () => {
     hint: "The dark mark is the reference; the bright one came out.",
     kind: "data",
     source: ["receipt", "fsim", "apps"],
-    caption: "Every reference is a closed form computed independently of the run.",
-    chips: ["no-mock run", "every answer labelled", "closed-form oracles"],
+    caption: "Each reference stands apart from the run: closed form, geometry, limit.",
+    chips: ["no-mock run", "every answer labelled", "independent references"],
     how: `From ${"`"}examples/assemblies/summary-receipt.json${"`"}: the watch's ${"`"}beat_hz${"`"}, ${"`"}free_hz${"`"}, ${"`"}steady_amplitude_rad${"`"} and ${"`"}closed_form_amplitude_rad${"`"}; the elevator's ${"`"}plate_top_m${"`"} plus its ${"`"}penetration_m${"`"}; the drum's ${"`"}arrival_samples${"`"}. The elevator's requirement is the ${"`"}caught${"`"} clause of elevator.fsim. The receipt says of itself: “${receiptNoClaim}”`,
     body: `<ul class="em">${cards
       .map((c) => `<li class="em-card"><p class="em-k">${escape(c.k)}</p><p class="em-v">${escape(c.v)}</p><p class="em-t">${escape(c.t)}</p>${c.body}<p class="em-f">${powers(escape(c.foot))}</p></li>`)
@@ -226,12 +274,13 @@ const catchFigure = () => {
     caption: "Both runs were computed when this page was built.",
     chips: [`${grouped(plan.steps)} steps of 2^${pow < 0 ? "−" : ""}${Math.abs(pow)} s`, "one clause deleted", "the catch is no input"],
     how: `${"`"}elevator.fsim${"`"} as committed, and the same file with ${"`"}${clause.trim()}${"`"} deleted from the pawl's ${"`"}pin${"`"} joint. Each runs its whole time plan, ${grouped(plan.steps)} steps of 2^${pow} s, in FrankenSim's browser runtime ${"`"}fs-runtime-wasm${"`"}: when the page was built, under Bun's JavaScriptCore, and in your tab, in a Worker. The fall is the ${"`"}fall${"`"} probe (the platform's position) and the pawl's angle the ${"`"}turn${"`"} probe, read every step; the drawing keeps every ${every}th. Nothing in the file says where the platform stops: the cut rope, the pawl's spring, the tooth plates' Hertz contacts and the shoes' cited friction card decide it. The tooth plate's height and the requirement are the gallery receipt's ${"`"}plate_top_m${"`"} and the file's ${"`"}caught${"`"} clause. A digest is FNV-1a 64 over every step's probe snapshot, so equal digests mean the same run, bit for bit.`,
-    body: `<div class="ct" data-view="written"><div class="ct-top"><div class="tabs" role="tablist" aria-label="The description"><button type="button" role="tab" aria-selected="true" data-view="written">As written</button><button type="button" role="tab" aria-selected="false" data-view="deleted">Leaf spring deleted</button></div><button type="button" class="chip-btn ct-run" data-run>Run it in your tab</button></div><div class="ct-main"><div class="ct-left"><pre class="code fsim ct-ex" tabindex="0" aria-label="The pawl's pin joint in elevator.fsim; the marked clause is the leaf spring">${code}</pre><div class="ct-cards">${card("written")}${card("deleted")}</div></div>${plot}</div>${strip({ digest: written.digest, what: "at build, Bun · JavaScriptCore" })}${embed("catch", data)}</div>`,
+    body: `<div class="ct" data-view="written"><div class="ct-top">${tabList({ id: "ct", label: "The description", tabs: [["written", "As written"], ["deleted", "Leaf spring deleted"]], panel: () => "ct-panel-main" })}<button type="button" class="chip-btn ct-run" data-run>Run it in your tab</button></div><div class="ct-main" ${tabPanel("ct", "main", "written", false)}><div class="ct-left"><pre class="code fsim ct-ex" tabindex="0" aria-label="The pawl's pin joint in elevator.fsim; the marked clause is the leaf spring">${code}</pre><div class="ct-cards">${card("written")}${card("deleted")}</div></div>${plot}</div>${strip({ digest: written.digest, what: "at build, Bun · JavaScriptCore" })}${embed("catch", data)}</div>`,
   });
 };
 
-/* ---------- The energy books ---------- */
-const ledgerFigure = () => {
+/* ---------- The energy books (shown in chapter 03, with the kernel that keeps them) ---------- */
+export const ledgerFigure = () => {
+  for (const r of residuals) if (!(Math.log10(r.j) >= LO && Math.log10(r.j) <= HI)) throw Error(`${r.id}'s energy residual, ${r.j} J, is off the ledger's 1e${LO}–1e${HI} J axis in src/chapters/computed.ts`);
   const rows = residuals
     .map((r) => {
       const w = ((Math.log10(r.j) - LO) / (HI - LO)) * 100;
@@ -298,6 +347,21 @@ export function renderComputed() {
   return (
     chapterOpen(computed) +
     section({
+      id: "gallery",
+      eyebrow: "The gallery",
+      title: `${devices.length} devices, *one generic path*.`,
+      kicker: "Watches, drums, pistons, brakes, bearings, heat sinks and a flag in a flow, each a description run by the same `frankensim run`.",
+      more: ["examples/assemblies", blob("examples/assemblies/README.md")],
+      body: galleryFigure(),
+    }) +
+    section({
+      id: "coupling",
+      eyebrow: "The coupling matrix",
+      title: "Which physics *meet in one device*.",
+      kicker: `Mechanics with heat, contact, fluids and control; heat with fluids, electromagnetics and structures; ${spell(drumDoms).toLowerCase()} domains at once in the drum. Each pair meets in one System, with no pairing code between them.`,
+      body: couplingFigure(),
+    }) +
+    section({
       id: "emergent",
       eyebrow: "Emergent, then checked",
       title: "Numbers that *came out*, not went in.",
@@ -309,22 +373,15 @@ export function renderComputed() {
       id: "catch",
       eyebrow: "Delete one line",
       title: "Delete one line. *Lose the catch.*",
-      kicker: "Cut the rope and the pawl swings out on its leaf spring to bite a tooth plate. Delete the spring's clause and the same machine falls through. Elevator and mine-hoist safety catches and fall-arrest brakes work this way, and here it is computed from the file.",
+      kicker: "Cut the rope and the pawl swings out on its leaf spring to bite a tooth plate; delete the spring's clause and the machine falls through. Safety catches and fall-arrest brakes work this way.",
       more: ["elevator.fsim", blob("examples/assemblies/elevator.fsim")],
       body: catchFigure(),
-    }) +
-    section({
-      id: "ledger",
-      eyebrow: "Conservation",
-      title: "Every joule *accounted for*.",
-      kicker: "Each connection between parts carries energy through a port, and the system books every transfer. At the end of a run the books close.",
-      body: ledgerFigure(),
     }) +
     section({
       id: "drum",
       eyebrow: "Strike the drum",
       title: "Sound that *arrives on time*.",
-      kicker: "Stick, heads, cavity and air are coupled in one system. The microphone hears the strike when the physics says it should.",
+      kicker: "Stick, heads and sealed cavity are coupled in one System, and microphones listen in the air outside. The strike arrives when the physics says it should.",
       body: drumFigure(),
     }) +
     chapterClose

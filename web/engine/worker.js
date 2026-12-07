@@ -57,7 +57,7 @@ self.onmessage = (e) => {
       try {
         self.postMessage({ id: msg.id, ok: false, refusal: { code: "engine-error", stage: "worker", message: String(err?.message ?? err), json: null } });
       } catch {
-        // Nothing more can be sent; the page's client answers its own requests if the worker stops.
+        // Not even a refusal can be sent for this request; the queue still moves on to the next.
       }
     }),
   );

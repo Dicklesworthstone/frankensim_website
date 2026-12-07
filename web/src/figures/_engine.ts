@@ -58,8 +58,9 @@ export const unavailable = (r: Refusal) => r.code === "engine-unavailable";
 export const NO_ENGINE = "the engine could not run in this tab";
 
 /**
- * Runs `work` once the figure is near and the reader's tab is visible, at most once at a time per figure: a request
- * made while one is running replaces any that is waiting, so dragging a knob runs the latest position, not each one.
+ * Runs `work` at most once at a time per figure: a request made while one is running replaces any that is waiting,
+ * so dragging a knob runs the latest position, not each one. (A figure's first request waits for it to be seen:
+ * `onView` below.)
  */
 export function latest<T>(work: (arg: T) => Promise<void>) {
   let running = false;

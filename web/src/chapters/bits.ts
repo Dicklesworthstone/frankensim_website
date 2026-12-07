@@ -1,13 +1,14 @@
 /**
- * 06 Same bits: the browser runtime's answers against native Rust's, bit for bit where the tests say so; the frozen
- * goldens and the determinism matrix; and the header clauses every description writes down.
+ * 07 Same bits, every answer audited: the browser runtime's answers against native Rust's, bit for bit where the
+ * tests say so, with the frozen goldens, the written-down headers and the contracts as three short proofs; then the
+ * evidence sections (src/chapters/evidence.ts): the maturity ladder, the verdict and the refusal drills.
  */
-import { determinism, determinismCells, explicits, gallery, goldens, goldenSet, parity, wasmBits } from "../data";
-import { highlight } from "../fsim";
+import { budgetTerms, contractSections, determinism, explicits, goldenSet, parity, shownCapabilities, wasmBits, workspace } from "../data";
 import { blob, escape } from "../layout";
 import { sameBits } from "../live";
 import { strip } from "../liveparts";
-import { chapterClose, chapterOpen, embed, figure, powers, section, type Chapter } from "../parts";
+import { chapterClose, chapterOpen, embed, figure, powers, section, tabList, tabPanel, type Chapter } from "../parts";
+import { renderEvidence } from "./evidence";
 
 /** A float's value from the bits a test pins: "0x3f78…" as an f64 (16 digits) or an f32 (8 digits). */
 const value = (hex: string) => {
@@ -42,17 +43,28 @@ const bitsArt = () => `<div class="op-vis"><p class="op-head"><span>forced_oscil
 export const bits: Chapter = {
   id: "bits",
   number: "07",
-  label: "Same bits",
-  short: "Same bits",
+  label: "Same bits, audited",
+  short: "Audited",
   colour: "#60a5fa",
-  title: "Same bits, *everywhere*.",
-  thesis: "A device runs in a browser tab on the same Rust, compiled to WebAssembly, and its tests hold it to the native answer bit for bit. Every frozen result names exactly what it depends on.",
+  title: "Same bits. *Every answer audited.*",
+  thesis: `A browser tab runs the same Rust, compiled to WebAssembly, and tests hold it to native Rust's bits. Every capability carries a public maturity level, every verdict an ${budgetTerms}-term error budget, and bad input stops with its reason.`,
   sections: [
     ["parity", "Drum, in the browser", wasmBits.drumBits, "the same 32 bits in WebAssembly as in native Rust"],
-    ["goldens", "Frozen goldens", `${goldens}`, "results pinned, each to the code it depends on"],
-    ["goldens", "Determinism cells", `${determinism.passed} of ${determinism.executed}`, `executed cells pass, on ${determinism.targets.length} targets, debug and release`],
+    ["evidence", "Capabilities", `${shownCapabilities.length}`, "each at a public level, raised only by evidence"],
+    ["verdict", "Error budget", `${budgetTerms} terms`, "behind the verdict on every requirement"],
   ],
   art: bitsArt(),
+};
+
+/* ---------- Three more proofs, each under the address it had when it was a figure of its own ---------- */
+const proofs = () => {
+  const pk = shownCapabilities.find((c) => c.id === "evidence.packaging");
+  const cards: [id: string, value: string, label: string, detail: string, href: string][] = [
+    ["goldens", `${goldenSet.goldens.length}`, "frozen goldens", `each pinned to the versioned code it depends on (${goldenSet.surfaces} surfaces); ${determinism.passed} of ${determinism.executed} determinism cells pass on ${determinism.targets.length} targets`, blob("golden-couplings.json")],
+    ["pinned", `${explicits.all}/${explicits.files}`, "descriptions write it down", "their units, random seed, library versions and time and memory budget: the run's conditions, in the file itself", blob("examples/assemblies/forced_oscillator.fsim")],
+    ["packages", `${workspace.contracts}/${workspace.crates}`, "crates carry a contract", `of ${contractSections.length} required sections; results travel as content-addressed packages${pk ? ` (${pk.crates.join(", ")})` : ""}, re-checked without the solver`, blob("crates/fs-ports/CONTRACT.md")],
+  ];
+  return `<ul class="proofs">${cards.map(([id, v, l, d, href]) => `<li id="${id}"><a href="${href}"><b>${escape(v)}</b><span class="pf-l">${escape(l)}</span><span class="pf-d">${escape(d)}</span></a></li>`).join("")}</ul>`;
 };
 
 /* ---------- Native against WebAssembly ---------- */
@@ -63,7 +75,7 @@ const parityFigure = () => {
     ...osc.pins.map((p) =>
       row(
         `Mass ${p.probe}`,
-        p.step === osc.steps ? `after ${p.step} steps of ${osc.dt * 1000} ms, ${osc.load} N load` : `step ${p.step}, the load reversed to ${osc.reversedTo} N`,
+        p.step === osc.steps ? `after ${p.step} steps of ${osc.dt * 1000} ms, ${osc.load} N load` : `step ${p.step}, the load reversed to ${String(osc.reversedTo).replace("-", "−")} N`,
         p.bits,
         p.probe === "position" ? "m" : "m/s",
         `osc-${p.probe}-${p.step}`,
@@ -89,71 +101,8 @@ const parityFigure = () => {
     caption: "The bits are the tests' own constants, asserted on every run.",
     chips: [`${parity.tests.length} runtime tests`, "f64 and f32", "drum f64: within 10^−10 Pa"],
     how: `From ${"`"}${parity.file}${"`"}. The oscillator test loads ${"`"}forced_oscillator.fsim${"`"} with its steel card into the WebAssembly runtime, steps it ${osc.steps} times, reverses the load to ${osc.reversedTo} N for ${osc.reversedFor} more steps, and asserts each probe's 64 bits equal the native Rust values written in the test; it also asserts one rendered audio sample's 32 bits. The drum test asserts its f32 audio sample bit for bit; its f64 microphone pressures agree with native Rust within 10^−10 Pa across instruction sets, and two WebAssembly instances on one machine agree bit for bit. Those are the tested pairs; this figure claims bit-identity only for them. Your tab then runs the same sequences on the same module, FrankenSim's ${"`"}fs-runtime-wasm${"`"} in a Worker, and writes the bits it computed into the WebAssembly cells; a value that differed would be shown as it came, marked. The oscillator's whole trace (${sameBits.snapshots} steps) is also hashed, FNV-1a 64 over every step's probe snapshot, and compared with the digest the build computed under Bun's JavaScriptCore. What has been checked: the oscillator is bit-identical to native, the drum's f32 sample is bit-identical, and each trace digest matches across V8 (Chrome, Node) and JavaScriptCore (Bun). Nothing is claimed for browsers that have not been tested; your tab shows its own result.`,
-    body: `<div class="tabs" role="tablist" aria-label="Device"><button type="button" role="tab" aria-selected="true" data-view="osc">Forced oscillator</button><button type="button" role="tab" aria-selected="false" data-view="drum">Two-headed drum</button></div>
-<div class="views pr-views"><ol class="pr-list" data-view="osc">${oscRows}</ol><ol class="pr-list" data-view="drum" data-hidden>${drumRows}</ol></div>${strip({ digest: sameBits.digest, what: `${sameBits.snapshots} steps, Bun · JavaScriptCore` })}${embed("parity", { seq: sameBits.seq, digest: sameBits.digest, drum: { steps: sameBits.drum.steps, block: sameBits.drum.block, index: sameBits.drum.index, dt: sameBits.drum.dt } })}`,
-  });
-};
-
-/* ---------- Goldens and the determinism matrix ---------- */
-const goldensFigure = () => {
-  const owners = [...new Set(goldenSet.goldens.map((g) => g.owner))];
-  const groups = owners
-    .map((o) => ({ o, gs: goldenSet.goldens.filter((g) => g.owner === o) }))
-    .sort((a, b) => b.gs.length - a.gs.length || a.o.localeCompare(b.o));
-  const tiles = groups
-    .map(
-      ({ o, gs }) =>
-        `<li class="gd-g"><p class="gd-o">${escape(o)}<span>${gs.length}</span></p><ul>${gs
-          .map((g) => `<li class="gd${g.crossIsa ? " x" : ""}" title="${escape(`${g.id}: pinned to ${g.pins.join(", ")}`)}">${escape(g.id.slice(g.owner.length + 1))}</li>`)
-          .join("")}</ul></li>`,
-    )
-    .join("");
-  const run = determinismCells.filter((c) => c.verdict === "pass" || c.verdict === "fail");
-  const targets = [...new Set(run.map((c) => c.target))];
-  const profiles = [...new Set(run.map((c) => c.profile))];
-  const grid = `<table class="dm"><caption class="micro">Determinism matrix</caption><thead><tr><th><span class="sr">Target</span></th>${profiles.map((p) => `<th>${escape(p)}</th>`).join("")}</tr></thead><tbody>${targets
-    .map(
-      (t) =>
-        `<tr><th>${escape(t)}</th>${profiles
-          .map((p) => {
-            const c = run.find((x) => x.target === t && x.profile === p);
-            return `<td>${c ? `<span class="dm-c ${c.verdict}">${c.verdict === "pass" ? "pass" : escape(c.verdict)}</span>` : ""}</td>`;
-          })
-          .join("")}</tr>`,
-    )
-    .join("")}</tbody></table>`;
-  const batteries = run[0]?.batteries ?? "";
-  return figure({
-    name: "goldens",
-    result: `*${goldenSet.goldens.length} frozen goldens*, each pinned to the versioned code it depends on; *${determinism.passed} of ${determinism.executed}* determinism cells pass`,
-    hint: "Hover a golden to see what it is pinned to. Marked ones are checked across instruction sets.",
-    kind: "repo",
-    source: ["tree"],
-    caption: `${goldenSet.surfaces} versioned surfaces; a change upstream re-freezes its goldens deliberately.`,
-    chips: [`${owners.length} crates`, `${goldenSet.goldens.filter((g) => g.crossIsa).length} cross-ISA`, `${targets.length} targets`],
-    how: `From ${"`"}golden-couplings.json${"`"}: every golden (a frozen hash or bit pattern of a result) declares the semantic surfaces it depends on and the version it was frozen against, and ${"`"}xtask check-goldens${"`"} fails when a surface's version constant drifts without its goldens being re-frozen. The matrix is ${"`"}trust-root-determinism-matrix.jsonl${"`"}: each executed cell ran ${"`"}${batteries}${"`"} on its target and profile (toolchain ${run[0]?.toolchain ?? ""}).`,
-    body: `<div class="gd-wrap"><ul class="gd-groups">${tiles}</ul><div class="gd-side">${grid}<p class="gd-note"><span class="gd x"></span>checked across instruction sets</p></div></div>`,
-  });
-};
-
-/* ---------- Always written down ---------- */
-const pinnedFigure = () => {
-  const file = gallery.find((a) => a.id === "forced_oscillator")!;
-  const head = file.text.split("\n").slice(0, 7).join("\n");
-  // The lines that carry the four clauses are marked.
-  const marked = highlight(head, (line) => (/\((units|seed|versions|budget) /.test(line) ? "hl" : undefined));
-  const stat = (k: string, label: string) =>
-    `<li><b>${explicits.counts[k as keyof typeof explicits.counts]}<small>/${explicits.files}</small></b><span>${label}</span></li>`;
-  return figure({
-    name: "pinned",
-    result: `*${explicits.all} of ${explicits.files}* gallery descriptions write down their units, seed, versions and budget`,
-    hint: "The four marked clauses open every description.",
-    kind: "repo",
-    source: ["fsim"],
-    caption: "The header of forced_oscillator.fsim, the bit-identical device above.",
-    chips: ["units", "seed", "versions", "budget"],
-    how: `Counted over ${"`"}examples/assemblies/*.fsim${"`"} at this commit: a file counts for a clause when its header carries ${"`"}(units …)${"`"}, ${"`"}(seed 0x…)${"`"}, ${"`"}(versions …)${"`"} and ${"`"}(budget (wall …) (mem …))${"`"}. The seed fixes every random draw, the versions name the library states the run was built against, and the budget bounds its time and memory.`,
-    body: `<div class="pn-wrap"><pre class="code fsim pn-code" tabindex="0" aria-label="The first lines of forced_oscillator.fsim">${marked}</pre><ul class="pn-stats">${stat("units", "declare their units")}${stat("seed", "fix their random seed")}${stat("versions", "name their versions")}${stat("budget", "bound time and memory")}</ul></div>`,
+    body: `${tabList({ id: "pr", label: "Device", tabs: [["osc", "Forced oscillator"], ["drum", "Two-headed drum"]] })}
+<div class="views pr-views stack"><div data-view="osc" ${tabPanel("pr", "osc")}><ol class="pr-list">${oscRows}</ol></div><div data-view="drum" data-hidden ${tabPanel("pr", "drum")}><ol class="pr-list">${drumRows}</ol></div></div>${strip({ digest: sameBits.digest, what: `${sameBits.snapshots} steps, Bun · JavaScriptCore` })}${embed("parity", { seq: sameBits.seq, digest: sameBits.digest, drum: { steps: sameBits.drum.steps, block: sameBits.drum.block, index: sameBits.drum.index, dt: sameBits.drum.dt } })}`,
   });
 };
 
@@ -164,25 +113,11 @@ export function renderBits() {
       id: "parity",
       eyebrow: "Native and WebAssembly",
       title: "One answer, *to the last bit*.",
-      kicker: "Put a simulation in a web page and it gives your workstation's answer: the same description, the same Rust, and tests that catch a single flipped bit.",
+      kicker: "The same description and the same Rust, in a web page or on a workstation, with tests that catch a single flipped bit.",
       more: ["The runtime's tests", blob(parity.file)],
-      body: parityFigure(),
+      body: parityFigure() + proofs(),
     }) +
-    section({
-      id: "goldens",
-      eyebrow: "Frozen, and pinned",
-      title: "Results that *cannot drift*.",
-      kicker: "Every frozen result names the code it depends on, so a change upstream must re-freeze it on purpose.",
-      more: ["golden-couplings.json", blob("golden-couplings.json")],
-      body: goldensFigure(),
-    }) +
-    section({
-      id: "pinned",
-      eyebrow: "Always written down",
-      title: "Units, seed, versions, budget: *in the file*.",
-      kicker: "Nothing about a run is implicit, so the same file gives the same run anywhere.",
-      body: pinnedFigure(),
-    }) +
+    renderEvidence() +
     chapterClose
   );
 }

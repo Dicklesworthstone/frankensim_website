@@ -13,6 +13,9 @@ async function mount(el: HTMLElement) {
     el.dataset.ready = "";
   } catch (error) {
     console.error(`Figure ${el.dataset.fig} did not start`, error);
+    // A live figure keeps the build's view, and its strip says the tab could not run it (NO_ENGINE in _engine.ts).
+    const say = el.querySelector('[data-lvs="say"]');
+    if (say) say.textContent = "the engine could not run in this tab";
   }
 }
 const near = new IntersectionObserver(
@@ -37,12 +40,19 @@ if (engineFigs.length) {
     if (started) return;
     started = true;
     soon.disconnect();
-    void import("../figures/_engine").then((m) => m.warm());
+    // A script that cannot be fetched only means no warm start: each live figure says so itself when it mounts.
+    import("../figures/_engine")
+      .then((m) => m.warm())
+      .catch(() => {});
   };
   const soon = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && start(), { rootMargin: "150% 0px" });
   const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(start, { timeout: 4000 }) : setTimeout(start, 2000));
+  // A reader who asked the browser to save data gets no warm-up at idle: the engine (about 1.5 MB) is fetched only
+  // when a live figure comes near.
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
   const armed = () => {
     for (const el of engineFigs) soon.observe(el);
+    if (saveData) return;
     if (document.readyState === "complete") idle();
     else addEventListener("load", idle, { once: true });
   };

@@ -159,7 +159,10 @@ export class Engine {
         // the next request starts a new worker rather than ask that instance again.
         if (e.data.refusal?.code === "engine-trap" && w === this.#worker) this.#lost("the engine stopped on a trap; it restarts on the next request");
       };
-      w.onerror = w.onmessageerror = () => this.#lost("the engine worker stopped");
+      // Only the current worker's failure counts: one already replaced (after a trap) must not stop its successor.
+      w.onerror = w.onmessageerror = () => {
+        if (w === this.#worker) this.#lost("the engine worker stopped");
+      };
       this.#worker = w;
     } catch (err) {
       this.#lost(`the engine worker did not start: ${err instanceof Error ? err.message : String(err)}`);
@@ -190,7 +193,7 @@ export class Engine {
       } catch (err) {
         // A request that cannot be sent (one that cannot be cloned) is refused here, so it never waits forever.
         this.#waiting.delete(id);
-        done({ id, ok: false, refusal: { code: "bad-request", stage: "client", message: err instanceof Error ? err.message : String(err), json: null } });
+        done({ ok: false, refusal: { code: "bad-request", stage: "client", message: err instanceof Error ? err.message : String(err), json: null } } as Reply<T>);
       }
     });
   }

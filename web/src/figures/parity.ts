@@ -43,7 +43,7 @@ export default function parity(el: HTMLElement) {
     if (!L.ok) return;
     const r = await get().run({ session: "bits-drum", steps: data.drum.steps, dt: data.drum.dt, probes: "none" });
     const blk = r.ok ? await get().render({ session: "bits-drum", probe: "mb", dt: data.drum.dt, n: data.drum.block }) : null;
-    // The pinned bits are the build's, in the cell before this tab writes its own.
+    // The pinned bits: the test's constant, as the build wrote it in the cell this tab is about to write into.
     if (blk?.ok) mark("drum-audio", f32hex(blk.samples[data.drum.index]!), el.querySelector('code[data-live="drum-audio"]')!.textContent!.slice(2));
     void get().free("bits-drum");
   };

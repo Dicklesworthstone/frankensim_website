@@ -1,7 +1,7 @@
 import { poster } from "../assets";
 import { apps } from "../data";
 import { escape } from "../layout";
-import { chapterClose, chapterOpen, copy, icon, powers, section, type Chapter } from "../parts";
+import { icon, powers, section } from "../parts";
 
 /** How a machine's page computes what it shows, as each app's own README classifies it (FrankenSim rule 2). */
 export type Run = "wasm" | "ts" | "render";
@@ -37,7 +37,7 @@ export const MACHINES: Machine[] = [
     path: "/chronometer/",
     name: "Chronomètre Souverain",
     tag: "A pocket watch you can break with physics",
-    line: `Its ${watch.vph}-beat-per-hour rhythm is set nowhere: it comes out of the hairspring's length and its material card. Heat it, freeze it, oil it, magnetize it and listen to it tick.`,
+    line: `Gear train, escapement and oil, melting metal, an electric arc, magnetic braking, case modes and sound, coupled in one FrankenSim System. Its ${watch.vph}-beat-per-hour rhythm is set nowhere: it comes out of the hairspring and its material card.`,
     run: "wasm",
     runDetail: `${watch.crates} FrankenSim crates`,
     specs: ["Torch", "Liquid nitrogen", "Oil", "Magnet", "HV arc", "Microphone"],
@@ -50,7 +50,7 @@ export const MACHINES: Machine[] = [
     path: "/turbine/",
     name: "Industrial Steam Turbine",
     tag: `A ${turbine.mw} MW turbine-generator, stepped live`,
-    line: `Every ${turbine.stepMs} ms step re-solves a ${turbine.stages}-stage row-by-row meanline (${turbine.meanlineUs} µs natively) and audits ${turbine.components} coupled components for energy, mass and entropy.`,
+    line: `IAPWS-IF97 steam, conduction and thermal stress, rotor dynamics, bearings and a generator on one System: every ${turbine.stepMs} ms step re-solves a ${turbine.stages}-stage meanline (${turbine.meanlineUs} µs natively) and audits ${turbine.components} coupled components for energy, mass and entropy.`,
     run: "wasm",
     runDetail: `${turbine.crates} FrankenSim crates`,
     specs: ["IAPWS-IF97 steam", "Campbell diagram", "Governor & trip", "Rotor faults"],
@@ -76,7 +76,7 @@ export const MACHINES: Machine[] = [
     path: "/music/",
     name: "Struck",
     tag: "Nothing here was recorded",
-    line: `A concert grand computed string by string: ${music.keys} keys, ${music.strings} strings and ${music.modes} soundboard modes every step. The ${music.clipS}-second clip took ${music.minutes} minutes to compute.`,
+    line: `Hammers, strings and a soundboard computed together: a concert grand's ${music.keys} keys, ${music.strings} strings and ${music.modes} soundboard modes every step. The ${music.clipS}-second clip took ${music.minutes} minutes to compute.`,
     run: "render",
     runDetail: "plus a live kit and piano in WebAssembly",
     specs: ["Grand piano", "Drum kit", "Next to real recordings"],
@@ -122,12 +122,6 @@ const img = (m: Machine, sizes: string, eager = false) => {
 /** How many machines the page shows, spelled out for a headline ("Six"), so no count is typed in prose. */
 export const machineCount = () => (["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"][MACHINES.length] ?? String(MACHINES.length));
 
-/** The hero's bench: the machines as tiles, each its app's own picture, each a link to it. */
-export const bench = () => `<ul class="bench" aria-label="The machines on frankensim.org">${MACHINES.map(
-  (m, i) =>
-    `<li class="bt bt${i + 1}" style="--mc:${m.accent}"><a href="${m.path}"><span class="bt-pic">${img(m, i < 3 ? "(min-width: 1100px) 20vw, (min-width: 700px) 46vw, 92vw" : "(min-width: 1100px) 10vw, (min-width: 700px) 23vw, 46vw", true)}</span><span class="bt-name"><b>${escape(m.name)}</b><span>${m.path}</span></span></a></li>`,
-).join("")}</ul>`;
-
 const card = (m: Machine, i: number) => {
   const sizes = "(min-width: 1100px) 56vw, (min-width: 700px) 46vw, 92vw";
   return `<li class="mc mc${i + 1}${m.id === "music-plan" ? " light" : ""}" style="--mc:${m.accent};--mc-page:${m.page}">
@@ -137,31 +131,13 @@ const card = (m: Machine, i: number) => {
 <p class="mc-origin"><b>${RUNS[m.run][0]}</b> · ${powers(escape(m.runDetail))}</p><span class="mc-go" aria-hidden="true">Open${icon("out")}</span></div></li>`;
 };
 
-/** The opener's picture: frankensim.org and its seven paths, each marked by how it runs. */
-const routeMap = () => {
-  const rows = MACHINES.map(
-    (m) => `<li class="rm-row r-${m.run}" style="--mc:${m.accent}"><span class="rm-path">${m.path}</span><span class="rm-name">${escape(m.name)}</span><span class="rm-run">${RUNS[m.run][0]}</span></li>`,
-  ).join("");
-  return `<div class="op-vis"><p class="op-head"><span>frankensim.org, path by path</span><span class="op-src">${MACHINES.length} live sites</span></p><div class="op-art rm"><p class="rm-root">frankensim.org</p><ul class="rm-list">${rows}</ul></div></div>`;
-};
-
+export const machineSites = { count: MACHINES.length, wasm: MACHINES.filter((m) => m.run === "wasm").length, turbineMw: turbine.mw };
 const count = (r: Run) => MACHINES.filter((m) => m.run === r).length;
-export const machines: Chapter = {
-  id: "machines",
-  number: "01",
-  label: "Machines",
-  short: "Machines",
-  colour: "#22d3ee",
-  title: "Machines you can *break with physics*.",
-  thesis: `${MACHINES.length} live sites on frankensim.org. Heat a pocket watch until its case melts, trip a ${turbine.mw} MW turbine, run a dinner rush through ${kitchen.count} kitchens, and hear instruments computed from physics next to real recordings.`,
-  sections: [
-    ["bench", "In your browser", `${count("wasm")} machines`, "step FrankenSim's own Rust, compiled to WebAssembly"],
-    ["bench", "Inside the watch", `${watch.crates} crates`, `of FrankenSim compiled into the chronometer`],
-    ["origins", "Every card says", "how it runs", "WebAssembly, TypeScript ports, or native renders played back"],
-  ],
-  art: routeMap(),
-};
 
+/**
+ * Chapter 08's first section: the live sub-sites as multiphysics showcases (once the chapter #machines, with its
+ * section #bench). Each card keeps its origin chip, FrankenSim's own rule for demos.
+ */
 export function renderMachines() {
   const legend = (Object.keys(RUNS) as Run[])
     .map(
@@ -171,18 +147,15 @@ export function renderMachines() {
           .join(" · ")}</p></li>`,
     )
     .join("");
-  return (
-    chapterOpen(machines) +
-    section({
-      id: "bench",
-      eyebrow: "The bench",
-      title: `${machineCount()} machines, *one engine*.`,
-      // "built on", not "running on": the kitchen runs TypeScript copies of the engine's solvers and three sites play
-      // back native renders (each card's chip says which).
-      kicker: "Each is its own site, with its own look, built on FrankenSim. Open one and push it.",
-      // How each one runs, FrankenSim's own rule for demos, as the key to the cards' chips.
-      body: `<ul class="machines">${MACHINES.map(card).join("")}</ul><div class="og-wrap" id="origins"><p class="og-h"><b>Every card says how it computes.</b> FrankenSim's own rule: a demo states where its behaviour comes from.</p><ul class="origins">${legend}</ul></div>`,
-    }) +
-    chapterClose
-  );
+  return section({
+    id: "machines",
+    alias: ["bench"],
+    eyebrow: "The machines",
+    title: `${machineCount()} sites, *many physics at once*.`,
+    // "built on", not "running on": the kitchen runs TypeScript copies of the engine's solvers and three sites play
+    // back native renders (each card's chip says which).
+    kicker: `A pocket watch you can torch, freeze, oil, magnetize and arc; a ${turbine.mw} MW turbine-generator; ${kitchen.count} kitchens at the dinner rush; instruments computed from their physics. Each is its own site, built on FrankenSim. Open one and push it.`,
+    // How each one runs, FrankenSim's own rule for demos, as the key to the cards' chips.
+    body: `<ul class="machines">${MACHINES.map(card).join("")}</ul><div class="og-wrap" id="origins"><p class="og-h"><b>Every card says how it computes.</b> FrankenSim's own rule: a demo states where its behaviour comes from.</p><ul class="origins">${legend}</ul></div>`,
+  });
 }

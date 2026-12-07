@@ -61,7 +61,10 @@
   --ok: #4ade80;
   --warn: #fbbf24;
   --chapter: #22d3ee;
-  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* "Apple Symbols" draws the few signs neither Inter nor the system face has (∝): named here, it is found in this
+     list instead of by the system's own fallback search, which costs one long lookup while the page is laid out. It
+     is the font that search picks, so nothing looks different. */
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Apple Symbols", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --serif: Fraunces, "Iowan Old Style", Georgia, serif;
   --gutter: max(clamp(1rem, 4vw, 2rem), env(safe-area-inset-left), env(safe-area-inset-right));
@@ -90,6 +93,23 @@ html {
 @media (prefers-reduced-motion: no-preference) {
   html:focus-within {
     scroll-behavior: smooth;
+  }
+}
+/* Asked for less motion: colours change at once, and nothing lifts or slides on a hover. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+  }
+  .btn:hover,
+  .more:hover svg,
+  .opener-facts a.of:hover,
+  .mc:hover,
+  .fc:hover,
+  .oa:hover,
+  .card:hover {
+    transform: none !important;
   }
 }
 body {
@@ -584,8 +604,12 @@ kbd {
     grid-template-columns: 1fr auto;
     min-height: 3.6rem;
   }
+  /* A box of fixed size, so the button never moves while the header is still arriving. */
   .menu {
     display: block;
+    flex: none;
+    width: 2.15rem;
+    height: 2.75rem;
   }
   .menu summary {
     display: grid;
@@ -637,6 +661,13 @@ kbd {
 @media (max-width: 599px) {
   .tools > .btn {
     display: none;
+  }
+  /* The search button and the menu, in a box of fixed size at the bar's right end, so nothing that arrives while the
+     page is still loading can move them. */
+  .tools {
+    width: 5rem;
+    height: 2.75rem;
+    justify-content: flex-end;
   }
 }
 
@@ -718,4 +749,46 @@ footer.end {
 }
 .end .built {
   font: 500 0.74rem/1.4 var(--mono);
+}
+
+/* ---------- Print ---------- */
+/* A printed page looks like the screen: the backgrounds are kept (without them the light text would print white on
+   white), the header prints once at the top rather than over every page, nothing is contained (a contained chapter
+   would print as one block that cannot break across pages), and a figure or card is not split between pages. */
+@media print {
+  html {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .top {
+    position: absolute;
+  }
+  .skip,
+  .menu,
+  .progress,
+  .scroll-mark {
+    display: none !important;
+  }
+  .chapter,
+  .chapter > section,
+  .close {
+    contain: none !important;
+  }
+  .fig,
+  .op-vis,
+  .opener-facts li,
+  .dmc,
+  .fc,
+  .oa,
+  .gt,
+  .edge li,
+  pre {
+    break-inside: avoid;
+  }
+  h1,
+  h2,
+  h3,
+  .fig-head {
+    break-after: avoid;
+  }
 }

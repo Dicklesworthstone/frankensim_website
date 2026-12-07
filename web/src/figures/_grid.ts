@@ -1,7 +1,8 @@
 /**
  * A grid of cells drawn at build time in two versions (wide, and narrow below 700 px), with one highlight square:
  * pointing at a cell, tapping it or moving with the arrow keys picks it, and the figure shows that cell's numbers.
- * Nothing is drawn or measured per frame: a pick moves the highlight with one transform and the readout swaps text.
+ * Nothing is drawn per frame and nothing runs while the page scrolls: a pointer moving over the drawing measures it
+ * once per move (before anything is written), and a pick moves the highlight with one transform and swaps text.
  */
 export interface GridLayout {
   pitch: number;
@@ -20,6 +21,11 @@ export function grid(o: {
   layouts: { w: GridLayout; n: GridLayout };
   start: number;
   show: (i: number) => void;
+  /**
+   * The readout's live region: it speaks for a key or a press, and is silent while a pointer merely moves across
+   * the cells, so a screen reader is not read every cell the pointer crosses.
+   */
+  live?: HTMLElement | null;
 }) {
   const narrow = matchMedia("(max-width: 699px)");
   const which = () => (narrow.matches ? "n" : "w");
@@ -28,9 +34,11 @@ export function grid(o: {
   const count = o.layouts.w.at.length;
   let current = -1;
 
-  const pick = (i: number) => {
+  const pick = (i: number, speak = true) => {
     if (i === current || i < 0 || i >= count) return;
     current = i;
+    const say = speak ? "polite" : "off";
+    if (o.live && o.live.getAttribute("aria-live") !== say) o.live.setAttribute("aria-live", say);
     for (const k of ["w", "n"] as const) {
       const L = o.layouts[k];
       const [r, c] = L.at[i]!;
@@ -38,7 +46,7 @@ export function grid(o: {
     }
     o.show(i);
   };
-  pick(o.start);
+  pick(o.start, false);
 
   const point = (e: PointerEvent) => {
     const k = which();
@@ -52,7 +60,7 @@ export function grid(o: {
     const r = L.rowY.findIndex((top) => y >= top && y < top + L.pitch);
     if (r < 0) return;
     const i = cells[k].get(`${r},${Math.floor(x / L.pitch)}`);
-    if (i !== undefined) pick(i);
+    if (i !== undefined) pick(i, e.type === "pointerdown");
   };
   o.plot.addEventListener("pointermove", point);
   o.plot.addEventListener("pointerdown", point);

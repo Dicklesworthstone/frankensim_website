@@ -1,6 +1,6 @@
 # frankensim.org
 
-The website for FrankenSim: one home page in chapters (the machines, the projects that build on FrankenSim and its own applications, how a device is described, what it computes, how it compares with published experiments, its instruments graded against recordings, the same bits in the browser, the evidence behind every answer, and the repository itself), the docs at `/docs/`, the live sub-sites linked from them, and the addresses the old site served. It is a static build, served by a Cloudflare Worker. The old Next.js app at the repository root is separate and untouched.
+The website for FrankenSim, one simulator for all of physics: one home page that opens on the domain wheel and then tells the project in nine chapters, breadth and architecture first and the evidence after (every physics in one system; what the domains share; the one contract that couples them; how a device is described, live; the behaviour that emerges in 28 devices; the checks against published experiments and real recordings; the same bits in the browser and the audit behind every answer; the machines and projects built on it; the one Rust repository), the docs at `/docs/`, the live sub-sites linked from them, and the addresses the old site served. It is a static build, served by a Cloudflare Worker. The old Next.js app at the repository root is separate and untouched.
 
 ## Build and preview
 
@@ -14,13 +14,13 @@ bun run serve      # out/ through worker.js at http://localhost:4410 (PORT, OUT_
 
 `FRANKENSIM_DIR` names the FrankenSim checkout to read (default `~/projects/frankensim`). The build only reads it.
 
-`src/check.ts` requires one `h1` per page, unique ids, every internal link and anchor resolving (the docs included), the share tags, every address the old site served, no file written under a sub-site's path, the docs indexed for search and nothing else, the home page under its size budget, and every redirect in `worker.js` answering as listed below. It runs the Worker's own `fetch` against the built folder, through the same stand-in for Workers static assets that `src/serve.ts` uses.
+`src/check.ts` requires one `h1` per page, unique ids, every internal link and anchor resolving (the docs included), every link into the FrankenSim repository naming a file or folder committed at HEAD (and a line it has, for a `#L…` link), every address the home page has ever given a part of itself (an id may move to another chapter, never disappear), the share tags, every address the old site served, nothing written, served or redirected under a sub-site's path, the docs indexed for search and nothing else, the home page under its size budget, no `NaN`, `undefined`, `Infinity` or `[object …]` printed on the home page or in the figures' data, every redirect, content type and cache lifetime in `worker.js` answering as listed below (`HEAD` included), and no file it wrote naming a private project or the Wright Flyer, or carrying a path on this machine. It runs the Worker's own `fetch` against the built folder, through the same stand-in for Workers static assets that `src/serve.ts` uses. It warns, without stopping, when FrankenSim's HEAD is not on the branch it tracks (as last fetched): GitHub then has neither the commit the footer links to nor the files added since, so push FrankenSim, or build from a pushed commit, before a deploy.
 
 The build never removes files. It overwrites what it writes and reports what an earlier build left in `out/`; start from an empty folder before a deploy.
 
 ## Where the numbers come from
 
-Nothing on the page is typed in by hand. `src/data.ts` reads every number from the FrankenSim checkout when the site is built, from the commit at HEAD (`git show HEAD:path`, `git ls-files`, `git grep … HEAD`), so uncommitted work in the checkout never reaches the page. The footer names the commit. Each reader checks the shape of what it reads and stops the build if a file has changed in a way the page cannot follow.
+Nothing on the page is typed in by hand. `src/data.ts` reads every number from the FrankenSim checkout when the site is built, from the commit at HEAD (`git show HEAD:path`, `git diff-tree` of HEAD against the empty tree, `git grep … HEAD`), so uncommitted work in the checkout, staged or not, never reaches the page. The footer names the commit. Each reader checks the shape of what it reads and stops the build if a file has changed in a way the page cannot follow.
 
 | Source in the FrankenSim repository | What it gives the page |
 | --- | --- |
@@ -43,7 +43,24 @@ Nothing on the page is typed in by hand. `src/data.ts` reads every number from t
 | `.beads/issues.jsonl`, `git log`, `git rev-list` | Issues and closed issues (in all and per week), commits per week since the first |
 | `apps/*/README.md`, `apps/*/index.html`, the apps' engine manifests | Each machine card's numbers and its FrankenSim crate count |
 
-Chapter 02 ("In the real world") also reads FrankenSim's own `data/kitchens/grades/*/receipt.jsonl` (the kitchen lab-test grades) and the projects that build on FrankenSim. `src/world.ts` reads those from `FRANKEN_PROJECTS` (default `~/projects`): one checkout per GitHub repository (the one named after it; clones, worktrees and a frozen repository that says where it continues are skipped), each at its commit at HEAD, only read. A project links FrankenSim's crates (an `fs-*` dependency in a Cargo.toml, from a FrankenSim path, its git URL or a vendored copy whose UPSTREAM.md names FrankenSim), copies audited files (rows of `registries/lifts.toml` that cite a FrankenSim file and its hash), or pins a commit (rows of `franken-stack.lock`); `pins/frankensim.json` marks one that runs FrankenSim's pinned binary. Only repositories on the `PUBLIC` list in `src/world.ts` (public on GitHub) are counted, drawn or named; private projects stay off the site. The featured cards read FrankenRobotics' `tests/fixtures/oracle/fsim/g1_fd_digest.toml` and `crates/frob-core/src/evidence.rs`, FrankenMining's `docs/delivery/GATE-DET-01.md`, `KILL-PUSH-PDLP.md` and its winding fixtures, and JazzChords.org's `physical/parameter-packs/piano-v2-soundboard.json`, its generator's Cargo.toml, `dsp/concert-grand/src/piano_v2.rs` and the pack's hash test; the two pictures are those sites' own `web/media/lineup.webp`, copied with their SHA-256. The scan is cached in `.cache/world-scan.json` by each repository's HEAD.
+`src/physics.ts` holds the breadth and the architecture (the hero and chapters 01 to 05), with the counting rules of the architecture study ported from its scripts and run at HEAD:
+
+| Source in the FrankenSim repository | What it gives the page |
+| --- | --- |
+| `git grep 'impl … Component for'` in `crates/*/src` (not test files), at HEAD and at each ratchet commit | Every Component, its crate and type; per domain, through two judgment tables in `src/physics.ts` (a type's domain, a crate's domain); the build stops on a type they do not place |
+| The domain table's crates (`crates/*/Cargo.toml`) and each domain's cited source line | The eleven domains, their crates and layers, and each card's method and fact, whose words the build finds in the file it names |
+| `examples/assemblies/*.fsim` (the gallery's rule: `:physics`, controllers, microphones, contact interfaces, shells and modal parts) | Each device's domains, the coupled pairs, the wheel's chords, the coupling matrix |
+| `data/matdb/seed-v1/*/manifest.tsv`, the Nickel 200 card's `properties.tsv` | Cards, interface cards, properties; the brake's density, specific heat and resistivity curve |
+| `crates/fs-system/src/lowering/owners/eddy_brake.rs`, `docs/ASSEMBLY_REFERENCE.md` (generated registry tables) | The lines that derive the brake's mass, heat capacity and braking factor; which Components each clause lowers to |
+| `eddy_current_brake.fsim`, run by `engine/first.ts` at build | The brake's speed and temperature as written and started hotter, its dissipated heat, residual and digest |
+| `crates/fs-ports/src/lib.rs`, `component.rs`, `crates/fs-qty/src/lib.rs` | The power kinds with their effort and flow dimensions (checked to multiply to watts), the four carriers |
+| `crates/fs-system/src/system.rs`, `system/plan.rs`, `ledger.rs`, `lowering/registry.rs`, `fs-cli`'s stages | The connections, the step, the tear strategies, the ledger, the oracle gate: each name checked at HEAD with its line |
+| `enumeration-ratchet.json` at every commit that changed it (`git log`), `AGENTS.md`, `data/validation/migration_ledger.jsonl` | The pairing ratchet beside the physics Components over the same commits (chapter 01's rule, without the browser demos' own, so the line ends on the hero's number); the rule it enforces |
+| Every crate's run-time dependencies | How many crates use each shared crate, and which domains' crates use it directly |
+
+Data a figure needs only once a reader points at it (each readout's other rows) is kept out of the page, in one content-hashed file, `/assets/figdata.<hash>.json`, named in the page's `fs-figdata` meta tag and fetched once.
+
+Chapter 08 ("Built on it") also reads FrankenSim's own `data/kitchens/grades/*/receipt.jsonl` (the kitchen lab-test grades) and the projects that build on FrankenSim. `src/world.ts` reads those from `FRANKEN_PROJECTS` (default `~/projects`): one checkout per GitHub repository (the one named after it; clones, worktrees and a frozen repository that says where it continues are skipped), each at its commit at HEAD, only read. A project links FrankenSim's crates (an `fs-*` dependency in a Cargo.toml, from a FrankenSim path, its git URL or a vendored copy whose UPSTREAM.md names FrankenSim), copies audited files (rows of `registries/lifts.toml` that cite a FrankenSim file and its hash), or pins a commit (rows of `franken-stack.lock`); `pins/frankensim.json` marks one that runs FrankenSim's pinned binary. Only repositories on the `PUBLIC` list in `src/world.ts` (public on GitHub) are counted, drawn or named; private projects stay off the site. The featured cards read FrankenRobotics' `tests/fixtures/oracle/fsim/g1_fd_digest.toml` and `crates/frob-core/src/evidence.rs`, FrankenMining's `docs/delivery/GATE-DET-01.md`, `KILL-PUSH-PDLP.md` and its winding fixtures, and JazzChords.org's `physical/parameter-packs/piano-v2-soundboard.json`, its generator's Cargo.toml, `dsp/concert-grand/src/piano_v2.rs` and the pack's hash test; the two pictures are those sites' own `web/media/lineup.webp`, copied with their SHA-256. The scan is cached in `.cache/world-scan.json` by each repository's HEAD and a fingerprint of the scan's own code.
 
 Results the receipt does not record are labelled on their tile by origin (README, commit), and the figure's "How we measured" names the file or commit. Each capability's plain-words scope is written in `src/boundaries.ts` against a fingerprint of the registry's note; when the note changes, the build stops until the scope is read again.
 
@@ -51,14 +68,16 @@ Results the receipt does not record are labelled on their tile by origin (README
 
 `media/posters/` holds one picture per live sub-site, each cut from that app's own image. `bun run posters` (`src/posters.ts`) makes them and records in `media/posters/posters.json` where each came from, its SHA-256 and the crop. It needs network access, Chrome, ImageMagick and `cwebp`; the build only copies its output. `bun src/icons.ts` draws `static/favicon.ico` and `static/apple-touch-icon.png` from `static/icon.svg`.
 
-`media/clips/` holds chapter 05's listening pairs: for three notes never used for tuning, FrankenSim's offline render, the real recording it is graded against, and the /instrument-tests/ app's spectrogram of each. `bun run clips` (`src/clips.ts`) copies them from that app's built data in the FrankenSim checkout (`apps/instrument-explorer/dist-cf/instrument-tests/data`; the checkout does not commit audio), after checking that each render is the one the committed grade ledger graded, and records each file's source path and SHA-256 in `media/clips/clips.json`. The build checks every file against that record and only copies.
+`media/clips/` holds chapter 06's listening pairs: for three notes never used for tuning, FrankenSim's offline render, the real recording it is graded against, and the /instrument-tests/ app's spectrogram of each. `bun run clips` (`src/clips.ts`) copies them from that app's built data in the FrankenSim checkout (`apps/instrument-explorer/dist-cf/instrument-tests/data`; the checkout does not commit audio), after checking that each render is the one the committed grade ledger graded, and records each file's source path and SHA-256 in `media/clips/clips.json`. The build checks every file against that record and only copies.
 
 ## Layout
 
 | Path | Holds |
 | --- | --- |
-| `src/home.ts`, `src/chapters/` | The hero (five differences, each with its number and chapter), then one file per chapter (`machines`, `world` … `instruments`, `bits`, `evidence`, `rust`); `frame.ts` holds the close and its verified commands |
-| `src/world.ts` | Chapter 02's numbers: the scan of the projects that build on FrankenSim, the three featured projects' results and pictures, FrankenSim's own applications |
+| `src/home.ts`, `src/hero.ts` | The chapter order; the hero: the thesis, the domain wheel, five numbers and the usual way beside FrankenSim's |
+| `src/physics.ts` | The breadth and the architecture: Components and domains, the gallery's domains and pairs, the substrate, the contract, the ratchet, the brake and its runs, the registry |
+| `src/chapters/` | One file per chapter: `physics` (01), `shared` (02), `kernel` (03), `describe` (04), `computed` (05), `validated` (06, with `instruments`), `bits` (07, with `evidence`), `world` (08, with `machines`), `rust` (09); `frame.ts` holds the close and its verified commands |
+| `src/world.ts` | Chapter 08's numbers: the scan of the projects that build on FrankenSim, the three featured projects' results and pictures, FrankenSim's own applications |
 | `src/figures/` | Scripts for the figures that respond to the reader, mounted when they come near (`src/client/home.ts`); `_grid.ts` and `_tabs.ts` are shared by several |
 | `src/styles/` | One stylesheet per chapter, appended to `static/home.css` at build time |
 | `src/docs.ts`, `static/docs.css`, `static/docs.js` | The docs pages, the docs index and `/search/`; the reader's styles; search (Pagefind), copy buttons and the contents rail |
@@ -72,11 +91,11 @@ The issue viewer (`/beads/`) and the fs-wasm engine (`/fs-wasm/`) are copied fro
 
 ## The live figures
 
-Four figures run FrankenSim itself in the reader's tab: editing the watch escapement (03 Describe, `#edit`), the elevator with one clause deleted (04 Computed, `#catch`), striking the drum (`#drum`), and the native-against-WebAssembly bits (07 Same bits, `#parity`). The engine is FrankenSim's own browser runtime, `crates/fs-runtime-wasm`, built from the checkout's HEAD into `engine/dist/` by `engine/build.sh` (see `engine/README.md`; the build does not run it, and it reuses `engine/dist/` as long as its `BUILD.json` names the module it holds).
+Four figures run FrankenSim itself in the reader's tab: editing the watch escapement (04 Describe it, `#edit`), the elevator with one clause deleted (05 Behaviour emerges, `#catch`), striking the drum (`#drum`), and the native-against-WebAssembly bits (07 Same bits, `#parity`). A fifth, the eddy-current brake (02 Shared by design, `#brake`), is run by the same module when the page is built. The engine is FrankenSim's own browser runtime, `crates/fs-runtime-wasm`, built from the checkout's HEAD into `engine/dist/` by `engine/build.sh` (see `engine/README.md`; the build does not run it, and it reuses `engine/dist/` as long as its `BUILD.json` names the module it holds).
 
 | Path | Holds |
 | --- | --- |
-| `src/live.ts` | Each live figure's first view, computed when the site is built by the same module under Bun (`engine/first.ts`): the runs, their digests, refusals and the closed-form checks, cached in `.cache/live-<key>.json` by the module's hash, the device bundles and its own source. It also publishes the engine under `/engine/` |
+| `src/live.ts` | Each live figure's first view, computed when the site is built by the same module under Bun (`engine/first.ts`): the runs, their digests, refusals and the closed-form checks, cached in `.cache/live-<key>.json` by the module's hash, the device bundles, the code that asks (its own source, `_plot.ts`, `engine/first.ts`, `protocol.js`, the module's glue) and what the runs are checked against (`runtime.test.mjs`, the receipt). It also publishes the engine under `/engine/` |
 | `src/liveparts.ts` | Markup the live figures share: the strip comparing the build's digest with the tab's, the description excerpts |
 | `src/figures/_engine.ts`, `_plot.ts` | The page's one engine Worker and per-device bundle fetches; reading and drawing a run, shared with the build so both draw the same thing |
 | `src/figures/escapement.ts`, `catch.ts`, `drum.ts`, `parity.ts` | The four figures' scripts |
@@ -92,9 +111,11 @@ Published under `/engine/`: `fs_runtime_wasm_bg.<hash>.wasm` (5.86 MB, about 1.4
 
 | Request | Answer |
 | --- | --- |
-| `/architecture`, `/kernel` | 301 to `/#rust` |
+| `/architecture` | 301 to `/#shared` |
+| `/kernel` | 301 to `/#kernel` |
 | `/epistemics` | 301 to `/#evidence` |
-| `/flagships`, `/e2e`, `/lab` | 301 to `/#machines` |
+| `/e2e` | 301 to `/#gallery` |
+| `/flagships`, `/lab` | 301 to `/#machines` |
 | `/roadmap` | 301 to `/beads/` |
 | `/getting-started` | 301 to `/docs/getting-started/` |
 | `/glossary` | 301 to `/docs/glossary/` |
@@ -104,4 +125,4 @@ Published under `/engine/`: `fs_runtime_wasm_bg.<hash>.wasm` (5.86 MB, about 1.4
 | `/opengraph-image`, `/twitter-image`, `/icon`, `/beads/graph/*-image` | served as `image/png` |
 | `*.wasm` | served as `application/wasm` |
 
-Files under `/assets/` carry a content hash and are cached for a year; fonts for a week; a 404 is never cached. Deploying is a separate, deliberate step (`bunx wrangler deploy` after a clean build).
+Files under `/assets/`, and the engine's files under `/engine/` but its `BUILD.json`, carry a content hash and are cached for a year; fonts for a week; a 404 is never cached, and a 304 (which may revalidate a stored 404) keeps the lifetime the browser already holds. Deploying is a separate, deliberate step (`bunx wrangler deploy` after a clean build).

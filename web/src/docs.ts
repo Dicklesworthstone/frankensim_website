@@ -34,10 +34,9 @@ import {
   workspace,
 } from "./data";
 import { highlight } from "./fsim";
-import { blob, escape, repo } from "./layout";
+import { blob, commitUrl, escape, tree } from "./layout";
 import { grouped, icon } from "./parts";
 
-const tree = (path: string) => `${repo}/tree/main/${path}`;
 /** GitHub's anchor for a heading's text (inline code's backticks already removed). */
 export const anchor = (text: string) =>
   text
@@ -83,7 +82,7 @@ function resolve(from: string, href: string, ids: Set<string>, broken: string[])
     else if (seg && seg !== ".") parts.push(seg);
   }
   const path = parts.join("/");
-  if (pathOf[path]) return pathOf[path] + (frag ? `#${frag}` : "");
+  if (Object.hasOwn(pathOf, path)) return pathOf[path] + (frag ? `#${frag}` : "");
   if (trackedPaths.has(path)) return blob(path) + (frag ? `#${frag}` : "");
   if (folders.has(path)) return tree(path);
   broken.push(href);
@@ -133,7 +132,8 @@ const fromRepo: DocPage[] = DOCS.map((path) => {
         c.attrSet("href", resolve(path, String(c.attrGet("href") ?? ""), ids, broken));
         c.attrSet("class", "txt");
       }
-  if (broken.length) console.warn(`${path}: links to nothing in the repository: ${broken.join(", ")}`);
+  // A rendered doc must not link to nothing: the build stops, as it does for every other source it cannot follow.
+  if (broken.length) throw Error(`${path} links to nothing in the repository at HEAD: ${broken.join(", ")}`);
   const { slug, deck } = FROM_REPO[path as (typeof DOCS)[number]];
   return {
     slug,
@@ -159,7 +159,7 @@ const gettingStarted: DocPage = {
     { id: "what-happens", text: "What happens" },
     { id: "next", text: "Next" },
   ],
-  html: `<h2 id="run-a-device">Run a device</h2><p>Each command below is checked against the repository when this page is built: the files it names are tracked at <a class="txt" href="${repo}/commit/${head.sha}">${head.short}</a>, and fs-cli's usage still accepts its form.</p>${stepList()}
+  html: `<h2 id="run-a-device">Run a device</h2><p>Each command below is checked against the repository when this page is built: the files it names are tracked at <a class="txt" href="${commitUrl(head.sha)}">${head.short}</a>, and fs-cli's usage still accepts its form.</p>${stepList()}
 <h2 id="what-happens">What happens</h2><p><code>frankensim run</code> takes the description through ${stages.length} durable stages, each recorded in the run's ledger:</p><ol class="stage-list">${stages.map((s) => `<li><code>${escape(s)}</code></li>`).join("")}</ol><p>The parts catalogue turns each clause into running physics (${catalogue.slots} registered slots), reading the cited material data sheets the command passes with <code>--materials</code> and <code>--interfaces</code>. <code>explain</code> prints every stage, its receipt, the energy ledger and the verdict on each requirement with its ${budgetKinds.length}-term error budget.</p>
 <h2 id="next">Next</h2><ul class="next-cards"><li><a href="/docs/assembly-reference/"><b>Write a description</b><span>Every clause, with a minimal example of each.</span></a></li><li><a href="/docs/emergence-checklist/"><b>Check it computes</b><span>Test a quantity that was never an input.</span></a></li><li><a href="/docs/writing-a-component/"><b>Add physics</b><span>A new plug-in part behind Component contract v${contractVersion}.</span></a></li><li><a href="${blob("examples/assemblies/README.md")}"><b>Browse the gallery</b><span>Every device, its oracle and its recorded result.</span></a></li></ul>`,
 };
@@ -203,13 +203,13 @@ const cratesPage: DocPage = {
   deck: `All ${workspace.crates} crates by layer, each with its description, tests, dependencies and contract`,
   group: "Reference",
   toc: STACK.map((l) => ({ id: `layer-${l.id.toLowerCase()}`, text: `${l.id} ${l.name} (${l.count})` })),
-  html: `<p>Every crate in the repository at <a class="txt" href="${repo}/commit/${head.sha}">${head.short}</a>, from the tools and the orchestration layer down to the shared utilities. A crate may depend on its own layer and the layers below it, never above (<code>xtask check-layers</code>); its description is its Cargo.toml's, and each has a <code>CONTRACT.md</code> with the ${contractSections.length} sections <code>xtask check-contracts</code> requires.</p>
+  html: `<p>Every crate in the repository at <a class="txt" href="${commitUrl(head.sha)}">${head.short}</a>, from the tools and the orchestration layer down to the shared utilities. A crate may depend on its own layer and the layers below it, never above (<code>xtask check-layers</code>); its description is its Cargo.toml's, and ${workspace.contracts === workspace.crates ? "each has" : `${workspace.contracts} of ${workspace.crates} have`} a <code>CONTRACT.md</code> with the ${contractSections.length} sections <code>xtask check-contracts</code> requires.</p>
 ${STACK.map((l) => {
   const list = crates.filter((c) => c.layer === l.id).sort((a, b) => a.name.localeCompare(b.name));
   return `<h2 id="layer-${l.id.toLowerCase()}">${l.id} · ${escape(l.name)} <span class="lvl-tag">${list.length}</span></h2><p class="lvl-bar">${escape(l.role[0]!.toUpperCase() + l.role.slice(1))}.</p><div class="table" tabindex="0" role="region" aria-label="${escape(`${l.id} ${l.name}: crate, description, tests, uses, used by`)}"><table class="crates"><thead><tr><th>Crate</th><th>Description</th><th>Tests</th><th>Uses</th><th>Used by</th></tr></thead><tbody>${list
     .map(
       (c) =>
-        `<tr id="${escape(c.name)}"><td><a class="txt" href="${tree(`${c.dir}/src`)}"><code>${escape(c.name)}</code></a><br><a class="ct" href="${blob(`${c.dir}/CONTRACT.md`)}">contract</a>${c.standalone ? '<span class="ct">own workspace</span>' : ""}</td><td>${escape(c.description)}</td><td class="n">${grouped(crateTests[c.dir] ?? 0)}</td><td class="n">${c.fsDeps.length}</td><td class="n">${usedBy.get(c.name) ?? 0}</td></tr>`,
+        `<tr id="${escape(c.name)}"><td><a class="txt" href="${tree(`${c.dir}/src`)}"><code>${escape(c.name)}</code></a>${c.contract ? `<br><a class="ct" href="${blob(`${c.dir}/CONTRACT.md`)}">contract</a>` : ""}${c.standalone ? '<span class="ct">own workspace</span>' : ""}</td><td>${escape(c.description)}</td><td class="n">${grouped(crateTests[c.dir] ?? 0)}</td><td class="n">${c.fsDeps.length}</td><td class="n">${usedBy.get(c.name) ?? 0}</td></tr>`,
     )
     .join("")}</tbody></table></div>`;
 }).join("")}`,
@@ -303,7 +303,7 @@ ${p.source ? `<p class="source"><a class="txt" href="${blob(p.source)}">${escape
 
 const card = (p: DocPage) => `<li><a class="card" href="${p.url}"><b>${escape(p.title)}</b><span>${escape(p.deck)}.</span></a></li>`;
 export const docsIndex = `<div class="docs-home wrap"><p class="kick"><span class="joint on" aria-hidden="true"></span>FrankenSim's docs</p><h1 class="d2">Docs</h1>
-<p class="lede">How to describe a device, run it and read its evidence, with every capability and every crate. ${docPages.length} pages; press <kbd>/</kbd> to search them.</p>
+<p class="lede">One kernel couples mechanics, heat, fluids, electromagnetics, acoustics, chemistry and control. These pages show how to describe a device, run it and read its evidence, with every capability and every crate. ${docPages.length} pages; press <kbd>/</kbd> to search them.</p>
 ${GROUPS.map((g) => `<section class="shelf"><h2 class="micro">${g}<span>${docPages.filter((p) => p.group === g).length} pages</span></h2><ul class="cards">${docPages.filter((p) => p.group === g).map(card).join("")}</ul></section>`).join("")}</div>`;
 
 export const searchPage = `<div class="search-page wrap"><p class="kick"><span class="joint on" aria-hidden="true"></span>FrankenSim's docs</p><h1 class="d2">Search the docs</h1>

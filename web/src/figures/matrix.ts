@@ -4,6 +4,7 @@
  * note at their final sizes; this moves one highlight square, swaps the readout's text and sets one attribute.
  */
 import { grid, type GridLayout } from "./_grid";
+import { shared } from "./_pick";
 import { tabs } from "./_tabs";
 
 type Row = [fam: string, note: string, held: 0 | 1, inside: number, outside: number, noRuler: number, graded: string, render: string];
@@ -21,18 +22,20 @@ const words = ([fam, note, held, inside, outside, noRuler, graded, render]: Row)
     foot: `graded ${graded} · render ${render}`,
   };
 };
-export default function matrix(el: HTMLElement) {
-  const data = JSON.parse(el.querySelector<HTMLScriptElement>('script[data-embed="matrix"]')!.textContent!) as { notes: Row[]; start: number; w: GridLayout; n: GridLayout };
+export default async function matrix(el: HTMLElement) {
   const fields = [...el.querySelectorAll<HTMLElement>("[data-k]")];
   const bar = el.querySelector<HTMLElement>("[data-k-w]");
   const held = el.querySelector<HTMLElement>("[data-k-held]");
   const box = el.querySelector<HTMLElement>(".gm")!;
   tabs(el, (view) => (box.dataset.view = view));
+  // Every note's grade, kept out of the page (parts.ts `share`): fetched once, when the matrix comes near.
+  const data = await shared<{ notes: Row[]; start: number; w: GridLayout; n: GridLayout }>("matrix");
   grid({
     plot: el.querySelector<HTMLElement>(".gm-plot")!,
     svgs: { w: el.querySelector<SVGSVGElement>(".gm-w")!, n: el.querySelector<SVGSVGElement>(".gm-n")! },
     layouts: { w: data.w, n: data.n },
     start: data.start,
+    live: el.querySelector<HTMLElement>(".gm-ro[aria-live]"),
     show(i) {
       const n = words(data.notes[i]!);
       for (const f of fields) f.textContent = n[f.dataset.k as keyof typeof n];

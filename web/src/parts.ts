@@ -1,14 +1,14 @@
 import { escape } from "./layout";
 
 /** The tag on a figure: `data` draws recorded results, `repo` reads the repository, `example` is a worked example. */
-export type Kind = "data" | "repo" | "example" | "live";
-const KIND: Record<Kind, string> = { data: "Recorded results", repo: "From the repository", example: "Worked example", live: "Runs in your tab" };
+export type Kind = "data" | "repo" | "example" | "live" | "run";
+const KIND: Record<Kind, string> = { data: "Recorded results", repo: "From the repository", example: "Worked example", live: "Runs in your tab", run: "Run at build" };
 
 /**
  * Where the numbers in a figure come from. Every figure names its sources, so that nothing on the page is a mock-up
  * of the engine or a number without a file behind it.
  */
-export type Source = "receipt" | "levelc" | "fsim" | "readme" | "commit" | "registry" | "maturity" | "ledger" | "tree" | "cli" | "apps" | "projects" | "kitchen" | "engine";
+export type Source = "receipt" | "levelc" | "fsim" | "readme" | "commit" | "registry" | "maturity" | "ledger" | "tree" | "cli" | "apps" | "projects" | "kitchen" | "engine" | "cards" | "code" | "ratchet";
 const SOURCE: Record<Source, [string, string]> = {
   receipt: ["summary-receipt.json", "examples/assemblies/summary-receipt.json: the gallery's no-mock end-to-end run, retained in the repository"],
   levelc: ["receipts-v1.jsonl", "data/vv-corpus/level-c/receipts-v1.jsonl: comparisons with published experiments, one receipt each"],
@@ -24,6 +24,9 @@ const SOURCE: Record<Source, [string, string]> = {
   projects: ["their repositories", "the projects beside FrankenSim that build on it, each read at its commit at HEAD when this page was built"],
   kitchen: ["kitchen grades", "data/kitchens/grades/*/receipt.jsonl: one receipt per kitchen scenario, graded against a published lab test"],
   engine: ["fs-runtime-wasm", "crates/fs-runtime-wasm: FrankenSim's browser runtime, built from this commit (/engine/BUILD.json), run when the page was built and again in your tab"],
+  cards: ["material cards", "data/matdb/seed-v1: the cited material and interface cards, each with its source and validity"],
+  code: ["source", "FrankenSim's Rust source at the commit this page was built from: the lines are named in the method"],
+  ratchet: ["enumeration-ratchet.json", "enumeration-ratchet.json, read at every commit that changed it (git log), and the Components counted at each"],
 };
 
 /** An icon: a 24-unit line drawing in the text's colour. Its stroke is set by the `.i` rule in static/site.css. */
@@ -52,11 +55,16 @@ export const ICONS = {
   nodes: '<circle cx="12" cy="12" r="2.6"/><circle cx="4.5" cy="5.5" r="1.8"/><circle cx="19.5" cy="5.5" r="1.8"/><circle cx="4.5" cy="18.5" r="1.8"/><circle cx="19.5" cy="18.5" r="1.8"/><path d="m6 6.8 4 3.4M18 6.8l-4 3.4M6 17.2l4-3.4M18 17.2l-4-3.4"/>',
 } as const;
 
-/** A heading with one phrase picked out: `Same seed, *same bits*.`; `_phrase_` sets it in the serif italic. */
+/**
+ * A heading with one phrase picked out: `Same seed, *same bits*.` sets it in the chapter's colour, and
+ * `«a description»` in the serif italic. Both marks are explicit: an underscore is only an underscore
+ * (`energy_residual_j` survives), and an asterisk opens a phrase only at the start of a word and closes one only at
+ * its end, so `N*m` stays as written.
+ */
 export const title = (s: string) =>
   escape(s)
-    .replace(/_(.+?)_/g, '<em class="serif">$1</em>')
-    .replace(/\*(.+?)\*/g, '<em class="g">$1</em>');
+    .replace(/«(.+?)»/g, '<em class="serif">$1</em>')
+    .replace(/(^|[\s(“"'‘—–-])\*(?=\S)(.+?)(?<=\S)\*(?=$|[\s.,;:!?)”"'’—–-])/g, '$1<em class="g">$2</em>');
 
 /**
  * Powers of ten and the like, 10^−12, set as 10<sup>−12</sup> (the fonts carry no superscript digits past ³), with
@@ -113,22 +121,52 @@ export function section(o: {
   more?: [text: string, href: string];
   body: string;
   layout?: "wide" | "split";
+  /**
+   * Addresses an earlier version of the page gave this content (/#grades, /#bench …), kept so that old links still
+   * land here: each is an empty marker at the section's top, scrolled to like the section itself.
+   */
+  alias?: string[];
 }) {
   const head = `<p class="kick small"><span class="joint on" aria-hidden="true"></span>${escape(o.eyebrow)}</p><h3 class="d3" id="${o.id}-title">${title(o.title)}</h3>`;
   const more = o.more ? `<a class="more" href="${o.more[1]}">${escape(o.more[0])}${icon("right")}</a>` : "";
   const kicker = o.kicker ? `<p class="kicker">${copy(o.kicker)}</p>` : "";
+  const alias = (o.alias ?? []).map((a) => `<span class="alias" id="${a}" aria-hidden="true"></span>`).join("");
   return o.layout === "split"
-    ? `<section class="sec split" id="${o.id}" aria-labelledby="${o.id}-title"><div class="wrap split-grid"><div class="sec-head">${head}${kicker}${more}</div><div class="sec-body">${o.body}</div></div></section>`
-    : `<section class="sec" id="${o.id}" aria-labelledby="${o.id}-title"><div class="wrap"><div class="sec-head wide"><div>${head}${kicker}</div>${more}</div><div class="sec-body">${o.body}</div></div></section>`;
+    ? `<section class="sec split" id="${o.id}" aria-labelledby="${o.id}-title">${alias}<div class="wrap split-grid"><div class="sec-head">${head}${kicker}${more}</div><div class="sec-body">${o.body}</div></div></section>`
+    : `<section class="sec" id="${o.id}" aria-labelledby="${o.id}-title">${alias}<div class="wrap"><div class="sec-head wide"><div>${head}${kicker}</div>${more}</div><div class="sec-body">${o.body}</div></div></section>`;
 }
 
-const SHORT: Record<Kind, string> = { data: "Recorded", repo: "Repository", example: "Example", live: "Live" };
-/** The figure's tags as one chip, which a phone shows in place of the separate ones. */
+/**
+ * A row of tabs over one figure's views, written as the standard tabs pattern: each `[role=tab]` names the panel it
+ * controls, and each panel (`tabPanel`) names the tab that labels it. The first tab is selected in the markup.
+ * Without JavaScript the buttons would do nothing, so `html:not(.js)` hides the row (home.css): a figure whose views
+ * are stacked (`stack`) then shows every view one under another; one whose tabs only recolour a drawing keeps the
+ * drawing, which already holds every value.
+ */
+export function tabList(o: { id: string; label: string; tabs: [view: string, html: string][]; panel?: (view: string) => string; className?: string }) {
+  return `<div class="tabs${o.className ? ` ${o.className}` : ""}" role="tablist" aria-label="${escape(o.label)}">${o.tabs
+    .map(
+      ([view, html], i) =>
+        `<button type="button" role="tab" id="${o.id}-tab-${view}" aria-selected="${i === 0}" aria-controls="${o.panel ? o.panel(view) : `${o.id}-panel-${view}`}"${i ? ' tabindex="-1"' : ""} data-view="${view}">${html}</button>`,
+    )
+    .join("")}</div>`;
+}
+/**
+ * A tab panel's attributes: its id, its role and the tab that labels it (`tabList` with the same id). A panel with
+ * nothing focusable inside takes the focus itself, as the pattern asks.
+ */
+export const tabPanel = (id: string, view: string, labelledBy = view, focusable = true) =>
+  `id="${id}-panel-${view}" role="tabpanel" aria-labelledby="${id}-tab-${labelledBy}"${focusable ? ' tabindex="0"' : ""}`;
+
+const SHORT: Record<Kind, string> = { data: "Recorded", repo: "Repository", example: "Example", live: "Live", run: "Run at build" };
+/**
+ * The figure's tags as one chip, which a phone shows in place of the separate ones. It carries no tooltip: a phone
+ * shows none, and each source is named in the figure's "How we measured".
+ */
 function oneTag(kind: Kind | undefined, source: Source[]) {
   if (!kind && !source.length) return "";
   const text = [kind ? SHORT[kind] : "", source.map((s) => SOURCE[s][0]).join(" · ")].filter(Boolean).join(" · ");
-  const t = source.map((s) => `${SOURCE[s][0]}: ${SOURCE[s][1]}`).join("; ");
-  return `<span class="tag-one"${t ? ` title="${escape(t)}"` : ""}>${escape(text)}</span>`;
+  return `<span class="tag-one">${escape(text)}</span>`;
 }
 
 /** Words in a line of copy, as a reader counts them. */
@@ -169,6 +207,20 @@ export function figure(o: {
 /** Embeds data for a figure's script in its markup, so the figure needs no second request. */
 export const embed = (name: string, data: unknown) =>
   `<script type="application/json" data-embed="${name}">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`;
+
+/**
+ * Data a figure's script needs only once the reader points at it (each readout's other rows): kept out of the page,
+ * in one content-hashed file the build writes beside it (`/assets/figdata.<hash>.json`, named in the page's
+ * `fs-figdata` meta tag) and fetched once, when the first such figure mounts. The figure's first view is in the page
+ * all the same, so nothing waits on the file.
+ */
+const SHARED = new Map<string, unknown>();
+export const share = (name: string, data: unknown) => {
+  if (SHARED.has(name)) throw Error(`Two figures share data under the name ${name}`);
+  SHARED.set(name, data);
+  return "";
+};
+export const sharedData = () => JSON.stringify(Object.fromEntries(SHARED));
 
 export const grouped = (n: number) => n.toLocaleString("en-US");
 /** A percentage with the given decimals: 0.0981 → "9.81%". */

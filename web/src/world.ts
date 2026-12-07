@@ -1,7 +1,8 @@
 /**
- * Chapter 02's numbers: the projects beside FrankenSim that build on it, and how. Read when the site is built from
- * the repositories in FRANKEN_PROJECTS (default ~/projects), each at its commit at HEAD (`git ls-files`, then
- * `git cat-file` on HEAD:path), never from a working tree, so local edits never reach the page. Nothing is written
+ * Chapter 08's numbers: the projects beside FrankenSim that build on it, and how. Read when the site is built from
+ * the repositories in FRANKEN_PROJECTS (default ~/projects), each at its commit at HEAD (`git diff-tree` of HEAD
+ * against the empty tree, then `git cat-file` on HEAD:path), never from a working tree or an index, so local edits
+ * never reach the page. Nothing is written
  * to any of them. FrankenSim's own applications come from the FrankenSim checkout (src/data.ts).
  *
  * A project counts once, from the checkout named after its GitHub repository (clones and worktrees beside it are
@@ -100,8 +101,10 @@ const fixture = (p: string) => /(^|\/)(tests?|fixtures?|testdata|target)\//.test
 const FS_DEP = /frankensim\/crates\/(fs-[a-z0-9-]+)|github\.com\/[^/]+\/frankensim\b/;
 
 function scanRepo(dir: string, sha: string): RepoScan {
+  // HEAD's files (not the index's), as a diff against the empty tree, which takes git's pathspecs.
+  const empty = decoder.decode(gitIn(dir, ["hash-object", "-t", "tree", "/dev/null"])).trim();
   const listed = decoder
-    .decode(gitIn(dir, ["ls-files", "-z", "--", ...SPECS]))
+    .decode(gitIn(dir, ["diff-tree", "-r", "-z", "--name-only", "--no-commit-id", empty, "HEAD", "--", ...SPECS]))
     .split("\0")
     .filter((p) => p && !fixture(p));
   const files = readAt(dir, listed);
@@ -236,7 +239,8 @@ const scans = (() => {
     // One checkout per GitHub repository: the one named after it. Clones beside it (franken_x_fix, …) are skipped.
     const gh = /github\.com[:/]([^/]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(url);
     if (!gh || gh[2] !== name) continue;
-    const sha = headOf(gitDir);
+    // A repository whose refs git keeps another way (reftable) is asked through git; one with no commit is skipped.
+    const sha = headOf(gitDir) ?? (Bun.spawnSync(["git", "-C", dir, "rev-parse", "--verify", "-q", "HEAD"], { stdout: "pipe", stderr: "pipe" }).stdout.toString().trim() || null);
     if (!sha) continue;
     now[name] = cache[name]?.sha === sha ? cache[name]! : scanRepo(dir, sha);
   }
@@ -369,7 +373,12 @@ export const projects: Project[] = (() => {
   const order: Wiring[] = ["link", "copy", "pin"];
   return out.sort((a, b) => order.indexOf(a.wiring) - order.indexOf(b.wiring) || b.count - a.count || a.name.localeCompare(b.name));
 })();
-if (projects.length < 3) throw Error(`The scan of ${projectsDir} found ${projects.length} projects that build on FrankenSim; chapter 02 needs its three featured ones`);
+if (projects.length < 3) throw Error(`The scan of ${projectsDir} found ${projects.length} projects that build on FrankenSim; chapter 08 needs its three featured ones`);
+{
+  // A public project the scan did not find is missing from every count on the page: say so.
+  const absent = [...PUBLIC].filter((r) => !scans[r]?.units.length);
+  if (absent.length) console.warn(`src/world.ts: ${absent.join(", ")} (public) not found in ${projectsDir} as a checkout that builds on FrankenSim; chapter 08 counts without them`);
+}
 /** The names of the projects that build on FrankenSim but are not on PUBLIC: never shown, only for src/check.ts to
  * make sure that none of them reaches a page. */
 export const unshown = Object.entries(scans)
@@ -380,14 +389,14 @@ export const wiringCounts = Object.fromEntries((["link", "copy", "pin"] as Wirin
 export const takeCounts = TAKES.map((t) => [t, projects.filter((p) => !p.planned && p.takes.includes(t)).length] as const);
 const project = (id: string) => {
   const p = projects.find((x) => x.id === id);
-  if (!p) throw Error(`${id} no longer builds on FrankenSim, or is not in ${projectsDir}: chapter 02 features it`);
+  if (!p) throw Error(`${id} no longer builds on FrankenSim, or is not in ${projectsDir}: chapter 08 features it`);
   return p;
 };
 
 /* ---------- The three featured projects, from the files that hold their results ---------- */
 const repoFiles = (repo: string, paths: string[]) => {
   const m = readAt(join(projectsDir, repo), paths);
-  for (const p of paths) if (!m.has(p)) throw Error(`${repo}: ${p} is not committed at HEAD; chapter 02 reads it`);
+  for (const p of paths) if (!m.has(p)) throw Error(`${repo}: ${p} is not committed at HEAD; chapter 08 reads it`);
   return m;
 };
 const must = (s: string, re: RegExp, what: string) => {
@@ -430,6 +439,9 @@ export const robotics = (() => {
   };
   const f = repoFiles("franken_robotics", Object.values(P));
   const d = Bun.TOML.parse(text(f, P.digest)) as { pin: string; tolerance_note: string; captured: string; payload: { rollout_steps: number; rollout_h: [number, number]; links: number; actuators: number; mass_kg: string; nv: number } };
+  const p = d.payload;
+  if (typeof d.pin !== "string" || typeof d.captured !== "string" || ![p?.rollout_steps, p?.rollout_h?.[0], p?.rollout_h?.[1], p?.links, p?.actuators, Number(p?.mass_kg), p?.nv].every((x) => Number.isFinite(x)))
+    throw Error(`${P.digest} has changed shape: update src/world.ts`);
   const ulp = Number(must(d.tolerance_note, /bit-exact \((\d+) ULP\)/, `${P.digest} tolerance`)[1]);
   const tiers = text(f, P.tiers);
   must(tiers, /`Static` > `Referee` > mutually incomparable fast tiers/, `${P.tiers} tier order`);
@@ -522,6 +534,10 @@ export const jazz = (() => {
   };
   const hz = pack.modes.map((m) => m.frequencyHz).sort((a, b) => a - b);
   if (hz.length !== pack.work.modeCount) throw Error(`${P.pack}: ${hz.length} modes listed, ${pack.work.modeCount} counted`);
+  const g = pack.geometry;
+  const w = pack.work;
+  if (typeof pack.frankensimCommit !== "string" || hz.length < 2 || ![...hz, g.lengthM, g.widthM, g.thicknessM, g.ribCount, g.bridgeCount, w.freeDofs, w.triangleCount, w.maximumEigenResidual, w.certifiedSliceCount].every((x) => Number.isFinite(x)))
+    throw Error(`${P.pack} has changed shape: update src/world.ts`);
   // The modes per band on a log scale, for the card's drawing: 40 bands from the lowest mode to the highest.
   const lo = Math.log10(hz[0]!);
   const hi = Math.log10(hz[hz.length - 1]!);
@@ -558,7 +574,7 @@ export const ownApps = (() => {
     conservation: { energy_residual_rel: number; mass_residual_rel: number; passed: boolean };
     null_baselines: { static_nameplate: { beaten: boolean } };
   }
-  const grades = tracked(KITCHEN_GRADES).flatMap((p) =>
+  const grades = tracked(`:(glob)${KITCHEN_GRADES}`).flatMap((p) =>
     show(p)
       .split("\n")
       .filter((l) => l.trim())

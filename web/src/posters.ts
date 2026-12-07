@@ -43,11 +43,8 @@ const POSTERS: Poster[] = [
     source: { kind: "shot", url: "https://frankensim.org/turbine/", viewport: [1440, 900], wait: 9000 },
     crop: [345, 135, 720, 480],
   },
-  {
-    id: "wright-flyer",
-    source: { kind: "shot", url: "https://frankensim.org/wright-flyer/", viewport: [1440, 900], wait: 7000, click: "Take the controls", after: 4300 },
-    crop: [195, 150, 1050, 700],
-  },
+  // No Wright Flyer poster: the owner keeps that demo off the site (2026-12-07). Its earlier poster files stay in
+  // media/posters/ (unpublished, see assets.ts), and a re-shoot never photographs it.
   { id: "kitchen-lab", source: { kind: "url", url: "https://frankensim.org/kitchen-lab/kitchen-assets/web_posters/hero-desktop.webp" }, crop: [650, 100, 1270, 847] },
   { id: "music", source: { kind: "repo", path: "apps/instrument-lab/public/og.png" }, crop: [570, 88, 630, 420] },
   { id: "instrument-tests", source: { kind: "url", url: "https://frankensim.org/instrument-tests/share/og.png" }, crop: [600, 48, 548, 365] },

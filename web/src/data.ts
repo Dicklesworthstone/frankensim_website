@@ -2,8 +2,8 @@
  * Every number on the site, read from the FrankenSim checkout when the site is built. Nothing here is typed in.
  *
  * FRANKENSIM_DIR names the checkout (default ~/projects/frankensim). It is only read, never written. Files come
- * from the commit at HEAD (`git show HEAD:path`, `git ls-files`, `git grep … HEAD`), never from the working tree,
- * so uncommitted edits in the checkout do not reach the page. Each reader checks the shape of what it reads and
+ * from the commit at HEAD (`git show HEAD:path`, `git diff-tree` of HEAD against the empty tree, `git grep … HEAD`),
+ * never from the working tree or the index, so uncommitted edits in the checkout do not reach the page. Each reader checks the shape of what it reads and
  * stops the build when a file has changed in a way the page cannot follow.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,17 +13,19 @@ export const fsimDir = resolve(process.env.FRANKENSIM_DIR ?? join(process.env.HO
 if (!existsSync(join(fsimDir, ".git"))) throw Error(`${fsimDir} is not a FrankenSim checkout (set FRANKENSIM_DIR)`);
 
 const decoder = new TextDecoder();
-function git(...args: string[]): string {
+export function git(...args: string[]): string {
   const p = Bun.spawnSync(["git", "-C", fsimDir, ...args], { stdout: "pipe", stderr: "pipe" });
   if (p.exitCode !== 0) throw Error(`git ${args.join(" ")}: ${decoder.decode(p.stderr)}`);
   return decoder.decode(p.stdout);
 }
 /** A file as committed at HEAD. */
 export const show = (path: string) => git("show", `HEAD:${path}`);
-/** Tracked paths matching a pathspec. */
-export const tracked = (...specs: string[]) => git("ls-files", "--", ...specs).split("\n").filter(Boolean);
+/** The empty tree: HEAD's files are listed as a diff against it, which takes git's pathspecs (`ls-tree` does not). */
+const EMPTY_TREE = git("hash-object", "-t", "tree", "/dev/null").trim();
+/** Paths committed at HEAD matching a pathspec (not the index's: a staged file is not committed yet). */
+export const tracked = (...specs: string[]) => git("diff-tree", "-r", "-z", "--name-only", "--no-commit-id", EMPTY_TREE, "HEAD", "--", ...specs).split("\0").filter(Boolean);
 /** Many committed files in one git process. */
-function showMany(paths: string[]): Map<string, string> {
+export function showMany(paths: string[]): Map<string, string> {
   const input = paths.map((p) => `HEAD:${p}`).join("\n") + "\n";
   const p = Bun.spawnSync(["git", "-C", fsimDir, "cat-file", "--batch"], { stdin: new TextEncoder().encode(input), stdout: "pipe" });
   const bytes = p.stdout;
@@ -39,14 +41,14 @@ function showMany(paths: string[]): Map<string, string> {
   }
   return out;
 }
-const json = <T>(path: string) => JSON.parse(show(path)) as T;
+export const json = <T>(path: string) => JSON.parse(show(path)) as T;
 const jsonl = <T>(path: string) =>
   show(path)
     .split("\n")
     .filter((l) => l.trim())
     .map((l) => JSON.parse(l) as T);
 /** The one match of a pattern in a file's text, or the build stops: a sentence the page quotes has changed. */
-function find(text: string, re: RegExp, what: string): RegExpExecArray {
+export function find(text: string, re: RegExp, what: string): RegExpExecArray {
   const m = re.exec(text);
   if (!m) throw Error(`${what}: the pattern ${re} no longer matches; update src/data.ts`);
   return m;
@@ -56,6 +58,40 @@ const num = (s: string) => Number(s.replaceAll(",", ""));
 /* ---------- The commit ---------- */
 const [sha, date, subject] = git("log", "-1", "--format=%H%n%cI%n%s").split("\n") as [string, string, string];
 export const head = { sha, short: sha.slice(0, 10), date: date.slice(0, 10), subject };
+
+/* ---------- What GitHub serves ---------- */
+/**
+ * The pages link into the repository on GitHub, which serves the branch HEAD tracks, not this checkout. When HEAD is
+ * on that branch (as last fetched), `published` is null and every link is exact. When it is not yet (on 2026-12-07
+ * FrankenSim's local main and GitHub's main had diverged), the links bend rather than break (layout.ts): a path GitHub
+ * lacks links to the nearest folder it has, a line link to a file whose text differs there drops its line, and a
+ * commit GitHub lacks links to the branch's history. The first build after a push links exactly again.
+ */
+export const published = (() => {
+  const run = (...a: string[]) => Bun.spawnSync(["git", "-C", fsimDir, ...a], { stdout: "pipe", stderr: "pipe" });
+  const up = run("rev-parse", "--abbrev-ref", "HEAD@{upstream}");
+  const ref = (up.exitCode === 0 && decoder.decode(up.stdout).trim()) || "origin/main";
+  if (run("rev-parse", "--verify", "-q", ref).exitCode !== 0) return null;
+  if (run("merge-base", "--is-ancestor", "HEAD", ref).exitCode === 0) return null;
+  const ids = (rev: string) => {
+    const m = new Map<string, string>();
+    for (const rec of git("ls-tree", "-r", "-z", rev).split("\0")) {
+      const tab = rec.indexOf("\t");
+      if (tab > 0) m.set(rec.slice(tab + 1), rec.slice(0, tab).split(" ")[2]!);
+    }
+    return m;
+  };
+  const files = ids(ref);
+  const headIds = ids("HEAD");
+  const dirs = new Set([...files.keys()].flatMap((p) => p.split("/").slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join("/"))));
+  const has = new Map<string, boolean>();
+  /** Whether GitHub's branch has this commit. */
+  const hasCommit = (sha: string) => {
+    if (!has.has(sha)) has.set(sha, run("merge-base", "--is-ancestor", sha, ref).exitCode === 0);
+    return has.get(sha)!;
+  };
+  return { ref, files, dirs, headIds, hasCommit };
+})();
 const firstCommit = git("rev-list", "--max-parents=0", "HEAD").trim().split("\n").pop()!;
 export const history = {
   commits: Number(git("rev-list", "--count", "HEAD").trim()),
@@ -65,7 +101,7 @@ export const history = {
 /* Counts that take git a few seconds over the whole tree are kept in .cache/ (not committed), per commit and per
  * the code that counts them, so an edit to that code counts again. */
 const cacheDir = resolve(import.meta.dir, "../.cache");
-function cached<T>(name: string, make: () => T): T {
+export function cached<T>(name: string, make: () => T): T {
   const file = join(cacheDir, `${name}-${head.short}-${Bun.hash(make.toString()).toString(16).slice(0, 8)}.json`);
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as T;
   const value = make();
@@ -138,7 +174,9 @@ export const crates: Crate[] = (() => {
       // The Wright Flyer demo is kept off the site entirely (the owner's decision, 2026-12-07): its two crates, fs-flyer
       // and its browser binding fs-flyer-wasm, are listed by name only, and another description that names it ("… for
       // the Wright Flyer") is shown without those words. The build stops on a description that still names it.
-      description: /^fs-flyer(?:-wasm)?$/.test(name) ? "" : text.replace(/\s*(?:for|of) the Wright Flyer/gi, ""),
+      // A description that lists a building trade among its examples ("… mufflers, HVAC and waveguides …") is shown
+      // without it: those words name private projects, which the site never names (check.ts scans for them).
+      description: /^fs-flyer(?:-wasm)?$/.test(name) ? "" : text.replace(/\s*(?:for|of) the Wright Flyer/gi, "").replace(/, HVAC and /g, " and "),
       fsDeps: deps.filter((d) => d.startsWith("fs-")),
       extDeps: deps.filter((d) => !d.startsWith("fs-")),
       standalone: toml.workspace !== undefined,
@@ -146,6 +184,7 @@ export const crates: Crate[] = (() => {
     };
   });
   for (const c of out) if (/wright|flyer/i.test(c.description)) throw Error(`${c.dir}/Cargo.toml's description names the Wright Flyer, which the site does not show: update src/data.ts`);
+  for (const c of out) if (/\bhvac\b|roofing|plumbing|sitework/i.test(c.description)) throw Error(`${c.dir}/Cargo.toml's description names a building trade the site keeps off its pages: update src/data.ts`);
   // Each layer's crates, counted from the manifests, must be the README's layer inventory.
   for (const l of LAYER_IDS) {
     const n = out.filter((c) => c.layer === l).length;
@@ -169,7 +208,8 @@ export const counts = cached("counts", () => {
 
 /** Cited material data sheets (one folder each in the seed database) and packed card files. */
 export const cards = {
-  sheets: tracked("data/matdb/seed-v1/*/manifest.tsv").length,
+  // `:(glob)`: a `*` stays within one folder (a plain pathspec's `*` would also match a manifest further down).
+  sheets: tracked(":(glob)data/matdb/seed-v1/*/manifest.tsv").length,
   packs: tracked("*.fsmcdpk", "*.fsintpk", "*.fsmatpk").length,
 };
 
@@ -248,25 +288,34 @@ const dataset = (id: string) => {
   if (!r) throw Error(`${LEVEL_C_FILE} has no ${id}`);
   return r;
 };
+/** Points read from a receipt, every value a number, or the build stops: a field the page plots was renamed. */
+const numbers = <T extends Record<string, number>>(id: string, rows: T[]) => {
+  if (!rows.length || rows.some((p) => Object.values(p).some((v) => !Number.isFinite(v)))) throw Error(`${LEVEL_C_FILE}: ${id}'s points are not the numbers src/data.ts reads`);
+  return rows;
+};
 export const fins = (() => {
   const r = dataset("pires-fonseca-2024-flat-strip-fins");
-  const points = r.points.map((p) => ({
-    re: Number(p.re),
-    computed: Number(p.nu_computed),
-    measured: Number(p.nu_measured),
-    err: Number(p.rel_err),
-    envelope: Number(p.envelope_rel),
-  }));
+  const points = numbers(
+    r.dataset_id,
+    r.points.map((p) => ({
+      re: Number(p.re),
+      computed: Number(p.nu_computed),
+      measured: Number(p.nu_measured),
+      err: Number(p.rel_err),
+      envelope: Number(p.envelope_rel),
+    })),
+  );
   const bias = find(r.model_form_discrepancy, /\+([\d.]+)% to \+([\d.]+)% positive Nu bias/, "fin model-form bias");
   return { ...r, points, ladder: r.ladder ?? [], bias: [Number(bias[1]), Number(bias[2])] as [number, number] };
 })();
 export const contact = (() => {
   const r = dataset("atkins-1964-al6061t6-vacuum-contact");
-  return { ...r, pressureKPa: Number(r.points[0]!.pressure_pa) / 1000, run: String(r.points[0]!.run_id) };
+  const pressureKPa = numbers(r.dataset_id, [{ kpa: Number(r.points[0]?.pressure_pa) / 1000 }])[0]!.kpa;
+  return { ...r, pressureKPa, run: String(r.points[0]!.run_id) };
 })();
 export const panel = (() => {
   const r = dataset("olson-hazell-1977-stiffened-panel");
-  return { ...r, modes: r.points.map((p) => ({ mode: Number(p.mode), computed: Number(p.freq_hz), measured: Number(p.measured_hz), err: Number(p.rel_err), mac: Number(p.mac) })) };
+  return { ...r, modes: numbers(r.dataset_id, r.points.map((p) => ({ mode: Number(p.mode), computed: Number(p.freq_hz), measured: Number(p.measured_hz), err: Number(p.rel_err), mac: Number(p.mac) }))) };
 })();
 export const experimentsPassed = levelC.filter((r) => r.verdict === "pass" && r.acceptance_envelope.observed_max_rel <= r.acceptance_envelope.max_allowed_rel).length;
 
@@ -386,7 +435,7 @@ const RESULTS: Record<string, () => Result> = {
     const [a288, a298] = rubberShift();
     return { value: fx(a298, 3), label: "rubber's time shift factor at 298 K", note: `${fx(a288 / a298, 2)}× faster creep than at 288 K`, origin: "receipt" };
   },
-  servo_mass: () => ({ value: `${fx(e("servo_mass", "final_offset_m") * 1000, 3)} mm`, label: "PID settling offset", note: `against ${sci(e("servo_mass", "pos_m"))} m position error`, origin: "receipt" }),
+  servo_mass: () => ({ value: `${fx(e("servo_mass", "final_offset_m") * 1000, 3)} mm`, label: "PID settling offset", note: `position matches the loop written out to ${sci(e("servo_mass", "pos_m"))} m`, origin: "receipt" }),
   thermostat_pair: () => ({ value: `${fx(e("thermostat_pair", "final_offset_k"), 3)} K`, label: "thermostat's final offset", note: `${f("thermostat_pair", "clamped_samples")} samples at the heater's limit`, origin: "receipt" }),
   drum_strike: () => {
     const a = R.drum_strike?.arrival_samples as Record<string, number> | undefined;
@@ -508,7 +557,7 @@ export interface Assembly {
   family: string;
 }
 export const gallery: Assembly[] = (() => {
-  const files = tracked("examples/assemblies/*.fsim");
+  const files = tracked(":(glob)examples/assemblies/*.fsim"); // the gallery's own files, not any in a folder below
   const texts = showMany(files);
   return files.map((file) => {
     const id = file.split("/").pop()!.replace(/\.fsim$/, "");

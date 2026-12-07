@@ -10,7 +10,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import worker, { MOVED, SUBSITES } from "../worker.js";
-import { fsimDir } from "./data";
+import { fsimDir, show, trackedPaths } from "./data";
 import { host, origin } from "./layout";
 import { assets } from "./serve";
 import { projectsDir, unshown } from "./world";
@@ -105,6 +105,72 @@ for (const [source, { links }] of pages) {
     assert(statSync(file, { throwIfNoEntry: false })?.isFile() || existsSync(join(out, p + ".html")), `${source} links to missing ${dest.pathname}`);
   }
 }
+
+/* ---------- Links into the FrankenSim repository ---------- */
+// Every link to a file or folder of the repository names one committed at HEAD, the commit every number is read
+// from, and a link to a line (#L…) names a line that file has. (A capability's evidence row once linked a receipt
+// that was never committed; the page showed a link to nothing.)
+const REPO_LINK = /^https:\/\/github\.com\/Dicklesworthstone\/frankensim\/(blob|tree)\/[^/]+\/([^#?]+)(?:#L(\d+))?$/;
+const folders = new Set([...trackedPaths].flatMap((p) => p.split("/").slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join("/"))));
+const repoFiles = new Map<string, string[]>();
+const repoLinks = new Set<string>();
+for (const { links } of pages.values()) for (const l of links) if (REPO_LINK.test(l)) repoLinks.add(l);
+for (const l of repoLinks) {
+  const [, kind, raw, line] = REPO_LINK.exec(l)!;
+  const path = decodeURIComponent(raw!);
+  assert(kind === "tree" ? folders.has(path) : trackedPaths.has(path), `A page links to ${path}, which is not committed at HEAD: ${l}`);
+  if (line) {
+    if (!repoFiles.has(path)) repoFiles.set(path, show(path).split("\n"));
+    assert(Number(line) >= 1 && Number(line) <= repoFiles.get(path)!.length, `A page links to line ${line} of ${path}, which has ${repoFiles.get(path)!.length} lines at HEAD`);
+  }
+}
+// GitHub serves the branch, not this checkout: when HEAD is not yet on the branch it tracks, the links above (and the
+// footer's link to the commit) open there only once it is pushed. Said loudly, not stopped on: it is FrankenSim's state.
+{
+  const run = (...a: string[]) => Bun.spawnSync(["git", "-C", fsimDir, ...a], { stdout: "pipe", stderr: "pipe" });
+  const upstream = run("rev-parse", "--abbrev-ref", "HEAD@{upstream}").stdout.toString().trim() || "origin/main";
+  if (run("rev-parse", "--verify", "-q", upstream).exitCode === 0 && run("merge-base", "--is-ancestor", "HEAD", upstream).exitCode !== 0) {
+    const absent = [...repoLinks].map((l) => decodeURIComponent(REPO_LINK.exec(l)![2]!)).filter((p, i, a) => a.indexOf(p) === i && run("cat-file", "-e", `${upstream}:${p}`).exitCode !== 0);
+    // layout.ts bends every link to a path the branch lacks to its nearest published folder, so none should be left.
+    assert.equal(absent.length, 0, `Links to paths GitHub's ${upstream} lacks: ${absent.join(", ")} (link them through blob(), tree() or blobLine() in layout.ts)`);
+    console.warn(`WARNING: FrankenSim's HEAD (${run("rev-parse", "--short=10", "HEAD").stdout.toString().trim()}) is not on ${upstream} as last fetched. The pages link to the nearest folders GitHub has, and to its history instead of the commit; push FrankenSim and rebuild for exact links.`);
+  }
+}
+
+/* ---------- No number fell through ---------- */
+// A failed read must stop the build, never print a placeholder: the home page, the 404 page and the figures' data
+// carry no NaN, undefined, Infinity or object printed as text. (The docs and the crate atlas's lines quote FrankenSim's
+// own words, where "NaN policy" is a real phrase, so they are not scanned.)
+const FELL = /\b(NaN|undefined|Infinity)\b|\[object \w+\]/;
+for (const f of built) {
+  if (f !== "index.html" && f !== "404.html" && !/^assets\/figdata\.[0-9a-f]+\.json$/.test(f)) continue;
+  const raw = readFileSync(join(out, f), "utf8");
+  // Pages: their text and attributes, without the scripts' code (a script may well test for undefined).
+  const text = f.endsWith(".html") ? raw.replace(/<script(?![^>]*type="application\/json")[^>]*>[\s\S]*?<\/script>/g, "").replace(/<style[^>]*>[\s\S]*?<\/style>/g, "") : raw;
+  const m = FELL.exec(text);
+  assert(!m, `${f} prints "${m?.[0]}": …${text.slice(Math.max(0, (m?.index ?? 0) - 80), (m?.index ?? 0) + 40)}…`);
+}
+
+/* ---------- Every address the home page has given a part of itself ---------- */
+// Links into the page from elsewhere (other sites, old shares, the docs) must keep landing: an id may move to another
+// chapter, but none of these may disappear.
+const KEPT_ANCHORS = [
+  "hero-title", "get-started",
+  // The chapters before the restructure, and their sections.
+  "machines", "bench", "origins", "world", "constellation", "fig-constellation", "featured", "fc-robotics", "fc-mining", "fc-piano", "own-apps", "fig-apps",
+  "describe", "fsim", "fig-fsim", "edit", "fig-escapement", "pipeline", "fig-pipeline", "gallery", "fig-gallery",
+  "computed", "emergent", "fig-emergent", "catch", "fig-catch", "ledger", "fig-ledger", "drum", "fig-drum",
+  "validated", "fins", "fig-fins", "experiments", "fig-experiments",
+  "instruments", "grades", "fig-matrix", "heldout", "fig-heldout", "hear", "fig-hear",
+  "bits", "parity", "fig-parity", "goldens", "pinned",
+  "evidence", "ladder", "fig-ladder", "verdict", "fig-verdict", "refusals", "fig-refusals", "packages",
+  "rust", "atlas", "fig-atlas", "deps", "fig-deps", "activity", "fig-activity",
+  // The chapters and sections of the restructure.
+  "physics", "domains", "shared", "brake", "substrate", "kernel", "contract", "compose", "coupling",
+  // Their figures, which links may point at as well.
+  "fig-domains", "fig-brake", "fig-substrate", "fig-kernel", "fig-ratchet", "fig-coupling",
+];
+for (const id of KEPT_ANCHORS) assert(pages.get("/")!.ids.has(id), `The home page lost #${id}, an address links may point at`);
 
 /* ---------- The old site's addresses ---------- */
 const kept = ["robots.txt", "sitemap.xml", "favicon.ico", "icon.svg", "apple-touch-icon.png", "opengraph-image", "twitter-image", "icon", "beads/index.html", "beads/graph.html", "beads/graph/opengraph-image", "beads/graph/twitter-image", "fs-wasm/BUILD.json"];
@@ -204,6 +270,9 @@ for (const f of built) {
   assert(!flyer, `${f} names the Wright Flyer: …${text.slice(Math.max(0, flyer?.index ?? 0) - 60, (flyer?.index ?? 0) + 60)}…`);
   const lower = text.toLowerCase();
   for (const n of hidden) assert(!lower.includes(n), `${f} names ${n}, a project that is not public`);
+  // The words that name the private projects' trades, wherever they appear (a crate's description, a commit subject).
+  const trade = /\b(roofing|froof|hvac|plumbing|sitework|distributor|forebot|cfms|building_trades|commercial_facility)\b/i.exec(text);
+  assert(!trade, `${f} carries "${trade?.[0]}", a word that names a private project: …${text.slice(Math.max(0, (trade?.index ?? 0) - 60), (trade?.index ?? 0) + 60)}…`);
 }
 
 /* ---------- The docs' search ---------- */

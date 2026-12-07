@@ -1,0 +1,515 @@
+/* 02 Shared by design: the eddy-current brake's fan-out and its runs, and the substrate's layers. Every drawing is
+   at its final size from the first paint; a pick changes colour and opacity only. */
+
+/* ---------- The fan-out ---------- */
+.bk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.3rem;
+}
+.bk-fanwrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+}
+.bk-fan {
+  min-width: 0;
+  border-radius: 0.8rem;
+  outline-offset: 4px;
+}
+.bk-fan:focus-visible {
+  outline: 2px solid var(--chapter);
+}
+.bk-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.bk-fn {
+  display: none;
+}
+@media (max-width: 699px) {
+  .bk-fw {
+    display: none;
+  }
+  .bk-fn {
+    display: block;
+  }
+}
+.bk-h {
+  font: 600 10.5px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: var(--faint);
+}
+.bk-e {
+  fill: none;
+  stroke: rgb(150 225 240 / 0.3);
+  stroke-width: 1.4;
+  transition:
+    stroke 0.2s,
+    opacity 0.2s;
+}
+g.bk-n {
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+g.bk-n rect {
+  fill: rgb(255 255 255 / 0.03);
+  stroke: var(--line-2);
+  transition:
+    stroke 0.2s,
+    fill 0.2s;
+}
+g.bk-n.comp rect {
+  fill: color-mix(in srgb, var(--d) 12%, transparent);
+  stroke: color-mix(in srgb, var(--d) 60%, transparent);
+}
+.bk-t {
+  font: 650 12.5px/1 var(--sans);
+  fill: #fff;
+}
+g.bk-n.comp .bk-t {
+  font: 700 12.5px/1 var(--mono);
+  fill: color-mix(in srgb, var(--d) 65%, #fff);
+}
+.bk-v {
+  font: 500 11px/1 var(--mono);
+  fill: var(--muted);
+}
+.bk-fn .bk-t,
+.bk-fn g.bk-n.comp .bk-t {
+  font-size: 11.5px;
+}
+.bk-fn .bk-v {
+  font-size: 10px;
+}
+.bk-fn g.bk-n.comp .bk-t {
+  font-size: 10.5px;
+}
+[data-picked] g.bk-n:not(.on) {
+  opacity: 0.38;
+}
+[data-picked] .bk-e:not(.on) {
+  opacity: 0.25;
+}
+.bk-e.on {
+  stroke: var(--chapter);
+}
+g.bk-n.on rect {
+  stroke: var(--chapter);
+  fill: color-mix(in srgb, var(--chapter) 12%, transparent);
+}
+/* The readout: three lines of fixed height. */
+.bk-ro {
+  padding: 0.75rem 0.95rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.85rem;
+  background: rgb(3 8 11 / 0.6);
+}
+.bk-rk {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 1.1rem;
+  overflow: hidden;
+  font: 600 0.66rem/1.1rem var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.bk-rk code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--faint);
+}
+.bk-rn {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  height: 1.7rem;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bk-rn b {
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  color: #fff;
+}
+.bk-rn b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bk-rn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 500 0.82rem/1.35 var(--mono);
+  color: color-mix(in srgb, var(--chapter) 70%, #fff);
+}
+.bk-rs {
+  height: calc(2 * 1.45em);
+  overflow: hidden;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--soft);
+}
+/* On a phone the readout stacks: the kind, then the source line; the name, then its value; and three lines for what
+   it says (a card's citation is long). Every line keeps a fixed height, so a pick never moves the page. */
+@media (max-width: 699px) {
+  .bk-rk {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0.15rem;
+    height: calc(2 * 1.1rem + 0.15rem);
+  }
+  .bk-rk code {
+    align-self: flex-start;
+    max-width: 100%;
+  }
+  .bk-rn {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    height: calc(1.6rem + 1.15rem);
+  }
+  .bk-rn b {
+    max-width: 100%;
+    font-size: 0.92rem;
+    line-height: 1.6rem;
+    white-space: nowrap;
+  }
+  .bk-rn span {
+    max-width: 100%;
+    font-size: 0.78rem;
+    line-height: 1.15rem;
+  }
+  .bk-rs {
+    height: calc(3 * 1.45em);
+  }
+}
+
+/* ---------- The runs ---------- */
+.bk-run {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem 1.1rem 1.05rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 24%, var(--line));
+  border-radius: 1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chapter) 6%, transparent), transparent 70%), rgb(3 8 11 / 0.55);
+}
+.bk-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.bk-ctl .lv-k {
+  margin-right: 0.35rem;
+}
+.bk-ctl .chip-btn::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--c);
+  vertical-align: 0.02em;
+}
+.bk-ctl .chip-btn[aria-pressed="true"] {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+}
+.bk-plots {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 800px) {
+  .bk-plots {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+.bk-p .lv-k {
+  margin-bottom: 0.4rem;
+}
+.bk-pv {
+  aspect-ratio: 640 / 250;
+}
+.bk-ps {
+  aspect-ratio: 420 / 250;
+}
+@media (max-width: 699px) {
+  .bk-pv .bk-g text {
+    font-size: 19px;
+  }
+  .bk-ps .bk-g text {
+    font-size: 15px;
+  }
+  .bk-limt {
+    font-size: 17px;
+  }
+}
+.bk-plot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.bk-g line {
+  stroke: var(--line);
+}
+.bk-g text {
+  font: 500 10px/1 var(--mono);
+  fill: var(--faint);
+}
+.bk-lim {
+  stroke: rgb(255 255 255 / 0.32);
+  stroke-dasharray: 4 4;
+}
+.bk-limt {
+  font: 500 10px/1 var(--mono);
+  fill: var(--muted);
+}
+.bk-c {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  opacity: 0.3;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.bk-c.on {
+  opacity: 1;
+  stroke-width: 2.6;
+}
+.bk-sig {
+  fill: none;
+  stroke: var(--chapter);
+  stroke-width: 2;
+}
+.bk-m {
+  fill: var(--c);
+  stroke: #04090d;
+  stroke-width: 2;
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.bk-m.on {
+  opacity: 1;
+}
+.bk-nums {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+@media (max-width: 699px) {
+  .bk-nums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.bk-nums div {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+}
+.bk-nums dt {
+  font: 600 0.64rem/1.3 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--faint);
+}
+.bk-nums dd {
+  margin-top: 0.3rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  color: #fff;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.bk-foot {
+  height: 1.3rem;
+  overflow: hidden;
+  font: 500 0.7rem/1.3rem var(--mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--faint);
+}
+/* On a phone the run's line is two lines, so its digest is always seen; and each number's label may wrap. */
+@media (max-width: 699px) {
+  .bk-foot {
+    height: calc(2 * 1.3rem);
+    white-space: normal;
+  }
+  .bk-nums dt {
+    white-space: normal;
+  }
+}
+
+/* ---------- The substrate ---------- */
+.ss {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 1000px) {
+  .ss {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: start;
+  }
+}
+.ss-rows {
+  display: grid;
+  gap: 0.5rem;
+  border-radius: 0.8rem;
+  outline-offset: 4px;
+}
+.ss-rows:focus-visible {
+  outline: 2px solid var(--chapter);
+}
+.ss-row {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: rgb(255 255 255 / 0.015);
+}
+@media (max-width: 699px) {
+  .ss-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ss-l b {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 750;
+  color: #fff;
+}
+.ss-l span {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.ss-cs {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+}
+.ss-c {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) 2.2rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.18rem 0.4rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.ss-c code {
+  font: 600 0.76rem/1.3 var(--mono);
+  color: var(--soft);
+}
+.ss-c b {
+  font: 700 0.86rem/1 var(--sans);
+  color: #fff;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ss-bar {
+  height: 0.5rem;
+  border-radius: 99rem;
+  background: rgb(150 225 240 / 0.06);
+  overflow: hidden;
+}
+.ss-bar i {
+  display: block;
+  width: var(--w);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--chapter) 45%, transparent), var(--chapter));
+}
+.ss-c.on {
+  background: color-mix(in srgb, var(--chapter) 13%, transparent);
+}
+.ss-c.on code {
+  color: #fff;
+}
+.ss-f {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.ss-f a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 2px;
+  transition: color 0.2s;
+}
+.ss-f a:hover {
+  color: #fff;
+}
+.ss-ro {
+  padding: 0.95rem 1.05rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 28%, var(--line));
+  border-radius: 0.9rem;
+  background: rgb(3 8 11 / 0.6);
+}
+@media (min-width: 1000px) {
+  .ss-ro {
+    position: sticky;
+    top: 6rem;
+  }
+}
+.ss-rk {
+  font: 600 0.66rem/1.3 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ss-rn {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  height: 1.9rem;
+  margin-top: 0.3rem;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ss-rn b {
+  font: 700 1.02rem/1.9rem var(--mono);
+  color: #fff;
+}
+.ss-rn span {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--chapter) 70%, #fff);
+}
+.ss-rl {
+  height: 1.3rem;
+  overflow: hidden;
+  font: 500 0.7rem/1.3rem var(--mono);
+  white-space: nowrap;
+  color: var(--faint);
+}
+.ss-rd {
+  height: calc(4 * 1.45em);
+  margin-top: 0.4rem;
+  overflow: hidden;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--soft);
+}

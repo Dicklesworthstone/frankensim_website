@@ -6,7 +6,8 @@ const mark = document.createElement("span");
 mark.className = "scroll-mark";
 mark.setAttribute("aria-hidden", "true");
 document.body.append(mark);
-new IntersectionObserver(([e]) => document.body.classList.toggle("scrolled", !e.isIntersecting)).observe(mark);
+// One call may carry several crossings of the marker, oldest first; the last is where the page is now.
+new IntersectionObserver((entries) => document.body.classList.toggle("scrolled", !entries[entries.length - 1].isIntersecting)).observe(mark);
 
 const menu = document.querySelector(".menu");
 if (menu) {

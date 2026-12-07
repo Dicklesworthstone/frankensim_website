@@ -1,4 +1,4 @@
-/* 04 Validated: error against envelope, the fin chart with its readout, and the three experiments. */
+/* 06 Checked against reality: error against envelope, the fin chart with its readout, and the three experiments. */
 
 /* Error bars against their envelopes, 0–16%. */
 .eb {
@@ -101,7 +101,8 @@
   stroke-dasharray: 2 6;
   stroke-linecap: round;
 }
-.pt {
+/* g.pt: the ports table of chapter 03 (kernel.css) is table.pt, and is not a control. */
+g.pt {
   cursor: pointer;
   outline: none;
 }

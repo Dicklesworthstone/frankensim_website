@@ -1,116 +1,74 @@
-import { cards, catalogue, contractVersion, counts, fsimVersion, gallery, galleryCommit, receipt, stages, type Assembly, type Physics } from "../data";
+/**
+ * 04 Describe it: a device is a description. The drum's file, clause by clause, as the lowering registry turns each
+ * clause into Components; the watch escapement's file, edited and run in the reader's tab; and the six stages from
+ * text to verdict. The gallery itself is chapter 05.
+ */
+import { cards, catalogue, contractVersion, receipt, stages } from "../data";
 import { SWING, law, sci, swingY } from "../figures/_plot";
 import { highlight } from "../fsim";
 import { blob, escape } from "../layout";
 import { LAW_TOLERANCE, watch } from "../live";
 import { excerpt, strip } from "../liveparts";
-import { chapterClose, chapterOpen, embed, figure, grouped, icon, powers, section, type Chapter } from "../parts";
+import { chapterClose, chapterOpen, embed, figure, grouped, icon, section, tabList, tabPanel, type Chapter } from "../parts";
+import { componentTotals, devices, gclass, GWORDS, lowerTrace, registry } from "../physics";
+import { slotGroup } from "./kernel";
+import { spell } from "./physics";
 
-const PHYS: Record<Physics, [label: string, colour: string]> = {
-  mechanics: ["Mechanics", "#60a5fa"],
-  thermal: ["Thermal", "#fb923c"],
-  fluid: ["Fluid", "#2dd4bf"],
-  electromagnetics: ["Electromagnetics", "#facc15"],
-  acoustics: ["Acoustics", "#f472b6"],
-};
-const ORIGIN: Record<Assembly["result"]["origin"], string> = { receipt: "receipt", commit: "commit", readme: "README" };
-const byId = (id: string) => {
-  const a = gallery.find((g) => g.id === id);
-  if (!a) throw Error(`The gallery has no ${id}`);
-  return a;
+/** A registry group's name as a label: "Gear Meshes" → "Gear meshes", the builtins' long name → "Builtins". */
+const groupLabel = (name: string) => {
+  const s = name.replace(/ \(.*$/, "").replace("Kernel Source, Controller & Signal Builtins", "Builtins").replace("Multi-Part Owner Groups", "Owner groups");
+  return s[0]! + s.slice(1).toLowerCase();
 };
 
-/** The opener's picture: the 28 descriptions as cells, each striped with the physics it couples. */
-const cellsArt = () => {
-  const cells = gallery
-    .map(
-      (a) =>
-        `<li title="${escape(a.title)}"><span class="cell-bars">${a.physics.map((p) => `<i style="--p:${PHYS[p][1]}"></i>`).join("")}</span></li>`,
-    )
-    .join("");
-  const keys = (Object.keys(PHYS) as Physics[])
-    .map((p) => `<span class="op-k" style="--k:${PHYS[p][1]}"><b>${gallery.filter((a) => a.physics.includes(p)).length}</b> ${PHYS[p][0].toLowerCase()}</span>`)
-    .join("");
-  return `<div class="op-vis"><p class="op-head"><span>examples/assemblies, by physics</span><span class="op-src">${gallery.length} files</span></p><div class="op-art cells-art"><ul class="cells">${cells}</ul></div><p class="op-cap">${keys}</p></div>`;
+/* ---------- The opener's picture: the registry's slots, by what they lower ---------- */
+const slotsArt = () => {
+  const max = Math.max(...catalogue.groups.map((g) => g.slots));
+  return `<div class="op-vis"><p class="op-head"><span>The lowering registry, by kind of clause</span><span class="op-src">${catalogue.slots} slots</span></p><div class="op-art sl-art"><ol class="slb">${catalogue.groups
+    .map((g) => `<li style="--w:${((g.slots / max) * 100).toFixed(1)}%"><span>${escape(groupLabel(g.name))}</span><span class="slb-bar"><i></i></span><b>${g.slots}</b></li>`)
+    .join("")}</ol></div><p class="op-cap"><span class="op-k"><b>${registry.parts.length}</b> part slots by kind, physics and fidelity</span><span class="op-k" style="--k:#fff"><b>${registry.interfaces.length}</b> interface laws</span></p></div>`;
 };
 
 export const describe: Chapter = {
   id: "describe",
-  number: "03",
-  label: "Describe",
+  number: "04",
+  label: "Describe it",
   short: "Describe",
-  colour: "#a855f7",
-  title: "A machine is _a description_.",
+  colour: "#c084fc",
+  title: "A device is «a description».",
   thesis:
-    "Write the device as a short `.fsim` file: its parts, their geometry, the cited material data sheets, how they touch and what to measure. FrankenSim turns it into plug-in physics parts behind one frozen interface, couples them so energy is conserved at every connection, and runs it.",
+    "A device is a short `.fsim` file: parts, geometry, cards, physics, contacts and probes. The registry turns each clause into Components, the kernel couples them, and the file runs natively or here, where you can edit it.",
   sections: [
-    ["gallery", "The gallery", `${gallery.length}`, "devices, each run from its description and its cited data"],
-    ["pipeline", "The parts catalogue", `${catalogue.slots}`, "registered ways to turn a clause into running physics"],
-    ["fsim", "Cited data sheets", grouped(cards.sheets), "material cards, each named for its published source"],
+    ["fsim", "Registry slots", `${catalogue.slots}`, "registered ways to turn a clause into running physics"],
+    ["edit", "Edit it live", `${watch.knobs.length} knobs`, "or the whole file, run by FrankenSim in your tab"],
+    ["pipeline", "Cited cards", grouped(cards.sheets), "material and interface data, each named for its source"],
   ],
-  art: cellsArt(),
+  art: slotsArt(),
 };
 
-/* ---------- The description, beside what came out of it ---------- */
-interface Example {
-  id: string;
-  tab: string;
-  /** What the reader should notice in the file. */
-  note: string;
-  /** The results, label then value, all read from where they are recorded. */
-  out: [label: string, value: string, note: string][];
-  mark?: (line: string) => string | undefined;
-}
-const examples = (): Example[] => {
-  const wire = byId("joule_heated_wire");
-  const drum = byId("drum_strike");
-  return [
-    {
-      id: wire.id,
-      tab: "Joule-heated wire",
-      note: "A cited Nickel 200 wire with one volt across it. Nothing says how hot it gets.",
-      out: [
-        [wire.result.label, wire.result.value, wire.result.note],
-        ["Lines in the description", `${wire.lines}`, "parts, source, probe, requirement"],
-      ],
-      mark: (l) => (/:material|:physics/.test(l) ? "hl" : undefined),
-    },
-    {
-      id: drum.id,
-      tab: "Two-headed drum",
-      note: "A hickory stick, two Mylar heads and a sealed nitrogen cavity, with two microphones.",
-      out: [
-        [drum.result.label, drum.result.value, drum.result.note],
-        ["Physics coupled", drum.physics.map((p) => PHYS[p][0]).join(" · "), "contact, membranes, gas, sound"],
-      ],
-      mark: (l) => (/\(interface "hit"|\(probe/.test(l) ? "hl" : undefined),
-    },
-    // The watch escapement's description is in the next figure, where the reader can edit and run it.
-  ];
-};
-
-const codeFigure = () => {
-  const ex = examples();
-  const radios = ex.map((e, i) => `<input class="sr" type="radio" name="fsim-tab" id="fsim-${e.id}"${i === 0 ? " checked" : ""}>`).join("");
-  const tabs = ex.map((e) => `<label for="fsim-${e.id}"><span class="dot" aria-hidden="true"></span>${escape(e.tab)}<small>${byId(e.id).lines} lines</small></label>`).join("");
-  const panes = ex
-    .map(
-      (e) =>
-        `<div class="fs-pane p-${e.id}"><div class="fs-code"><p class="fs-file">${icon("file")}examples/assemblies/${e.id}.fsim</p><pre class="code fsim" tabindex="0" aria-label="${escape(e.tab)}: the .fsim description">${highlight(byId(e.id).text, e.mark)}</pre></div><div class="fs-out"><p class="micro">What comes out</p><p class="fs-note">${escape(e.note)}</p><dl>${e.out
-          .map(([k, v, n]) => `<div><dt>${escape(k)}</dt><dd><b>${powers(escape(v))}</b><span>${powers(escape(n))}</span></dd></div>`)
-          .join("")}</dl><a class="more" href="${blob(`examples/assemblies/${e.id}.fsim`)}">Open the file${icon("out")}</a></div></div>`,
-    )
+/* ---------- Read one: the drum, clause by clause ---------- */
+const DRUM = "drum_strike";
+const traceFigure = () => {
+  const rows = lowerTrace(DRUM);
+  const d = devices.find((x) => x.id === DRUM)!;
+  const body = rows
+    .map((r) => {
+      const comps = r.components.length ? r.components.map((c) => `<code>${escape(c)}</code>`).join("") : r.clause === "probe" ? `<span class="tr-w">read from the kernel's outputs</span>` : `<span class="tr-w">a power bond: wiring, no Component</span>`;
+      const doms = r.doms.map((g) => `<i class="${gclass(g)}" title="${GWORDS[g].name}"></i>`).join("");
+      return `<li class="tr-r"><pre class="code fsim tr-c" aria-label="${escape(`${r.clause} ${r.name}`)}">${highlight(r.shown)}</pre><span class="tr-a" aria-hidden="true">${icon("right")}</span><div class="tr-o"><p class="tr-s"><span class="tr-d">${doms}</span><code>${escape(r.slot)}</code></p><p class="tr-cs">${comps}</p></div></li>`;
+    })
     .join("");
+  const comps = new Set(rows.flatMap((r) => r.components));
   return figure({
     name: "fsim",
-    result: `Two devices, *${ex.reduce((n, e) => n + byId(e.id).lines, 0)} lines* of description`,
-    hint: "Pick a device; read what it says, then what came out. The watch is next, live.",
+    className: "fig-tr",
+    result: `${rows.length} clauses of the drum's file become *${comps.size} kinds of Component* in ${d.doms.length} domains, through ${new Set(rows.map((r) => r.slot)).size} registry slots`,
+    hint: "Read a clause, then where it lands.",
     kind: "repo",
-    source: ["fsim", "receipt", "readme"],
-    caption: "The files as committed; highlighted clauses carry the cited data.",
-    chips: [`.fsim v${fsimVersion}`, `Component contract v${contractVersion}`, "units checked at admission"],
-    how: `Each description is the committed file in examples/assemblies/, shown unchanged. The drum's result is from ${"`"}summary-receipt.json${"`"}, the gallery's retained no-mock run through ${"`"}frankensim run${"`"}. The wire's is the closed-form check its row in examples/assemblies/README.md records. The comparisons are with closed-form models, and every result is an estimate, labelled as one.`,
-    body: `<div class="fs-tabs">${radios}<div class="fs-bar">${tabs}</div><div class="fs-panes">${panes}</div></div>`,
+    source: ["fsim", "registry"],
+    caption: "Part clauses dispatch on kind, physics and fidelity.",
+    chips: ["generated registry tables", `Component contract v${contractVersion}`, "units checked at admission"],
+    how: `\`examples/assemblies/${DRUM}.fsim\` as committed, each clause shortened to its head and the words the registry reads (… marks what is left out): each part's \`:kind\`, \`:physics\` and \`:fidelity\`, and each interface's kind and family, looked up in the generated lowering-registry tables of docs/ASSEMBLY_REFERENCE.md at this commit, the same tables the registry is built from. The interface \`piston-face\` is a power bond between a head and the cavity, not a Component of its own; the microphone probes are read from the kernel's outputs by a baffled-pressure observer, which listens without pushing back on the heads. The coloured marks are each clause's domains, by the gallery's rule.`,
+    body: `<ol class="tr">${body}</ol>`,
   });
 };
 
@@ -141,7 +99,8 @@ const escapementFigure = () => {
     `<div class="es-n"><p class="es-k">${k}</p><p class="es-v"><b data-o="${o}">${v}</b><small>${unit}</small></p><p class="es-x"><span>×<b data-o="${o}x">1.000</b> computed</span><span>×<b data-o="${o}l">1.000</b> by the law</span></p></div>`;
   const readout = `<div class="es-read" data-view="read"><div class="es-nums">${num("Beat", base.beat.toFixed(4), "Hz", "beat")}${num("Swing", base.amp.toFixed(4), "rad", "amp")}</div>${plot}<p class="es-foot"><span>Energy books <b data-o="res">${sci(base.residual)} J</b></span><span>Cap ${cap} rad: <b data-o="cap">${base.amp <= cap ? "met" : "over"}</b></span></p></div>`;
   const refusal = `<div class="es-ref" data-view="ref" data-hidden><p class="es-k">FrankenSim stopped, and says why</p><p class="es-rc"><code data-o="rcode"></code><span data-o="rstage"></span></p><p class="es-rm" data-o="rmsg"></p><pre class="es-rj" data-o="rjson"></pre></div>`;
-  const free = `<div class="es-free" data-view="free" data-hidden><p class="es-bad" role="group" aria-label="Try a bad edit"><span>Try a bad edit:</span>${bad.map((b) => `<button type="button" class="chip-btn" data-bad="${b.id}" title="${escape(b.note)}">${escape(b.label)}</button>`).join("")}<button type="button" class="chip-btn" data-bad="reset">As written</button></p><textarea class="code es-ta" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="pocket_watch_escapement.fsim, editable: FrankenSim runs what you type"></textarea></div>`;
+  // The whole file is written into the box when the page is built, so it reads even if the engine never arrives.
+  const free = `<div class="es-free" data-view="free" data-hidden ${tabPanel("es", "free", "free", false)}><p class="es-bad" role="group" aria-label="Try a bad edit"><span>Try a bad edit:</span>${bad.map((b) => `<button type="button" class="chip-btn" data-bad="${b.id}" title="${escape(b.note)}">${escape(b.label)}</button>`).join("")}<button type="button" class="chip-btn" data-bad="reset">As written</button></p><textarea class="code es-ta" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="pocket_watch_escapement.fsim, editable: FrankenSim runs what you type">${escape(watch.fsim)}</textarea></div>`;
   const data = {
     knobs: knobs.map(({ id, unit, si, values: v, base: b, from, pre, post, beat, swing }) => ({ id, unit, si, values: v, base: b, from, pre, post, beat, swing })),
     base: { beat: base.beat, amp: base.amp, digest: base.digest },
@@ -160,7 +119,7 @@ const escapementFigure = () => {
     caption: "The committed gallery file, run by FrankenSim in this tab.",
     chips: [`${plan.horizon_s} s of watch, ${grouped(plan.steps)} steps`, "one engine: build and tab", "k ∝ t³ · swing² ∝ torque × gap ÷ beat"],
     how: `${"`"}pocket_watch_escapement.fsim${"`"} as committed. Each knob rewrites one clause (the hairspring's ${"`"}:blade-thickness${"`"}, the mainspring's torque, the pivot's oil ${"`"}:gap${"`"}, the balance's thickness), and the page sends the new text to FrankenSim's browser runtime, ${"`"}fs-runtime-wasm${"`"}, in a Worker. It loads the file with its cited card packs, steps ${plan.horizon_s} s of watch at ${plan.dt_s * 1000} ms (${grouped(plan.steps)} steps) and reads the balance's angle. The beat (eight upward zero crossings) and the swing (the mean of the last eight turning points) are read from that angle as the gallery's receipt reads them: as written, the receipt's ${base.beat.toFixed(4)} Hz and ${base.amp.toFixed(4)} rad. The law beside each is not an input. It scales the as-written run by closed forms: beat ∝ √(k/I), with the hairspring's k ∝ t³ and the balance's I ∝ its thickness; and swing² ∝ torque × gap ÷ beat, from the energy of each swing: the mainspring's work (∝ torque) against the oil film's viscous loss (∝ drag × beat × swing², with drag ∝ 1/gap). The build runs every knob at both ends of its range and stops if a run strays from its law by more than ${(LAW_TOLERANCE * 100).toFixed(1)}%. The first view was computed when the page was built, by the same module under Bun's JavaScriptCore; a digest is FNV-1a 64 over every step's probe snapshot, so equal digests mean the same run, bit for bit. A bad edit is answered with the engine's own refusal JSON, shown as it comes.`,
-    body: `<div class="es"><div class="es-knobs">${knobRows}</div><div class="es-main"><div class="views es-out">${readout}${refusal}</div><div class="es-desc"><div class="tabs" role="tablist" aria-label="The description"><button type="button" role="tab" aria-selected="true" data-view="lines">The lines you change</button><button type="button" role="tab" aria-selected="false" data-view="free">Edit the whole file</button></div><div class="views es-views"><pre class="code fsim es-ex" data-view="lines" tabindex="0" aria-label="The clauses of pocket_watch_escapement.fsim the knobs rewrite">${lines}</pre>${free}</div></div></div>${strip({ digest: base.digest, what: "at build, Bun · JavaScriptCore" })}${embed("escapement", data)}</div>`,
+    body: `<div class="es"><div class="es-knobs">${knobRows}</div><div class="es-main"><div class="views es-out">${readout}${refusal}</div><div class="es-desc">${tabList({ id: "es", label: "The description", tabs: [["lines", "The lines you change"], ["free", "Edit the whole file"]] })}<div class="views es-views stack"><pre class="code fsim es-ex" data-view="lines" tabindex="0" aria-label="The clauses of pocket_watch_escapement.fsim the knobs rewrite" ${tabPanel("es", "lines", "lines", false)}>${lines}</pre>${free}</div></div></div>${strip({ digest: base.digest, what: "at build, Bun · JavaScriptCore" })}${embed("escapement", data)}</div>`,
   });
 };
 
@@ -181,7 +140,7 @@ const pipelineFigure = () => {
       return `<li class="st"><span class="st-n">${i + 1}</span><b>${w[0]}</b><p>${escape(w[1])}</p></li>`;
     })
     .join("");
-  const groups = catalogue.groups.map((g) => `<li><b>${g.slots}</b> ${escape(g.name.toLowerCase().replace("kernel source, controller & signal builtins", "builtins"))}</li>`).join("");
+  const groups = catalogue.groups.map((g) => `<li><b>${g.slots}</b> ${escape(slotGroup(g).replace(/^\d+ /, ""))}</li>`).join("");
   return figure({
     name: "pipeline",
     result: `*${stages.length} durable stages* from text to verdict, through a catalogue of *${catalogue.slots} slots*`,
@@ -189,29 +148,9 @@ const pipelineFigure = () => {
     kind: "repo",
     source: ["cli", "registry"],
     caption: "The same description runs natively or in a browser tab.",
-    chips: [`${grouped(counts.components)} Component types in ${counts.componentCrates} crates`, `replay audit ${receipt.replayClean ? "clean" : "open"}`, `resume ${receipt.resumeIdempotent ? "idempotent" : "open"}`],
-    how: `The stage names are read from ${"`"}crates/fs-cli/src/assembly_run.rs${"`"}; the catalogue's slots are the rows of the generated lowering-registry tables in docs/ASSEMBLY_REFERENCE.md. Component types are counted as ${"`"}impl … Component for${"`"} lines outside test files at this commit, a count that misses an impl split across lines. Replay and resume are the gallery receipt's drills.`,
+    chips: [`${componentTotals.physics} Components in ${componentTotals.crates} crates`, `replay audit ${receipt.replayClean ? "clean" : "open"}`, `resume ${receipt.resumeIdempotent ? "idempotent" : "open"}`],
+    how: `The stage names are read from ${"`"}crates/fs-cli/src/assembly_run.rs${"`"}; the catalogue's slots are the rows of the generated lowering-registry tables in docs/ASSEMBLY_REFERENCE.md. Components are counted as in chapter 01, without the browser demos' own. Replay and resume are the gallery receipt's drills.`,
     body: `<div class="pipe"><p class="pipe-in"><span class="pf">.fsim</span>text or JSON</p><ol class="stages">${nodes}</ol><div class="pipe-out"><p><span class="po">${icon("terminal")}</span><span><b>frankensim run</b> with a durable ledger, <code>explain</code> and <code>replay-audit</code></span></p><p><span class="po">${icon("globe")}</span><span><b>fs-runtime-wasm</b> in a browser: load, set inputs, step, read probes</span></p></div></div><ul class="cat">${groups}</ul>`,
-  });
-};
-
-/* ---------- The gallery ---------- */
-const tile = (a: Assembly) =>
-  `<li class="gt"><div class="gt-top"><span class="gt-bars" aria-hidden="true">${a.physics.map((p) => `<i style="--p:${PHYS[p][1]}"></i>`).join("")}</span><span class="gt-file">${a.lines} lines</span></div><h4 class="gt-name"><a href="${blob(a.file)}">${escape(a.title)}</a></h4><p class="gt-v">${powers(escape(a.result.value))}</p><p class="gt-l">${escape(a.result.label)}</p><p class="gt-n">${powers(escape(a.result.note))}</p><p class="gt-src"><span>${escape(a.physics.map((p) => PHYS[p][0]).join(" · "))}</span><span class="gt-o o-${a.result.origin}">${ORIGIN[a.result.origin]}</span></p></li>`;
-const galleryFigure = () => {
-  const commits = gallery.filter((a) => a.result.origin === "commit").length;
-  const readmes = gallery.filter((a) => a.result.origin === "readme").length;
-  const fromReceipt = gallery.length - commits - readmes;
-  return figure({
-    name: "gallery",
-    result: `*${gallery.length} devices*, each run from its own file, each with a number that came out`,
-    hint: "Open any tile for its description.",
-    kind: "data",
-    source: ["fsim", "receipt", "readme", "commit"],
-    caption: "Stripes: the physics each device couples.",
-    chips: [`${fromReceipt} from the receipt`, `${readmes} from the README`, `${commits} from a commit`, `${receipt.refusals} refusal drills`],
-    how: `Every tile is a file in examples/assemblies/. ${fromReceipt} numbers come from ${"`"}summary-receipt.json${"`"} (the retained no-mock run of ${receipt.families} device families, replay audit clean, resume idempotent, plus ${receipt.refusals} drills where a bad input stops the run and says why). ${readmes} come from the device's row in examples/assemblies/README.md, which records its oracle test; ${commits} from the message of commit ${galleryCommit}. The comparisons are with closed-form and manufactured solutions, not measurements; each verdict is an estimate, labelled as one.`,
-    body: `<ul class="gallery">${gallery.map(tile).join("")}</ul><p class="legend">${(Object.keys(PHYS) as Physics[]).map((p) => `<span style="--p:${PHYS[p][1]}"><i></i>${PHYS[p][0]}</span>`).join("")}</p>`,
   });
 };
 
@@ -221,33 +160,26 @@ export function renderDescribe() {
     section({
       id: "fsim",
       eyebrow: "Read one",
-      title: "Parts, data sheets, contacts. *Then it runs.*",
-      kicker: "A description names what the device is made of and where each number comes from. It never says how the device behaves.",
+      title: "Parts, cards, contacts. *Then Components.*",
+      kicker: "A description names what the device is made of, which physics each part takes part in and where every number comes from. It never says how the device behaves.",
       more: ["The assembly reference", blob("docs/ASSEMBLY_REFERENCE.md")],
-      body: codeFigure(),
+      body: traceFigure(),
     }) +
     section({
       id: "edit",
       eyebrow: "Edit one, live",
       title: "Change a number. *It's a different watch.*",
-      kicker: "Turn a knob and the description changes; FrankenSim runs the new file right here, in your browser. Hairsprings, pivots and oil films, the stuff of precision mechanisms, computed in milliseconds.",
+      kicker: `Turn a knob and the description changes; FrankenSim runs the new file in your browser: ${spell(watch.plan.horizon_s).toLowerCase()} seconds of hairspring, pivot oil and escapement, the stuff of precision watches.`,
       more: ["The watch's description", blob("examples/assemblies/pocket_watch_escapement.fsim")],
       body: escapementFigure(),
     }) +
     section({
       id: "pipeline",
       eyebrow: "From text to verdict",
-      title: "Admit, lower, plan, *run*, probe, report.",
-      kicker: "One command takes a description through six stages. Each commits to a ledger, so a run can be explained, replayed and resumed.",
+      // fs-cli's own stage names, the run stage picked out.
+      title: `${stages.map((s, i) => (s === "run" ? `*${s}*` : i ? s : s[0]!.toUpperCase() + s.slice(1))).join(", ")}.`,
+      kicker: `One command takes a description through ${spell(stages.length).toLowerCase()} stages. Each commits to a ledger, so a run can be explained, replayed and resumed.`,
       body: pipelineFigure(),
-    }) +
-    section({
-      id: "gallery",
-      eyebrow: "The gallery",
-      title: `${gallery.length} devices, *one generic path*.`,
-      kicker: "Watches, drums, pistons, brakes, bearings, heat sinks and a flag in a flow: each is a description, run by the same `frankensim run`.",
-      more: ["examples/assemblies", blob("examples/assemblies/README.md")],
-      body: galleryFigure(),
     }) +
     chapterClose
   );

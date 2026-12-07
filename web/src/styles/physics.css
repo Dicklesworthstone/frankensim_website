@@ -1,0 +1,253 @@
+/* 01 Every physics, one system: the opener's bars (Components per domain) and the domain map. The same bar rows
+   serve chapter 02's opener (crates that use each shared crate) and chapter 04's (the registry's slots). */
+
+/* ---------- Bar rows in an opener's picture ---------- */
+.pb-art,
+.sh-art,
+.sl-art {
+  padding: 0.95rem 1.05rem 1rem;
+}
+.pb,
+.sh,
+.slb {
+  display: grid;
+  gap: 0.5rem;
+}
+.pb li,
+.sh li,
+.slb li {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) 2.4rem;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--soft);
+}
+.sh li {
+  grid-template-columns: 7.4rem minmax(0, 1fr) 2.4rem;
+}
+.slb li {
+  grid-template-columns: 9.6rem minmax(0, 1fr) 2.4rem;
+}
+.pb-n,
+.slb li > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pb-n {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pb-n::before {
+  content: "";
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+  background: var(--d);
+}
+.sh code {
+  font: 500 0.76rem/1.2 var(--mono);
+  color: var(--soft);
+}
+.pb-bar,
+.sh-bar,
+.slb-bar {
+  position: relative;
+  height: 0.62rem;
+  border-radius: 99rem;
+  background: rgb(150 225 240 / 0.06);
+  overflow: hidden;
+}
+.pb-bar i,
+.sh-bar i,
+.slb-bar i {
+  display: block;
+  width: var(--w);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--d, var(--chapter)) 50%, transparent), var(--d, var(--chapter)));
+}
+.pb .sa .pb-bar {
+  overflow: visible;
+  background: none;
+  border: 1px dashed color-mix(in srgb, var(--d) 55%, transparent);
+}
+.pb .sa .pb-bar i {
+  display: none;
+}
+.pb .sa em {
+  position: absolute;
+  inset: 50% auto auto 0.55rem;
+  transform: translateY(-50%);
+  font: 500 0.66rem/1 var(--mono);
+  font-style: normal;
+  white-space: nowrap;
+  color: var(--faint);
+}
+.pb b,
+.sh b,
+.slb b {
+  font: 700 0.92rem/1 var(--sans);
+  color: #fff;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pb .sa b {
+  color: var(--faint);
+}
+/* On a phone a standalone domain's note takes the bar and the number's place (its number is a dash). */
+@media (max-width: 479px) {
+  .pb .sa .pb-bar {
+    grid-column: 2 / -1;
+  }
+  .pb .sa b {
+    display: none;
+  }
+  .pb .sa em {
+    inset-inline-start: 0.4rem;
+    font-size: 0.58rem;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* ---------- The domain map: eleven cards ---------- */
+.dms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.75rem;
+}
+@media (min-width: 1100px) {
+  .dms {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.dmc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1rem 1.1rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--d) 28%, var(--line));
+  border-radius: 1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--d) 9%, transparent), transparent 9rem), rgb(4 10 14 / 0.6);
+}
+.dmc::before {
+  content: "";
+  position: absolute;
+  inset: 0 1.1rem auto;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--d);
+  opacity: 0.85;
+}
+.dmc.sa {
+  border-style: dashed;
+  background: rgb(4 10 14 / 0.45);
+}
+.dmc.sa::before {
+  opacity: 0.35;
+}
+.dmc-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.dmc-name {
+  font-size: 1.06rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.dmc-n {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font: 500 0.68rem/1 var(--mono);
+  color: var(--muted);
+}
+.dmc-n b {
+  font: 800 1.45rem/1 var(--sans);
+  letter-spacing: -0.04em;
+  color: color-mix(in srgb, var(--d) 70%, #fff);
+  font-variant-numeric: tabular-nums;
+}
+.dmc-n.sa {
+  padding: 0.2rem 0.55rem;
+  border: 1px dashed color-mix(in srgb, var(--d) 50%, transparent);
+  border-radius: 99rem;
+  font-size: 0.66rem;
+  color: color-mix(in srgb, var(--d) 70%, #fff);
+}
+.dmc-c {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.6rem;
+  font: 500 0.68rem/1.3 var(--mono);
+  color: var(--faint);
+}
+.dmc-c code {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.4rem;
+  color: var(--soft);
+}
+.dmc-c > span {
+  align-self: center;
+}
+.dmc-t {
+  margin-top: 0.5rem;
+  font: 500 0.7rem/1.45 var(--mono);
+  color: color-mix(in srgb, var(--d) 55%, var(--muted));
+  overflow-wrap: anywhere;
+}
+.dmc-t span {
+  color: var(--faint);
+}
+.dmc-m {
+  margin-top: 0.6rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--soft);
+}
+.dmc-f {
+  margin-top: 0.55rem;
+  padding-left: 0.7rem;
+  border-left: 2px solid color-mix(in srgb, var(--d) 60%, transparent);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #fff;
+}
+.dmc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.8rem;
+  margin-top: auto;
+  padding-top: 0.8rem;
+}
+.dmc-l {
+  padding: 0.12rem 0.55rem;
+  border-radius: 99rem;
+  background: color-mix(in srgb, var(--d) 16%, transparent);
+  font: 600 0.66rem/1.3 var(--mono);
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--d) 70%, #fff);
+}
+.dmc-src {
+  margin-left: auto;
+  font: 500 0.66rem/1.3 var(--mono);
+  color: var(--faint);
+  overflow-wrap: anywhere;
+  transition: color 0.2s;
+}
+.dmc-src:hover {
+  color: #fff;
+}

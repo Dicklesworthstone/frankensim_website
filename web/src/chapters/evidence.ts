@@ -1,58 +1,17 @@
 /**
- * 07 Evidence: the public maturity ladder, the three kinds of answer and the eight-term error budget, the refusal
- * drills, and the evidence packages and contracts that let anyone re-check a result.
+ * Chapter 07's evidence sections: the public maturity ladder, the three kinds of answer and the eight-term error
+ * budget, and the refusal drills. (The packages and contracts are one of the chapter's short proofs, in bits.ts.)
  */
 import { capName, boundary } from "../boundaries";
-import {
-  budgetKinds,
-  budgetTerms,
-  shownCapabilities as capabilities,
-  colours,
-  contractSections,
-  crates,
-  drills,
-  fins,
-  LEVEL_NAMES,
-  levelDefs,
-  MATURITY_FILE,
-  maturity,
-  receipt,
-  verdictDrill,
-  workspace,
-} from "../data";
+import { budgetKinds, budgetTerms, shownCapabilities as capabilities, colours, drills, fins, LEVEL_NAMES, levelDefs, MATURITY_FILE, maturity, trackedPaths, verdictDrill } from "../data";
 import { blob, escape } from "../layout";
-import { chapterClose, chapterOpen, figure, icon, pct, section, type Chapter } from "../parts";
+import { figure, icon, pct, section, tabList, tabPanel } from "../parts";
 
 const LEVELS = Object.keys(LEVEL_NAMES);
 const at = (l: string) => capabilities.filter((c) => c.level === l);
 const top = capabilities.find((c) => c.id === maturity.validated.id)!;
 const shown = capabilities.length;
 
-/* ---------- The opener's picture: the ladder, every capability a dot on its rung ---------- */
-const ladderArt = () => {
-  const steps = LEVELS.map((l, i) => {
-    const n = at(l).length;
-    const dots = Array.from({ length: n }, () => "<i></i>").join("");
-    return `<li class="stp${n ? "" : " empty"}${l === top.level ? " peak" : ""}" style="--h:${28 + i * 17}%"><span class="st-dots">${dots}</span><span class="st-bar"></span><span class="st-name">${LEVEL_NAMES[l]}</span>${n ? `<b>${n}</b>` : ""}</li>`;
-  }).join("");
-  return `<div class="op-vis"><p class="op-head"><span>${shown} capabilities on a public ladder</span><span class="op-src">${MATURITY_FILE}</span></p><div class="op-art st-art"><ol class="st-list">${steps}</ol><p class="st-arrow">${icon("right")}raised only by evidence</p></div><p class="op-cap"><span class="op-k"><b>${LEVEL_NAMES[top.level]}</b> since ${maturity.validated.date}</span><span class="op-k" style="--k:#d9f99d"><b>${maturity.promotions}</b> recorded level changes</span></p></div>`;
-};
-
-export const evidence: Chapter = {
-  id: "evidence",
-  number: "08",
-  label: "Evidence",
-  short: "Evidence",
-  colour: "#a3e635",
-  title: "Every answer *says how it knows*.",
-  thesis: `Each capability carries a public maturity level, raised only by evidence. Each verdict carries an ${budgetTerms}-term error budget, and bad input stops the run with the reason.`,
-  sections: [
-    ["ladder", "Capabilities", `${shown}`, "each at a public level, raised only by evidence"],
-    ["verdict", "Error budget", `${budgetTerms} terms`, "behind the verdict on every requirement"],
-    ["refusals", "Refusal drills", `${receipt.refusals}`, "bad inputs that stop the gallery run and say why"],
-  ],
-  art: ladderArt(),
-};
 
 /* ---------- The maturity ladder ---------- */
 const crateChips = (cs: string[], max = 3) =>
@@ -61,13 +20,14 @@ const crateChips = (cs: string[], max = 3) =>
     .map((c) => `<code>${escape(c)}</code>`)
     .join("")}${cs.length > max ? `<span>+${cs.length - max}</span>` : ""}</span>`;
 const capCard = (c: (typeof capabilities)[number]) =>
-  `<li class="cpc"><p class="cp-name">${escape(capName(c.id))}</p><p class="cp-id">${escape(c.id)}</p>${crateChips(c.crates)}<details class="cp-scope"><summary>Scope</summary><p>${escape(boundary(c.id))}</p></details></li>`;
+  `<li class="cpc"><p class="cp-name">${escape(capName(c.id))}</p>${crateChips(c.crates)}<details class="cp-scope"><summary>Scope</summary><p>${escape(boundary(c.id))}</p></details></li>`;
 const ladderFigure = () => {
   const evidenceList = top.evidence
     .map((e) => {
       const ref = e.ref.replace(/::.*$/, "");
       const tail = e.ref.includes("::") ? e.ref.split("::").pop()! : "";
-      const href = /^(crates|data|scripts|docs|examples|xtask)\//.test(ref) ? blob(ref) : "";
+      // A link only to a file committed at HEAD (an evidence row may name a file that is not, or is not yet, in the repository).
+      const href = trackedPaths.has(ref) ? blob(ref) : "";
       const label = tail ? tail.replaceAll("_", " ") : ref.split("/").pop()!;
       return `<li><span class="ev-k">${escape(e.kind)}</span>${href ? `<a class="txt" href="${href}">${escape(label)}</a>` : `<span>${escape(label)}</span>`}</li>`;
     })
@@ -77,9 +37,7 @@ const ladderFigure = () => {
 <div class="cv-ev"><p class="micro">The evidence it cites</p><ul>${evidenceList}</ul></div></div>`;
   const view = (l: string) => (l === top.level ? validated : `<ul class="cps">${at(l).map(capCard).join("")}</ul>`);
   const tabbed = [top.level, ...LEVELS.filter((l) => l !== top.level && at(l).length).sort((a, b) => b.localeCompare(a))];
-  const tabs = `<div class="tabs" role="tablist" aria-label="Maturity level">${tabbed
-    .map((l, i) => `<button type="button" role="tab" aria-selected="${i === 0}" data-view="${l}">${LEVEL_NAMES[l]}<span class="tab-n">${at(l).length}</span></button>`)
-    .join("")}</div>`;
+  const tabs = tabList({ id: "lv", label: "Maturity level", tabs: tabbed.map((l) => [l, `${LEVEL_NAMES[l]}<span class="tab-n">${at(l).length}</span>`]) });
   const defs = `<ol class="lv-defs">${LEVELS.map((l) => `<li class="${at(l).length ? "" : "open"}${l === top.level ? " peak" : ""}"><b>${LEVEL_NAMES[l]}</b><span>${escape(levelDefs[l]!.bar)}</span></li>`).join("")}</ol>`;
   return figure({
     name: "ladder",
@@ -92,7 +50,7 @@ const ladderFigure = () => {
     // Achievement first: the highest level reached, then down; a level nothing has reached yet is not listed here.
     chips: [...LEVELS].reverse().filter((l) => at(l).length).map((l) => `${LEVEL_NAMES[l]} ${at(l).length}`),
     how: `Entries of ${"`"}${MATURITY_FILE}${"`"} at this commit, grouped by level. The levels and their bars are defined in ${"`"}docs/MATURITY_LEVELS.md${"`"}, and ${"`"}xtask check-maturity${"`"} refuses a promotion whose cited evidence does not resolve. Each scope is the registry's own note restated in plain words; the docs' capabilities page shows the note itself.`,
-    body: `${defs}${tabs}<div class="views lv-views">${tabbed.map((l, i) => `<div class="lv-view" data-view="${l}"${i ? " data-hidden" : ""}>${view(l)}</div>`).join("")}</div>`,
+    body: `${defs}${tabs}<div class="views lv-views stack">${tabbed.map((l, i) => `<div class="lv-view" data-view="${l}"${i ? " data-hidden" : ""} ${tabPanel("lv", l, l, false)}>${view(l)}</div>`).join("")}</div>`,
   });
 };
 
@@ -178,45 +136,12 @@ const refusalsFigure = () => {
   });
 };
 
-/* ---------- Packages and contracts ---------- */
-/**
- * The three steps of a package's life, each in plain words; the build checks that each crate's own description
- * still says what its step claims.
- */
-const FLOW: [crate: string, step: string, says: RegExp, words: string][] = [
-  ["fs-package", "Package", /content-addressed\s+Merkle bundle of color-typed claims \+ provenance/, "A content-addressed Merkle bundle of colour-typed claims and their provenance."],
-  ["fs-checker", "Re-check", /re-verifies a package's completeness, content address, and\s+signature[\s\S]*WITHOUT the solver stack/, "Re-verifies completeness, content address and signature, without the solver stack."],
-  ["fs-crosswalk", "Crosswalk", /(ASME V&V [\d/]+) and (FAA\/EASA certification-by-analysis)/, "Maps the package onto the regulators' own vocabulary"],
-];
-const packagesFigure = () => {
-  const pk = capabilities.find((c) => c.id === "evidence.packaging")!;
-  const desc = (n: string) => crates.find((c) => c.name === n)?.description ?? "";
-  const contract = "crates/fs-ports/CONTRACT.md";
-  const flow = FLOW.map(([crate, step, says, words], i) => {
-    const m = says.exec(desc(crate));
-    if (!m) throw Error(`${crate}'s description no longer says what the packages figure claims`);
-    const tail = m[1] ? `: ${m[1]} and ${m[2]}.` : "";
-    return `<li class="pkf"><span class="pkf-n">${i + 1}</span><p class="pkf-step">${step}</p><code>${crate}</code><p class="pkf-w">${escape(words + tail)}</p></li>`;
-  }).join("");
-  return figure({
-    name: "packages",
-    result: `Results travel as *content-addressed packages*, and *${workspace.contracts} of ${workspace.crates}* crates carry a contract`,
-    hint: "Open a real contract: the composition kernel's.",
-    kind: "repo",
-    source: ["maturity", "tree"],
-    caption: "A package is re-checked without re-running a solver.",
-    chips: [`${LEVEL_NAMES[pk.level]}: evidence packages`, `${contractSections.length} required sections`, "xtask check-contracts"],
-    how: `The packages are the ${"`"}${pk.id}${"`"} capability (${pk.crates.join(", ")}). The contract count is ${"`"}doc-facts-inventory.json${"`"}'s list of CONTRACT.md files at this commit, and the sections are the ones ${"`"}xtask check-contracts${"`"} requires of every workspace crate.`,
-    body: `<div class="pk"><div class="pk-card"><p class="micro">A result's evidence, from run to regulator</p><ol class="pkfs">${flow}</ol></div>
-<div class="pk-card"><p class="micro">Every crate's contract, ${contractSections.length} sections</p><ol class="pk-secs">${contractSections.map((s) => `<li>${icon("check")}${escape(s)}</li>`).join("")}</ol><a class="more" href="${blob(contract)}">fs-ports/CONTRACT.md${icon("out")}</a></div></div>`,
-  });
-};
-
+/** Chapter 07's evidence sections: the ladder (once the chapter #evidence, then its section #ladder), the verdict and the drills. */
 export function renderEvidence() {
   return (
-    chapterOpen(evidence) +
     section({
-      id: "ladder",
+      id: "evidence",
+      alias: ["ladder"],
       eyebrow: "The maturity ladder",
       title: "Public levels, *raised by evidence*.",
       kicker: "Every capability sits at the highest level its recorded evidence meets.",
@@ -237,14 +162,6 @@ export function renderEvidence() {
       kicker: "The gallery run breaks its own inputs on purpose and checks the refusal word for word.",
       more: ["Break the watch yourself, live", "#edit"],
       body: refusalsFigure(),
-    }) +
-    section({
-      id: "packages",
-      eyebrow: "Re-checkable",
-      title: "Evidence that *travels*.",
-      kicker: "A result ships as a content-addressed package that anyone can re-check without the solver, and every crate states its guarantees in a contract.",
-      body: packagesFigure(),
-    }) +
-    chapterClose
+    })
   );
 }

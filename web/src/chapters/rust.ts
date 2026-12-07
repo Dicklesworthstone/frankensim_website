@@ -1,11 +1,11 @@
 /**
- * 08 Rust: every crate of the repository in one drawing by layer, the dependency rule and the family it allows, and
+ * 09 Rust: every crate of the repository in one drawing by layer, the dependency rule and the family it allows, and
  * the pace of the work. The close (frame.ts) follows: the verified commands to run a device yourself.
  */
 import { activity, beads, capabilities, counts, crates, crateTests, edges, family, history, layerInfo, workspace, xtaskDoc } from "../data";
 import { hash } from "../assets";
 import { blob, escape, repo } from "../layout";
-import { chapterClose, chapterOpen, embed, figure, grouped, icon, section, type Chapter } from "../parts";
+import { chapterClose, chapterOpen, embed, figure, grouped, icon, section, tabList, tabPanel, type Chapter } from "../parts";
 
 /* ---------- The crates, as the atlas draws them ---------- */
 const usedBy = new Map<string, number>();
@@ -111,7 +111,7 @@ export const rust: Chapter = {
   short: "Rust",
   colour: "#fb923c",
   title: "One Rust repository, *top to bottom*.",
-  thesis: `Certified arithmetic, geometry, physics, optimization, rendering and the browser runtime: ${workspace.crates} crates in one repository, each with a contract, every dependency pointing down. Built in the open: ${grouped(history.commits)} commits since ${history.since}.`,
+  thesis: `Certified arithmetic, geometry, physics, optimization, rendering and the browser runtime: ${workspace.crates} crates in one repository, ${workspace.contracts === workspace.crates ? "each with a contract" : `${workspace.contracts} with a contract`}, no dependency pointing up. Built in the open: ${grouped(history.commits)} commits since ${history.since}.`,
   sections: [
     ["atlas", "Contracts", `${workspace.contracts}/${workspace.crates}`, "crates with a CONTRACT.md"],
     ["deps", "Upward dependencies", "0", `of ${grouped(edges.total)}, enforced by xtask check-layers`],
@@ -142,8 +142,8 @@ const atlasFigure = () => {
     caption: `Ringed: the composition kernel, ${KERNEL.join(", ")}.`,
     chips: [`${edges.native} in the root workspace`, `${edges.standalone} built on their own`, `${layerInfo.length} layers`],
     how: `Every manifest in ${"`"}doc-facts-inventory.json${"`"} at this commit: each crate's layer is its ${"`"}[package.metadata.frankensim] layer${"`"}, its line is the first sentence of its Cargo.toml ${"`"}description${"`"}, its tests are ${"`"}#[test]${"`"} lines under its folder, and its users are the crates that list it under ${"`"}[dependencies]${"`"}. The layer names and roles are AGENTS.md's.`,
-    body: `<div class="tabs" role="tablist" aria-label="Colour the crates by"><button type="button" role="tab" aria-selected="true" data-view="tests">Tests</button><button type="button" role="tab" aria-selected="false" data-view="used">Used by</button></div>
-<div class="at" data-mode="tests"><div class="at-plot" tabindex="0" role="group" aria-label="The crate atlas: ${workspace.crates} crates by layer. Arrow keys move between crates; each is read out beside the drawing." aria-describedby="at-ro">${wide.svg}${narrow.svg}</div>
+    body: `${tabList({ id: "at", label: "Colour the crates by", tabs: [["tests", "Tests"], ["used", "Used by"]], panel: () => "at-panel-plot" })}
+<div class="at" data-mode="tests" ${tabPanel("at", "plot", "tests", false)}><div class="at-plot" tabindex="0" role="group" aria-label="The crate atlas: ${workspace.crates} crates by layer. Arrow keys move between crates; each is read out beside the drawing." aria-describedby="at-ro">${wide.svg}${narrow.svg}</div>
 <div class="at-side"><div class="at-ro" id="at-ro" aria-live="polite"><p class="at-name"><b data-k="name">${escape(s.name)}</b></p><p class="at-layer" data-k="layer">${escape(`${s.layer} · ${layerOf(s).name}`)}</p><p class="at-desc" data-k="desc">${escape(brief(s.description))}</p><dl class="at-nums"><div><dt>tests</dt><dd data-k="tests">${grouped(tests(s))}</dd></div><div><dt>uses</dt><dd data-k="uses">${s.fsDeps.length}</dd></div><div><dt>used by</dt><dd data-k="used">${usedBy.get(s.name) ?? 0}</dd></div></dl><p class="at-links"><a class="txt" data-k-src href="${blob(`${s.dir}/src`).replace("/blob/", "/tree/")}">Source</a><a class="txt" data-k-contract href="${blob(`${s.dir}/CONTRACT.md`)}">CONTRACT.md</a><a class="txt" data-k-docs href="/docs/crates/#${escape(s.name)}">In the docs</a></p></div>${legend("tests")}${legend("used")}</div></div>
 ${embed("atlas", { src: atlasFile.url, start, w: wide.layout, n: narrow.layout })}`,
   });
@@ -235,7 +235,7 @@ export function renderRust() {
     section({
       id: "deps",
       eyebrow: "The dependency rule",
-      title: "Every arrow *points down*.",
+      title: "No arrow *points up*.",
       kicker: "Lower layers never know about higher ones, and every library underneath is Rust: std and the Franken family, with no BLAS, LAPACK or Fortran.",
       more: ["AGENTS.md", blob("AGENTS.md")],
       body: depsFigure(),

@@ -114,13 +114,6 @@
   color: #fff;
 }
 
-/* A panel a live figure writes its numbers into. */
-.lv-panel {
-  padding: 1rem 1.15rem;
-  border: 1px solid color-mix(in srgb, var(--chapter) 24%, var(--line));
-  border-radius: 1rem;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--chapter) 7%, transparent), transparent 70%), rgb(3 8 11 / 0.6);
-}
 .lv-k {
   font: 600 0.66rem/1.3 var(--mono);
   letter-spacing: 0.08em;
@@ -704,6 +697,7 @@
 .dm {
   display: grid;
   gap: 1.1rem;
+  font-size: 0.8rem;
 }
 .dm-top {
   display: flex;

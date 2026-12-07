@@ -51,5 +51,6 @@ export default function atlas(el: HTMLElement) {
     layouts: { w: data.w, n: data.n },
     start: data.start,
     show,
+    live: el.querySelector<HTMLElement>(".at-ro[aria-live]"),
   });
 }

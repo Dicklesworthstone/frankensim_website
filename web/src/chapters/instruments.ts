@@ -1,12 +1,11 @@
 /**
- * 05 Instruments: every graded note of the committed grade ledger as one matrix, held-out notes against tuned ones,
- * and three notes to hear, computed beside recorded.
+ * Instruments, as acoustics checked against reality (chapter 06): every graded note of the committed grade ledger as
+ * one matrix, held-out notes against tuned ones, and three notes to hear, computed beside recorded.
  */
-import { clips, clipsMeta, poster } from "../assets";
+import { clips, clipsMeta } from "../assets";
 import { GRADE_FILE, instruments, type GradedNote } from "../data";
 import { blob, escape } from "../layout";
-import { chapterClose, chapterOpen, embed, figure, grouped, icon, pct, section, type Chapter } from "../parts";
-import { MACHINES } from "./machines";
+import { figure, grouped, icon, pct, section, share as shareData, tabList, tabPanel } from "../parts";
 
 const { heldOut, tuned } = instruments;
 const ruledFamilies = instruments.byFamily.filter((f) => !Number.isNaN(f.rate));
@@ -15,33 +14,14 @@ const best = ruledFamilies.slice(0, 3);
 export const familyName = (id: string) => (id[0]!.toUpperCase() + id.slice(1)).replaceAll("-", " ");
 const share = (n: GradedNote) => (n.inside + n.outside ? n.inside / (n.inside + n.outside) : NaN);
 
-/* ---------- The opener's picture: one held-out note, computed above recorded ---------- */
-const lead = clips.find((c) => c.family === "violin") ?? clips[0]!;
 const specImg = (c: (typeof clips)[number], side: "ours" | "real", sizes: string, alt: string) => {
   const f = c.files[`spectrogram-${side}`];
   return `<img src="${f.url}" width="${f.width}" height="${f.height}" sizes="${sizes}" alt="${escape(alt)}" loading="lazy" decoding="async">`;
 };
-const spectroArt = () => {
-  const c = lead;
-  return `<div class="op-vis"><p class="op-head"><span>${escape(c.title)} ${escape(c.note)}, never used for tuning</span><span class="op-src">${c.tally.inside} of ${c.tally.inside + c.tally.outside} inside</span></p><div class="op-art sp-art"><figure class="sp-row"><span class="sp-tag">Computed</span>${specImg(c, "ours", "(min-width: 1000px) 40vw, 92vw", `Spectrogram of FrankenSim's ${c.title.toLowerCase()} ${c.note}: harmonics as bright horizontal lines over ${c.duration_s.toFixed(1)} seconds.`)}</figure><figure class="sp-row"><span class="sp-tag rec">Recorded</span>${specImg(c, "real", "(min-width: 1000px) 40vw, 92vw", `Spectrogram of the recorded ${c.title.toLowerCase()} ${c.note} it is graded against.`)}</figure></div><p class="op-cap"><span class="op-k"><b>${Math.round(c.spectrogram.f_lo_hz)} Hz–${Math.round(c.spectrogram.f_hi_hz / 1000)} kHz</b> bottom to top</span><span class="op-k" style="--k:#fde68a"><b>${c.spectrogram.span_db} dB</b> of range</span><a class="op-go" href="#hear">Hear both${icon("down")}</a></p></div>`;
-};
-
-export const instrumentsCh: Chapter = {
-  id: "instruments",
-  number: "06",
-  label: "Instruments",
-  short: "Instruments",
-  colour: "#f472b6",
-  title: "Graded against *real recordings*.",
-  thesis:
-    "FrankenSim computes an instrument's sound from its physics (strings, bores, reeds, lips, bars, voices) and grades every note against real recordings of the same instrument. Notes the models never saw grade as well as the ones they were tuned on.",
-  sections: [
-    ["grades", "Graded notes", `${instruments.notes}`, `in ${instruments.families} instrument families, in the committed ledger`],
-    ["heldout", "Never used for tuning", pct(heldOut.rate, 1), `of measures inside the spread between real recordings (tuned notes: ${pct(tuned.rate, 1)})`],
-    ["hear", "Hear it", `${clips.length} notes`, "computed beside recorded, one click each"],
-  ],
-  art: spectroArt(),
-};
+/** The numbers chapter 06's opener quotes. */
+export const graded = { notes: instruments.notes, families: instruments.families, heldOut, tuned };
+// The chapter says notes never used for tuning grade as well as the tuned ones ("grade just as well"): hold it to that.
+if (!(heldOut.rate >= tuned.rate)) throw Error(`Held-out notes grade ${heldOut.rate}, tuned notes ${tuned.rate}: chapter 06 says the held-out notes grade as well`);
 
 /* ---------- The grade matrix ---------- */
 /** One drawing of the matrix: how many cells a row holds, and the drawing's measurements in its own units. */
@@ -142,7 +122,17 @@ const matrixFigure = () => {
     return { pitch: L.pitch, cell: L.cell, label: L.label, rowY: Array.from({ length: height }, (_, r) => L.top + r * L.pitch), at: at.map((p) => [p.row, p.col]) };
   };
   const legend = `<ul class="gm-key" aria-hidden="true"><li><span class="gm-ramp">${BUCKETS.map((_, b) => `<i class="gm-b${b}"></i>`).join("")}</span>0–100% of a note's measures inside</li><li><i class="gm-k-ring"></i>never used for tuning</li><li><i class="gm-k-none"></i>measured against one recording</li></ul>`;
-  const tabs = `<div class="tabs gm-tabs" role="tablist" aria-label="Which notes to light"><button type="button" role="tab" aria-selected="true" data-view="all">All ${instruments.notes} notes</button><button type="button" role="tab" aria-selected="false" data-view="held">${heldOut.notes} never used for tuning</button><button type="button" role="tab" aria-selected="false" data-view="tuned">${tuned.notes} used in tuning</button></div>`;
+  const tabs = tabList({
+    id: "gm",
+    label: "Which notes to light",
+    className: "gm-tabs",
+    tabs: [
+      ["all", `All ${instruments.notes} notes`],
+      ["held", `${heldOut.notes} never used for tuning`],
+      ["tuned", `${tuned.notes} used in tuning`],
+    ],
+    panel: () => "gm-panel-plot",
+  });
   return figure({
     name: "matrix",
     live: true,
@@ -153,8 +143,8 @@ const matrixFigure = () => {
     caption: "Brighter: more measures inside the spread. Rings: notes never used for tuning.",
     chips: [`${grouped(instruments.measures.ruled)} measures with a spread`, "strict ruler", `${grouped(instruments.superseded)} earlier renders superseded`],
     how: `Every kept row of ${"`"}${GRADE_FILE}${"`"} at this commit, one cell per note. Each note's render is compared with a real recording of the same instrument on up to ${Math.max(...allNotes.map((n) => n.inside + n.outside + n.noRuler))} measures (spectrum, envelope, partials, pitch, attack, brightness and more). A measure counts as inside when the render's distance from the recording is within the spread between that recording and another real recording (the strict ruler). Families are sorted by the share of their measures inside; those with no such spread yet are last, in grey. A ring marks a held-out note: never used to tune the model. Superseded rows (earlier renders of the same notes) stay in the ledger and are not counted.`,
-    body: `${tabs}<div class="gm" data-view="all"><div class="gm-plot" tabindex="0" role="group" aria-label="The grade matrix: ${instruments.notes} notes in ${instruments.families} families. Arrow keys move between notes; the grade is read out beside it." aria-describedby="gm-ro">${matrixSvg(WIDE)}${matrixSvg(NARROW)}</div>
-<div class="gm-side"><div class="gm-ro" id="gm-ro" aria-live="polite"><p class="gm-who"><b data-k="fam">${escape(r.fam)}</b> <span data-k="note">${escape(r.note)}</span></p><p class="gm-split" data-held="${r.held}" data-k-held><span data-k="split">${r.split}</span></p><p class="gm-big" data-k="big">${r.big}</p><p class="gm-what" data-k="what">${r.what}</p><p class="gm-bar"><i data-k-w style="--w:${r.w}"></i></p><p class="gm-foot" data-k="foot">${escape(r.foot)}</p></div>${legend}</div></div>${embed("matrix", {
+    body: `${tabs}<div class="gm" data-view="all" ${tabPanel("gm", "plot", "all", false)}><div class="gm-plot" tabindex="0" role="group" aria-label="The grade matrix: ${instruments.notes} notes in ${instruments.families} families. Arrow keys move between notes; the grade is read out beside it." aria-describedby="gm-ro">${matrixSvg(WIDE)}${matrixSvg(NARROW)}</div>
+<div class="gm-side"><div class="gm-ro" id="gm-ro" aria-live="polite"><p class="gm-who"><b data-k="fam">${escape(r.fam)}</b> <span data-k="note">${escape(r.note)}</span></p><p class="gm-split" data-held="${r.held}" data-k-held><span data-k="split">${r.split}</span></p><p class="gm-big" data-k="big">${r.big}</p><p class="gm-what" data-k="what">${r.what}</p><p class="gm-bar"><i data-k-w style="--w:${r.w}"></i></p><p class="gm-foot" data-k="foot">${escape(r.foot)}</p></div>${legend}</div></div>${shareData("matrix", {
       // Compact: [family, note, held out, inside, outside, no spread, graded, render]; src/figures/matrix.ts words it as readout() does.
       notes: allNotes.map((n) => [familyName(n.family), n.note, n.heldOut ? 1 : 0, n.inside, n.outside, n.noRuler, n.graded, n.commit.slice(0, 10)]),
       start: START,
@@ -187,6 +177,16 @@ const heldOutFigure = () => {
 
 /* ---------- Hear it ---------- */
 const KIND: Record<string, string> = { xylophone: "Struck", violin: "Bowed", trombone: "Blown" };
+// media/clips/clips.json was written once by `bun run clips`; the ledger at HEAD may have moved on since. Each card
+// says its note was never used for tuning and quotes its tally and render: all three must still be the ledger's.
+for (const c of clips) {
+  const n = allNotes.find((x) => x.family === c.family && x.note === c.note);
+  if (!n) throw Error(`The listening pair ${c.family} ${c.note} is no longer a kept note of ${GRADE_FILE}: run \`bun run clips\``);
+  if (!n.heldOut) throw Error(`${c.family} ${c.note} is no longer held out in ${GRADE_FILE}, yet its card says it was never used for tuning`);
+  if (n.inside !== c.tally.inside || n.outside !== c.tally.outside || !(n.commit.startsWith(c.render.commit.slice(0, 9)) || c.render.commit.startsWith(n.commit.slice(0, 9))))
+    throw Error(`${c.family} ${c.note}: the ledger now grades ${n.inside} of ${n.inside + n.outside} at render ${n.commit}; the clip is ${c.tally.inside} of ${c.tally.inside + c.tally.outside} at ${c.render.commit}: run \`bun run clips\``);
+}
+const KINDS_SHOWN = clips.map((c) => KIND[c.family]).filter(Boolean).map((k) => k!.toLowerCase());
 const hearFigure = () => {
   const cards = clips
     .map((c) => {
@@ -204,7 +204,7 @@ const hearFigure = () => {
   return figure({
     name: "hear",
     live: true,
-    result: `*${clips.length} notes* never used for tuning: computed by FrankenSim, then recorded`,
+    result: `*${clips.length} notes* never used for tuning: computed by FrankenSim, *beside their recordings*`,
     hint: "Play one, then the other. Sound starts when you press.",
     kind: "data",
     source: ["ledger", "apps"],
@@ -214,22 +214,16 @@ const hearFigure = () => {
     body: `<ul class="hr">${cards}</ul>`,
   });
 };
-const SITES = ["music", "instrument-tests", "music-plan"];
-const sites = () =>
-  `<ul class="ins-sites">${SITES.map((id) => {
-    const m = MACHINES.find((x) => x.id === id)!;
-    const p = poster(m.id).sm;
-    return `<li style="--mc:${m.accent}"><a href="${m.path}"><img class="is-pic" src="${p.url}" width="${p.width}" height="${p.height}" alt="${escape(m.alt)}" loading="lazy" decoding="async"><span class="is-text"><span class="is-path">frankensim.org${m.path.slice(0, -1)}</span><b>${escape(m.name)}</b><span class="is-tag">${escape(m.tag)}</span><span class="is-go">Open${icon("out")}</span></span></a></li>`;
-  }).join("")}</ul>`;
-
+/** Chapter 06's instrument sections: the grade matrix (once its own chapter, #instruments and #grades), held out
+ * against tuned, and the listening pairs. */
 export function renderInstruments() {
   return (
-    chapterOpen(instrumentsCh) +
     section({
-      id: "grades",
-      eyebrow: "The grade matrix",
-      title: "Every graded note, *in public*.",
-      kicker: `Each cell is a note FrankenSim computed from the instrument's physics, compared with a real recording measure by measure: ${instruments.families} families on one scale.`,
+      id: "instruments",
+      alias: ["grades"],
+      eyebrow: "Acoustics, against recordings",
+      title: "Instruments graded against *real recordings*.",
+      kicker: `Strings, bores, reeds, lips, bars and voices, computed from their physics and compared with real recordings of the same instrument, measure by measure: ${instruments.families} families on one scale.`,
       more: ["The grade ledger", blob(GRADE_FILE)],
       body: matrixFigure(),
     }) +
@@ -243,10 +237,9 @@ export function renderInstruments() {
     section({
       id: "hear",
       eyebrow: "Hear it",
-      title: "Computed, *then recorded*.",
-      kicker: "Three ways to make a sound: struck, bowed and blown. Each pair is one note the models were never tuned on.",
-      body: hearFigure() + sites(),
-    }) +
-    chapterClose
+      title: "Computed, *beside the recording*.",
+      kicker: `${clips.length === 3 ? "Three" : clips.length} ways to make a sound: ${KINDS_SHOWN.join(", ").replace(/, ([^,]*)$/, " and $1")}. Each pair is one note the models were never tuned on.`,
+      body: hearFigure(),
+    })
   );
 }

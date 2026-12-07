@@ -1,47 +1,4 @@
-/* 03 Computed: residuals on a log axis, emergent numbers on rulers, the energy books, the drum's arrival. */
-
-.res-art {
-  padding: 0.6rem 0.2rem 0.2rem;
-}
-.res-art svg {
-  width: 100%;
-  height: auto;
-}
-.res-art .ticks line {
-  stroke: var(--line-2);
-  stroke-dasharray: 2 4;
-}
-.res-art .ticks text {
-  font: 500 12px var(--mono);
-  fill: var(--faint);
-  text-anchor: middle;
-}
-.res-art .ex {
-  font-size: 9px;
-}
-.res-art .dots circle {
-  fill: var(--chapter);
-  fill-opacity: 0.85;
-  stroke: #04090d;
-  stroke-width: 1.5;
-}
-.res-art .dots circle.top {
-  fill: #fff;
-}
-.res-art .nm {
-  font: 600 12px var(--sans);
-  fill: var(--soft);
-}
-/* SVG type is set in the drawing's own units: larger where the drawing is shown small. */
-@media (max-width: 599px) {
-  .res-art .ticks text,
-  .res-art .nm {
-    font-size: 15px;
-  }
-  .res-art .ex {
-    font-size: 11px;
-  }
-}
+/* 05 Behaviour emerges: emergent numbers on rulers; and the energy books, which chapter 03 shows. */
 
 /* Emergent numbers: four cards, each with a ruler. */
 .em {

@@ -1,12 +1,27 @@
-import { head, history, workspace } from "./data";
+import { head, history, published, workspace } from "./data";
 import { icon } from "./parts";
 
 export const origin = "https://frankensim.org";
 /** Where this build is served. Link previews are fetched from here; the canonical address is always `origin`. */
 export const host = process.env.SITE_ORIGIN?.replace(/\/$/, "") || origin;
 export const repo = "https://github.com/Dicklesworthstone/frankensim";
-export const blob = (path: string) => `${repo}/blob/main/${path}`;
-export const commitUrl = (sha: string) => `${repo}/commit/${sha}`;
+/**
+ * A file (or folder) of the repository on GitHub. While HEAD is not on GitHub's branch (see `published` in data.ts),
+ * a path the branch lacks links to the nearest folder it has, so no link opens on nothing.
+ */
+export const blob = (path: string) => {
+  if (!published || published.files.has(path) || published.dirs.has(path)) return `${repo}/blob/main/${path}`;
+  const parts = path.split("/");
+  while (parts.length && !published.dirs.has(parts.join("/"))) parts.pop();
+  return parts.length ? `${repo}/tree/main/${parts.join("/")}` : repo;
+};
+/** A folder of the repository on GitHub. */
+export const tree = (path: string) => blob(path).replace("/blob/main/", "/tree/main/");
+/** A line of a file on GitHub; the line is dropped while GitHub's copy of the file differs from HEAD's. */
+export const blobLine = (path: string, line: number) =>
+  !published || (published.files.has(path) && published.files.get(path) === published.headIds.get(path)) ? `${blob(path)}#L${line}` : blob(path);
+/** A commit on GitHub, or the branch's history while GitHub does not have it yet. */
+export const commitUrl = (sha: string) => (!published || published.hasCommit(sha) ? `${repo}/commit/${sha}` : `${repo}/commits/main`);
 export const escape = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
@@ -50,7 +65,7 @@ function fonts(body: string) {
   return [...faces].map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join("");
 }
 
-export const DESCRIPTION = `FrankenSim is a pure-Rust simulation engine: describe a device as data, and it computes the behaviour from physical laws, natively and in the browser. ${workspace.crates} crates, every one with a contract.`;
+export const DESCRIPTION = `FrankenSim is one simulator for all of physics: mechanics, heat, fluids, electromagnetics, acoustics, chemistry and control share one geometry layer, one materials database, one solver stack and one energy-conserving contract, in one Rust repository of ${workspace.crates} crates.`;
 
 const site = (path: string) =>
   [
@@ -89,10 +104,13 @@ const columns = (): [heading: string, links: [label: string, href: string][]][] 
   [
     "The engine",
     [
-      ["Built on FrankenSim", "/#world"],
-      ["Describe a machine", "/#describe"],
-      ["Computed, not put in", "/#computed"],
-      ["Checked against experiments", "/#validated"],
+      ["Every physics", "/#physics"],
+      ["The shared substrate", "/#shared"],
+      ["One contract", "/#kernel"],
+      ["Describe a device", "/#describe"],
+      ["Behaviour emerges", "/#computed"],
+      ["Checked against reality", "/#validated"],
+      ["Built on it", "/#world"],
       ["Get started", "/#get-started"],
     ],
   ],
@@ -117,6 +135,6 @@ const columns = (): [heading: string, links: [label: string, href: string][]][] 
 ];
 
 /** Every page's footer: the project in a line, three columns of links, and the commit the page was built from. */
-const footer = () => `<footer class="end"><div class="wrap"><div class="end-top"><div class="end-brand"><a href="/" class="brand">${markSvg("mk-end")}<span>FrankenSim</span></a><p>Describe the machine. FrankenSim computes the rest, in one Rust repository of ${workspace.crates} crates.</p><p class="end-cmd"><code>frankensim run device.fsim</code></p></div><nav class="end-cols" aria-label="Footer">${columns()
+const footer = () => `<footer class="end"><div class="wrap"><div class="end-top"><div class="end-brand"><a href="/" class="brand">${markSvg("mk-end")}<span>FrankenSim</span></a><p>One simulator for all of physics: one contract, one kernel, one Rust repository of ${workspace.crates} crates.</p><p class="end-cmd"><code>frankensim run device.fsim run.db</code></p></div><nav class="end-cols" aria-label="Footer">${columns()
   .map(([h, links]) => `<div><h2 class="micro">${h}</h2><ul>${links.map(([label, href]) => `<li><a href="${href}">${label}</a></li>`).join("")}</ul></div>`)
   .join("")}</nav></div><div class="end-base"><span>Open source · MIT with an OpenAI/Anthropic rider · <a href="${blob("LICENSE")}">License</a></span><span class="built">Built from <a href="${commitUrl(head.sha)}">frankensim@${head.short}</a> (${head.date}) · ${history.commits.toLocaleString("en-US")} commits since ${history.since}</span></div></div></footer>`;

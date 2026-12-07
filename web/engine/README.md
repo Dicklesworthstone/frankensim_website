@@ -35,7 +35,10 @@ files its build reads) and HEAD of the sibling asupersync with `git archive` int
 and builds that copy:
 
 - `cargo build --locked --offline --lib --release --target wasm32-unknown-unknown -j 8`, under
-  `timeout 3600` (FrankenSim's RULE 1.1: at most 8 cores, 16 GiB and an hour). On a machine whose
+  `timeout` (FrankenSim's RULE 1.1: at most 8 cores, 16 GiB and an hour). `TIME_LIMIT` (at most 3600 s)
+  is the whole run's: cargo, wasm-bindgen, wasm-opt and the tests each get what is left of it. A
+  watchdog adds up the resident memory of every process the run starts and stops the run above
+  16 GiB. `TARGET_DIR`, `SRC_DIR`, `DIST_DIR` and `NODE_OUT` may not lie inside either checkout. On a machine whose
   `cargo` is the rch shim, it runs as `cargo lbuild` (the alias the pocket-watch app uses), which keeps
   the build local; rch workers have neither the source copy nor the wasm32 target.
 - From the copy's root, so rustup reads FrankenSim's `rust-toolchain.toml` and cargo reads its
@@ -65,9 +68,11 @@ is the speed-oriented level and costs 4.7 KB of brotli over Oz, so it is the def
 A request is `{ op, ...fields }`, with an `id` when it goes to the Worker; the reply carries the same
 `id` and is `{ ok: true, ... }` or `{ ok: false, refusal }`. A refusal is FrankenSim's own
 `RuntimeRefusal` JSON, parsed (`code`, `stage`, `message`) and kept verbatim (`json`), so the page can
-show the engine stopping and saying why. `fatal: true` marks an engine trap (a Rust panic): that
-session must be loaded again. Several devices can be loaded at once, each in a named `session`
-(default `"main"`); requests run one at a time, in order.
+show the engine stopping and saying why. `fatal: true` marks an engine trap (a Rust panic) or a lost
+Worker. A trap leaves the module's one instance, which every session shares, in an unknown state, so
+`client.ts` drops that Worker and starts a new one on the next request: after a fatal reply every
+session is gone and must be loaded again, not only the one that trapped. Several devices can be loaded
+at once, each in a named `session` (default `"main"`); requests run one at a time, in order.
 
 | op | fields | reply |
 | --- | --- | --- |

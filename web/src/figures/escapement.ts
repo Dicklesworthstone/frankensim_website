@@ -39,6 +39,8 @@ export default async function escapement(fig: HTMLElement) {
   let committed: string | null = null;
   let mode: "lines" | "free" = "lines";
   let shown = data.base.digest;
+  /** The run typing in the whole file waits 450 ms to ask for; any newer request cancels it. */
+  let typing = 0;
 
   /** The knob values a description holds, when the knobs' four clauses are all it changes; otherwise null. */
   const valuesOf = (text: string) => {
@@ -131,20 +133,21 @@ export default async function escapement(fig: HTMLElement) {
       // In the whole file, a knob rewrites its clause where the reader left it, if it is still there.
       const re = new RegExp(`${escapeRe(k.pre)}[0-9.]+${escapeRe(k.post)}`);
       if (!re.test(ta.value)) return;
+      clearTimeout(typing);
       ta.value = ta.value.replace(re, `${k.pre}${decimal(v * k.si)}${k.post}`);
       run({ kind: "free" });
     });
   }
 
   /* ---------- The whole file ---------- */
-  let typing = 0;
   ta.addEventListener("input", () => {
     clearTimeout(typing);
-    typing = window.setTimeout(() => run({ kind: "free" }), 450);
+    typing = window.setTimeout(() => mode === "free" && run({ kind: "free" }), 450);
   });
   for (const b of fig.querySelectorAll<HTMLButtonElement>("[data-bad]")) {
     b.addEventListener("click", () => {
       if (!committed) return;
+      clearTimeout(typing);
       const bad = data.bad.find((x) => x.id === b.dataset.bad);
       ta.value = bad ? committed.replace(bad.from, bad.to) : committed;
       // Show the changed line near the top of the box, selected (one read of the line height, on a click).
@@ -156,6 +159,7 @@ export default async function escapement(fig: HTMLElement) {
     });
   }
   tabs(fig.querySelector<HTMLElement>(".es-desc")!, (view) => {
+    clearTimeout(typing);
     mode = view === "free" ? "free" : "lines";
     lines.toggleAttribute("data-hidden", mode !== "lines");
     free.toggleAttribute("data-hidden", mode !== "free");
