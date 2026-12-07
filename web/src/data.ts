@@ -378,7 +378,7 @@ const galleryReadme = show("examples/assemblies/README.md");
 const readmeRow = (file: string) => find(galleryReadme, new RegExp("^\\| `" + file.replace(".", "\\.") + "`.*$", "m"), `examples/assemblies/README.md row ${file}`)[0];
 
 /** Where a gallery tile's number comes from. */
-export type Origin = "receipt" | "commit" | "readme";
+export type Origin = "receipt" | "commit" | "readme" | "test";
 export interface Result {
   /** The number, as the page prints it. */
   value: string;
@@ -504,6 +504,21 @@ const RESULTS: Record<string, () => Result> = {
     note: `${f("pires_fonseca_laminar_fin_cht", "voxel_count")} voxels at Re ${Math.round(f("pires_fonseca_laminar_fin_cht", "reynolds_number"))}`,
     origin: "receipt",
   }),
+  // The arm has no receipt or README row yet; its numbers are the ones its own test records beside the assertion that
+  // the shoulder's stop holds (fs-system's articulated_tree_lowering.rs, the 7-DOF test).
+  articulated_arm_7dof: () => {
+    const test = show("crates/fs-system/tests/articulated_tree_lowering.rs");
+    const m = find(test, /\(`~([\d.]+) rad` peak vs `> ([\d.]+) rad` unstopped\)/, "the arm's stop, as its test records it");
+    const bound = find(test, /st\.qpos\[1\] < ([\d.]+),\s*"shoulder_pitch limit stop/, "the arm's stop assertion")[1]!;
+    return { value: `${m[1]} rad`, label: "shoulder's peak, caught by its joint stop", note: `without the stop it droops past ${m[2]} rad; its test holds it under ${bound}`, origin: "test" };
+  },
+  // Likewise the double pendulum: its test seals a snapshot mid-swing and requires the resumed run to match bit for bit.
+  double_pendulum: () => {
+    const test = show("crates/fs-system/tests/articulated_tree_lowering.rs");
+    const m = find(test, /Advance (\d+) steps, snapshot, continue (\d+) more, and compare against a fresh resumed system/, "the pendulum's resume, as its test describes it");
+    find(test, /"snapshot\/resume qpos continuation must be bitwise identical"/, "the pendulum's bitwise assertion");
+    return { value: "0 bits", label: "apart after a snapshot and resume", note: `sealed after ${m[1]} steps, it swings ${m[2]} more exactly as the unbroken run`, origin: "test" };
+  },
   turek_hron_fsi: () => {
     const m = find(readmeRow("turek_hron_fsi.fsim"), /flag tip deflection \(`([\d.e-]+) m` vs centered symmetry ablation `([\d.e-]+) m`\)/, "Turek-Hron deflection");
     return { value: `${(Number(m[1]) * 1e6).toFixed(1)} µm`, label: "flag tip pushed aside by the flow", note: `a centred cylinder: ${sci(Number(m[2]))} m`, origin: "readme" };
@@ -540,6 +555,8 @@ const TITLES: Record<string, string> = {
   zener_thermoelastic_beam: "Self-heating beam",
   pires_fonseca_laminar_fin_cht: "Finned heat sink",
   turek_hron_fsi: "Flag in a channel",
+  articulated_arm_7dof: "Seven-joint steel arm",
+  double_pendulum: "Double pendulum",
 };
 const PHYSICS = ["mechanics", "thermal", "fluid", "electromagnetics", "acoustics"] as const;
 export type Physics = (typeof PHYSICS)[number];

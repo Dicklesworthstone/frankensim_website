@@ -94,7 +94,7 @@ export const computed: Chapter = {
 };
 
 /* ---------- The gallery: every device, its domains and what came out ---------- */
-const ORIGIN = { receipt: "receipt", commit: "commit", readme: "README", engine: "run here" } as const;
+const ORIGIN = { receipt: "receipt", commit: "commit", readme: "README", test: "test", engine: "run here" } as const;
 const brakeRun = brake.runs[0]!;
 const resultOf = (d: Device): Assembly["result"] | { value: string; label: string; note: string; origin: "engine" } =>
   d.id === "eddy_current_brake"
@@ -113,8 +113,8 @@ const galleryFigure = () => {
     kind: "data",
     source: ["fsim", "receipt", "readme", "commit"],
     caption: "Chips: the domains each device couples.",
-    chips: [`${by("receipt")} from the receipt`, `${by("readme")} from the README`, `${by("commit")} from a commit`, `${by("engine")} run here`],
-    how: `Every tile is a file in examples/assemblies/ at this commit. Its domains follow the architecture study's rule: the \`:physics\` of each part, plus control for a \`(controller\` clause, acoustics for a microphone probe, contact and friction for a Hertz, shear-film, dry-friction, escapement or journal-bearing interface, and structures for a shell or a modal part. A device counts for a domain when it has such a clause, so two domains in one device share one System; they need not be bonded to each other directly (the drum's microphones listen without pushing back). ${by("receipt")} results come from \`summary-receipt.json\`, the retained no-mock run of ${receiptInfo.families} device families; ${by("readme")} from the device's row in examples/assemblies/README.md, which records its oracle test; ${by("commit")} from the message of commit ${galleryCommit}; the eddy-current brake's was run by FrankenSim's runtime when this page was built (chapter 02). The comparisons are with closed-form and manufactured solutions; each verdict is an estimate, labelled as one.`,
+    chips: [`${by("receipt")} from the receipt`, `${by("readme")} from the README`, `${by("commit")} from a commit`, ...(by("test") ? [`${by("test")} from ${by("test") === 1 ? "its test" : "their tests"}`] : []), `${by("engine")} run here`],
+    how: `Every tile is a file in examples/assemblies/ at this commit. Its domains follow the architecture study's rule: the \`:physics\` of each part, plus control for a \`(controller\` clause, acoustics for a microphone probe, contact and friction for a Hertz, shear-film, dry-friction, escapement or journal-bearing interface, and structures for a shell or a modal part. A device counts for a domain when it has such a clause, so two domains in one device share one System; they need not be bonded to each other directly (the drum's microphones listen without pushing back). ${by("receipt")} results come from \`summary-receipt.json\`, the retained no-mock run of ${receiptInfo.families} device families; ${by("readme")} from the device's row in examples/assemblies/README.md, which records its oracle test; ${by("commit")} from the message of commit ${galleryCommit};${by("test") ? ` ${by("test")} from the numbers ${by("test") === 1 ? "its test records" : "their tests record"} beside ${by("test") === 1 ? "its assertion" : "their assertions"} (${byBreadth.filter((d) => resultOf(d).origin === "test").map((d) => d.title.toLowerCase()).join(" and ")}, in fs-system's articulated_tree_lowering.rs);` : ""} the eddy-current brake's was run by FrankenSim's runtime when this page was built (chapter 02). The comparisons are with closed-form and manufactured solutions; each verdict is an estimate, labelled as one.`,
     body: `<ul class="gallery">${byBreadth.map(tile).join("")}</ul>`,
   });
 };

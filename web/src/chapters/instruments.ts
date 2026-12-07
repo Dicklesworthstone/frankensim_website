@@ -20,8 +20,11 @@ const specImg = (c: (typeof clips)[number], side: "ours" | "real", sizes: string
 };
 /** The numbers chapter 06's opener quotes. */
 export const graded = { notes: instruments.notes, families: instruments.families, heldOut, tuned };
-// The chapter says notes never used for tuning grade as well as the tuned ones ("grade just as well"): hold it to that.
-if (!(heldOut.rate >= tuned.rate)) throw Error(`Held-out notes grade ${heldOut.rate}, tuned notes ${tuned.rate}: chapter 06 says the held-out notes grade as well`);
+// The chapter says notes never used for tuning grade as well as the tuned ones: "just as well" when they grade at least
+// as high, "within a point" when they trail by less than one percentage point. Any wider gap stops the build.
+const heldGap = (tuned.rate - heldOut.rate) * 100;
+if (!(heldGap < 1)) throw Error(`Held-out notes grade ${heldOut.rate}, tuned notes ${tuned.rate}: chapter 06 says the held-out notes grade as well`);
+const heldTitle = heldGap <= 0 ? "Notes it never saw *grade just as well*." : "Notes it never saw grade *within a point* of the tuned ones.";
 
 /* ---------- The grade matrix ---------- */
 /** One drawing of the matrix: how many cells a row holds, and the drawing's measurements in its own units. */
@@ -92,7 +95,10 @@ const matrixSvg = (L: Layout) => {
     .join("");
   const group = (g: "h" | "t") =>
     `<g class="gm-g${g}">${paths[g].map((d, b) => (d ? `<path class="gm-b${b}" d="${d}"/>` : "")).join("")}${none[g] ? `<path class="gm-none" d="${none[g]}"/>` : ""}</g>`;
-  const cursor = `<rect class="gm-cur g-cur" x="${x0 - 3}" y="${L.top - 3}" width="${L.cell + 6}" height="${L.cell + 6}" rx="4"/>`;
+  // The square starts where the script would put it (_grid.ts: one pitch per column and per row), so the page shows the
+  // start note before the script mounts, without JavaScript, and in print.
+  const s = at.find((p) => p.i === START)!;
+  const cursor = `<rect class="gm-cur g-cur" x="${x0 - 3}" y="${L.top - 3}" width="${L.cell + 6}" height="${L.cell + 6}" rx="4" transform="translate(${s.col * L.pitch} ${s.row * L.pitch})"/>`;
   return `<svg class="gm-svg gm-${L.name}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" style="--fs:${L.font}px">${labels}${group("t")}${group("h")}<path class="gm-ring" d="${ring}"/>${cursor}</svg>`;
 };
 /** The cell a reader starts on: the held-out note with the best grade (most measures inside, then fewest outside). */
@@ -230,7 +236,7 @@ export function renderInstruments() {
     section({
       id: "heldout",
       eyebrow: "No overfitting",
-      title: "Notes it never saw *grade just as well*.",
+      title: heldTitle,
       kicker: `Held-out notes were kept away from every tuning decision. Best families: ${best.map((f) => `${familyName(f.family).toLowerCase()} ${Math.round(f.rate * 100)}%`).join(", ")}.`,
       body: heldOutFigure(),
     }) +

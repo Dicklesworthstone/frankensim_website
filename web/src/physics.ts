@@ -168,7 +168,7 @@ const WORDS: Record<DomainId, DomainWords> = {
     method: "Rigid and articulated bodies (Featherstone, linear time), contact, friction, bearings and gears",
     methodCite: cite("crates/fs-mbd/src/lib.rs", /linear-time Featherstone articulated-body forward dynamics/, "fs-mbd's Featherstone lane"),
     fact: "A Unitree G1 29-joint humanoid and a KUKA LBR iiwa 7 arm are in its robot catalogue",
-    factCite: cite("crates/fs-mbd/src/robot_models.rs", /UnitreeG1Mode11WholeBody29,[\s\S]{0,120}KukaLbrIiwa7R800/, "the robot catalogue"),
+    factCite: cite("crates/fs-mbd/src/robot_models.rs", /UnitreeG1Mode11WholeBody29,[\s\S]{0,400}?KukaLbrIiwa7R800/, "the robot catalogue"),
     caps: [],
   },
   STRUCT: {

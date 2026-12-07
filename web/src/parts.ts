@@ -109,7 +109,7 @@ const shareLink = (c: Chapter) => `<a class="share" href="/${c.id}/" data-share 
 export const chapterOpen = (c: Chapter) => `
 <div class="chapter" data-chapter="${c.id}" style="--chapter:${c.colour}">
 <section class="opener" aria-labelledby="${c.id}-title"><div class="wrap" id="${c.id}"><div class="op-grid${c.art ? "" : " no-art"}">
-<div class="op-copy"><p class="kick"><span class="joint on" aria-hidden="true"></span><span class="num">${c.number}</span>${escape(c.label)}</p>${shareLink(c)}
+<div class="op-copy"><p class="kick"><span class="joint on"></span><span class="num">${c.number}</span>${escape(c.label)}</p>${shareLink(c)}
 <h2 class="d2" id="${c.id}-title">${title(c.title)}</h2><p class="lede">${copy(c.thesis)}</p></div>
 ${c.art ? `<div class="op-side" data-num="${c.number}">${c.art}</div>` : ""}
 <ul class="opener-facts n${c.sections.length}">${c.sections
@@ -135,7 +135,9 @@ export function section(o: {
    */
   alias?: string[];
 }) {
-  const head = `<p class="kick small"><span class="joint on" aria-hidden="true"></span>${escape(o.eyebrow)}</p><h3 class="d3" id="${o.id}-title">${title(o.title)}</h3>`;
+  // The joint is an empty span drawn by CSS: nothing in it for a screen reader, so it needs no aria-hidden (the page's
+  // size budget counts every repeated attribute).
+  const head = `<p class="kick small"><span class="joint on"></span>${escape(o.eyebrow)}</p><h3 class="d3" id="${o.id}-title">${title(o.title)}</h3>`;
   const more = o.more ? `<a class="more" href="${o.more[1]}">${escape(o.more[0])}${icon("right")}</a>` : "";
   const kicker = o.kicker ? `<p class="kicker">${copy(o.kicker)}</p>` : "";
   const alias = (o.alias ?? []).map((a) => `<span class="alias" id="${a}" aria-hidden="true"></span>`).join("");

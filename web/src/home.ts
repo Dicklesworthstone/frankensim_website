@@ -24,7 +24,7 @@ chapters.forEach((c, i) => {
 });
 
 export const homeNav = chapters
-  .map((c) => `<a href="#${c.id}" data-spy="${c.id}" style="--chapter:${c.colour}"><span class="joint" aria-hidden="true"></span>${c.short}</a>`)
+  .map((c) => `<a href="#${c.id}" data-spy="${c.id}" style="--chapter:${c.colour}"><span class="joint"></span>${c.short}</a>`)
   .join("");
 
 if (!parity.tests.some((t) => /wasm matches native Rust bit-for-bit/.test(t))) throw Error("runtime.test.mjs no longer holds WebAssembly to native Rust bit for bit");

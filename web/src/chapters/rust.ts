@@ -22,6 +22,8 @@ const STACK = [...layerInfo].reverse();
 const byLayer = STACK.map((l) => ({ ...l, crates: crates.filter((c) => c.layer === l.id).sort((a, b) => a.name.localeCompare(b.name)) }));
 if (byLayer.reduce((n, l) => n + l.crates.length, 0) !== workspace.crates) throw Error("A crate has a layer the atlas does not draw");
 const order = byLayer.flatMap((l) => l.crates);
+/** The crate the atlas starts on: the kernel's second crate, else the first. */
+const ATLAS_START = Math.max(0, order.findIndex((c) => c.name === KERNEL[1]));
 // The figure's script builds each crate's links from its name.
 for (const c of order) if (c.dir !== `crates/${c.name}`) throw Error(`${c.name} lives in ${c.dir}, not crates/${c.name}`);
 const tests = (c: (typeof crates)[number]) => crateTests[c.dir] ?? 0;
@@ -86,10 +88,14 @@ const atlasSvg = (L: Layout) => {
     })
     .join("");
   const bandBg = bands.map((b) => `<rect class="at-band" x="${L.label - 4}" y="${f1(b.y - 3)}" width="${W - L.label + 4}" height="${f1(b.rows * L.pitch + 2)}" rx="5"/>`).join("");
-  const cursor = `<rect class="at-cur g-cur" x="${L.label - 3}" y="${rowY[0]! - 3}" width="${L.cell + 6}" height="${L.cell + 6}" rx="4"/>`;
+  // The square starts where the script would put it (_grid.ts), so the page shows the start crate before mount and in print.
+  const [sr, sc] = at[ATLAS_START]!;
+  const cursor = `<rect class="at-cur g-cur" x="${L.label - 3}" y="${rowY[0]! - 3}" width="${L.cell + 6}" height="${L.cell + 6}" rx="4" transform="translate(${sc * L.pitch} ${f1(rowY[sr]! - rowY[0]!)})"/>`;
   return {
     svg: `<svg class="at-svg at-${L.name}" viewBox="0 0 ${W} ${f1(height)}" width="${W}" height="${f1(height)}" aria-hidden="true" style="--fs:${L.font}px">${bandBg}${labels}${modes}<path class="at-ring" d="${ring}"/>${cursor}</svg>`,
-    layout: { pitch: L.pitch, cell: L.cell, label: L.label, rowY, at },
+    // Each layer's crates fill its rows in order, so the cells travel as the column count and each layer's crate count
+    // (_grid.ts expands them to the same [row, column] list), which keeps the page inside its size budget.
+    layout: { pitch: L.pitch, cell: L.cell, label: L.label, rowY, cols: L.cols, bands: byLayer.map((l) => l.crates.length) },
   };
 };
 
@@ -124,7 +130,7 @@ export const rust: Chapter = {
 const atlasFigure = () => {
   const wide = atlasSvg(WIDE);
   const narrow = atlasSvg(NARROW);
-  const start = order.findIndex((c) => c.name === KERNEL[1]) >= 0 ? order.findIndex((c) => c.name === KERNEL[1]) : 0;
+  const start = ATLAS_START;
   const s = order[start]!;
   const layerOf = (c: (typeof crates)[number]) => byLayer.find((l) => l.id === c.layer)!;
   const legend = (m: keyof typeof MODES) => {

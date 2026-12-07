@@ -1,4 +1,5 @@
 import { head, history, published, workspace } from "./data";
+import { CUTS } from "./fonts";
 import { icon } from "./parts";
 
 export const origin = "https://frankensim.org";
@@ -54,7 +55,7 @@ export interface Shell {
 }
 
 /** A file of the web fonts in site.css: Inter and JetBrains Mono cut to one script by unicode-range, and Fraunces' italic. */
-export type Face = "inter-latin" | "inter-greek" | "mono-latin" | "mono-greek" | "serif-italic";
+export type Face = "inter-latin" | "inter-greek" | "mono-latin" | "mono-greek" | "serif-italic" | "inter-symbols" | "mono-symbols";
 
 /**
  * The font files a page preloads, so that every face it uses is in hand by its first layout: a face that arrives
@@ -69,6 +70,9 @@ function fonts(body: string) {
   if (/class="[^"]*\bserif\b/.test(page)) faces.add("serif-italic");
   if (greek(page.replace(code, ""))) faces.add("inter-greek");
   if ((page.match(code) ?? []).some(greek)) faces.add("mono-greek");
+  // The cuts of the signs fontsource leaves out (src/fonts.ts), wherever the page prints one of them.
+  const text = page.replace(/<[^>]*>/g, "");
+  for (const c of CUTS) if (c.faces.some((f) => [...f.signs].some((s) => text.includes(s)))) faces.add(c.file.replace(/\.woff2$/, "") as Face);
   return [...faces].map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join("");
 }
 
@@ -80,7 +84,7 @@ const site = (path: string) =>
     ["/docs/", "Docs"],
     ["/beads/", "Tracker"],
   ]
-    .map(([to, label]) => `<a href="${to}"${path === to || (to === "/docs/" && path.startsWith("/docs/")) ? ' aria-current="page"' : ""}><span class="joint" aria-hidden="true"></span>${label}</a>`)
+    .map(([to, label]) => `<a href="${to}"${path === to || (to === "/docs/" && path.startsWith("/docs/")) ? ' aria-current="page"' : ""}><span class="joint"></span>${label}</a>`)
     .join("");
 /** The search button: the docs' search page, or on a docs page the search palette (static/docs.js). */
 const find = `<a class="find" href="/search/" data-palette aria-label="Search the docs">${icon("search")}<span>Search</span><kbd>/</kbd></a>`;

@@ -11,8 +11,23 @@ export interface GridLayout {
   label: number;
   /** The top of each row, in the drawing's units. */
   rowY: number[];
-  /** Each item's [row, column]. */
-  at: [number, number][];
+  /** Each item's [row, column]; or, for a drawing whose bands each fill their rows in order (the crate atlas), `cols`
+   * and each band's item count, from which `cells` writes the same list. */
+  at?: [number, number][];
+  cols?: number;
+  bands?: number[];
+}
+type Placed = GridLayout & { at: [number, number][] };
+/** A layout's [row, column] for each item: as given, or written out band by band, each band starting a new row. */
+function cellsOf(L: GridLayout): [number, number][] {
+  if (L.at) return L.at;
+  const at: [number, number][] = [];
+  let row = 0;
+  for (const n of L.bands ?? []) {
+    for (let k = 0; k < n; k++) at.push([row + Math.floor(k / L.cols!), k % L.cols!]);
+    row += Math.max(1, Math.ceil(n / L.cols!));
+  }
+  return at;
 }
 
 export function grid(o: {
@@ -29,9 +44,10 @@ export function grid(o: {
 }) {
   const narrow = matchMedia("(max-width: 699px)");
   const which = () => (narrow.matches ? "n" : "w");
-  const lookup = (L: GridLayout) => new Map(L.at.map(([r, c], i) => [`${r},${c}`, i]));
-  const cells = { w: lookup(o.layouts.w), n: lookup(o.layouts.n) };
-  const count = o.layouts.w.at.length;
+  const layouts: { w: Placed; n: Placed } = { w: { ...o.layouts.w, at: cellsOf(o.layouts.w) }, n: { ...o.layouts.n, at: cellsOf(o.layouts.n) } };
+  const lookup = (L: Placed) => new Map(L.at.map(([r, c], i) => [`${r},${c}`, i]));
+  const cells = { w: lookup(layouts.w), n: lookup(layouts.n) };
+  const count = layouts.w.at.length;
   let current = -1;
 
   const pick = (i: number, speak = true) => {
@@ -40,7 +56,7 @@ export function grid(o: {
     const say = speak ? "polite" : "off";
     if (o.live && o.live.getAttribute("aria-live") !== say) o.live.setAttribute("aria-live", say);
     for (const k of ["w", "n"] as const) {
-      const L = o.layouts[k];
+      const L = layouts[k];
       const [r, c] = L.at[i]!;
       o.svgs[k].querySelector(".g-cur")?.setAttribute("transform", `translate(${c * L.pitch} ${L.rowY[r]! - L.rowY[0]!})`);
     }
@@ -50,7 +66,7 @@ export function grid(o: {
 
   const point = (e: PointerEvent) => {
     const k = which();
-    const L = o.layouts[k];
+    const L = layouts[k];
     const svg = o.svgs[k];
     const box = svg.getBoundingClientRect();
     const scale = svg.viewBox.baseVal.width / box.width;
@@ -67,7 +83,7 @@ export function grid(o: {
 
   // Left and right walk the items in order; up and down go to the nearest item in the row above or below.
   o.plot.addEventListener("keydown", (e) => {
-    const L = o.layouts[which()];
+    const L = layouts[which()];
     const [r, c] = L.at[current]!;
     let next: number | undefined;
     if (e.key === "ArrowRight") next = current + 1;

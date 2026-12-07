@@ -92,6 +92,7 @@ Results the receipt does not record are labelled on their tile by origin (README
 | `src/fsim.ts` | The `.fsim` highlighter |
 | `src/assets.ts` | The posters' and the listening pairs' content-hashed addresses |
 | `static/` | The shared stylesheet and script, the icons |
+| `src/fonts.ts` | Two small symbol cuts of Inter and JetBrains Mono (an arrow, ≤, √, ✓, superscript digits and minus, ₑ, ṁ: the signs fontsource's latin and Greek files leave out), cut by HarfBuzz when the site is built and checked against the `@font-face` rules in `static/site.css`; `src/layout.ts` preloads each on the pages that print one of its signs, so it is in hand by the first layout |
 | `src/cards.ts`, `src/stills.ts` | The share cards' drawings, and the script that photographs them |
 | `media/share/` | The share cards, the old addresses' PNGs (`opengraph-image.png`, `twitter-image.png`, `icon.png`) and `manifest.json` |
 | `media/legacy/` | The old site's share images and icon, fetched once: the issue graph's cards, and the fallback before the first photographs |

@@ -520,7 +520,7 @@ const homeCard = (h: number) => {
 const homeAlt = () => {
   const p = proofs();
   const supChars = (s: string) => s.replace(/\^([−-]?\d+)/, (_, e: string) => [...e].map((ch) => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["−0123456789".indexOf(ch === "-" ? "−" : ch)]).join(""));
-  return `One simulator for all of physics: a wheel of ${domains.length} physics domains sized by their Components, with a chord for each of the ${pairs.length} coupled pairs; ${p.map((x) => `${supChars(x.value)}${x.unit ? ` ${x.unit}` : ""} ${x.label}`).join(", ")}.`;
+  return `One simulator for all of physics: a wheel of ${domains.length} domains and their ${pairs.length} coupled pairs; ${p.map((x) => `${supChars(x.value)}${x.unit ? ` ${x.unit}` : ""} ${x.label}`).join(", ")}.`;
 };
 
 /* =====================================================================================================================
