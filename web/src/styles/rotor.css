@@ -1,0 +1,138 @@
+/* ---------- 05 Behaviour emerges: spin the rotor ---------- */
+/* Every box a run writes into has its final size before the run: the plot's height is fixed, each readout's number
+   sits in a box wide enough for its longest value, and the clause never wraps. A reply from the tab never moves the
+   page. The axis, grid and tick rules (.ct-g, .ct-xs, .ct-xl, .ct-xu) and the torque buttons (.dm-ctl) are live.css's. */
+.spn {
+  display: grid;
+  gap: 1.1rem;
+  font-size: 0.8rem;
+}
+.spn-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 1.4rem;
+}
+.spn-code {
+  font: 500 0.74rem/1.4 var(--mono);
+  white-space: nowrap;
+  color: var(--muted);
+}
+.spn-code span {
+  display: inline-block;
+  min-width: 15ch;
+  color: var(--soft);
+}
+.spn-main {
+  display: grid;
+  gap: 1.1rem;
+}
+@media (min-width: 900px) {
+  .spn-main {
+    grid-template-columns: minmax(0, 1fr) 11.5rem;
+    align-items: start;
+  }
+}
+.spn-plot {
+  position: relative;
+  min-width: 0;
+  padding-left: 2.3rem;
+}
+.spn-ax {
+  margin: 0 0 0.5rem -2.3rem;
+}
+.spn-fig {
+  position: relative;
+  height: 13rem;
+}
+.spn-fig svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.spn-plot line,
+.spn-plot path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.spn-w {
+  stroke: var(--chapter);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+.spn-bal {
+  stroke: var(--soft);
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+.spn-yl {
+  position: absolute;
+  left: -2.3rem;
+  top: var(--y);
+  transform: translateY(-50%);
+  font: 500 0.62rem/1 var(--mono);
+  color: var(--faint);
+}
+.spn-tag {
+  position: absolute;
+  right: 0;
+  top: var(--y);
+  transform: translateY(35%);
+  font: 500 0.62rem/1 var(--mono);
+  white-space: nowrap;
+  color: var(--muted);
+}
+.spn-tag b {
+  display: inline-block;
+  min-width: 5ch;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--soft);
+}
+.spn-read {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+@media (min-width: 900px) {
+  .spn-read {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 1.4rem;
+  }
+}
+.spn-r {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.018);
+}
+.spn-v {
+  margin-top: 0.3rem;
+  white-space: nowrap;
+}
+.spn-v b {
+  display: inline-block;
+  min-width: 5ch;
+  font-size: clamp(1.15rem, 2.1vw, 1.5rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.spn-v small {
+  margin-left: 0.3rem;
+  font: 500 0.74rem/1 var(--mono);
+  color: var(--muted);
+}
+@media (max-width: 559px) {
+  .spn-r {
+    padding: 0.55rem 0.6rem;
+  }
+  .spn-v b {
+    min-width: 4ch;
+  }
+  .spn-v small {
+    margin-left: 0.15rem;
+  }
+}
