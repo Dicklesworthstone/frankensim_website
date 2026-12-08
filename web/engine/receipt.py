@@ -23,7 +23,7 @@ def lines(path):
     return [x for x in open(path).read().split("\n") if x]
 
 
-head_lock = git("show", f"HEAD:{E['R_CRATE']}/Cargo.lock")
+head_lock = git("show", f"{E['R_FS_COMMIT']}:{E['R_CRATE']}/Cargo.lock")
 used_lock = open(E["R_LOCK"], "rb").read()
 refresh = os.path.join(E["R_SRC"], "lock-refresh.log")
 moved = []
@@ -85,7 +85,8 @@ receipt = {
         "repo": "https://github.com/Dicklesworthstone/frankensim",
         "commit": E["R_FS_COMMIT"],
         "crate": E["R_CRATE"],
-        "copy": f"git archive of HEAD: the crate's path-dependency closure ({len(crates)} crates, optional dependencies included), "
+        "requested": E.get("R_REV", "HEAD"),
+        "copy": f"git archive of the commit: the crate's path-dependency closure ({len(crates)} crates, optional dependencies included), "
         f"the {len(includes)} files outside them that their sources name in include_str!/include_bytes!, Cargo.toml, Cargo.lock, "
         "constellation.lock, rust-toolchain.toml, .cargo/config.toml and examples/. Uncommitted work in the checkout is not in the build.",
         "asupersync": {
@@ -99,6 +100,10 @@ receipt = {
         "cargo": E["R_CARGOV"],
         "host": E["R_HOST"],
         "command": E["R_CARGO"],
+        "cargo_features": [f for f in E.get("R_CARGO_FEATURES", "").split(",") if f],
+        "cargo_features_note": "build.sh's FEATURES, passed to cargo as --features: opt-in features of the crate's dependencies that "
+        "fs-runtime-wasm does not turn on itself (fs-runtime's aero-slices lowers flight bodies and rotors, nuclear-slices point-reactor "
+        "fuel, conduction-slices finite-element thermal bodies). Empty: the crate as it declares itself.",
         "rustflags": f"{E['R_THREADS']} and --remap-path-prefix for the source copy, the cargo registry, the target directory and the toolchain's rust-src "
         f"(module paths read {E['R_PATHS']}). FrankenSim's .cargo/config.toml sets build.rustflags = {E['R_THREADS']!r}; "
         "RUSTFLAGS replaces it, so it is repeated.",

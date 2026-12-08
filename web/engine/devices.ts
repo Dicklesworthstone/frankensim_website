@@ -9,9 +9,11 @@
  *
  * Which packs a device takes is what FrankenSim's gallery README (examples/assemblies/README.md)
  * lists in that device's row; header identities alone are ambiguous (two packs are `N2`, two are
- * `aluminum-pure-nbs-c447`). The bundle is checked both ways against the description: every pack's
- * header identity is a `:material`, `:card` or `:fluid` the `.fsim` names, and every name it uses
- * is some pack's identity. A mismatch stops the build.
+ * `aluminum-pure-nbs-c447`). A device with no row yet takes the packs its own test in fs-runtime
+ * (crates/fs-runtime/tests/<device>.rs, which reads the committed file) loads. The bundle is checked
+ * both ways against the description: every pack's header identity is a `:material`, `:card`,
+ * `:fluid`, `:section` or `:nuclear-data` the `.fsim` names, and every name it uses is some pack's
+ * identity. A mismatch stops the build.
  */
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -44,11 +46,15 @@ function git(args: string[]): Buffer {
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
 let commit: string | undefined;
-export const headCommit = () => (commit ??= git(["rev-parse", "HEAD"]).toString().trim());
+/**
+ * The commit every bundle is read from, resolved once: the site build's own (src/data.ts sets FRANKENSIM_REV as it
+ * starts), else HEAD now. Read at "HEAD" on every call, a FrankenSim commit landing mid-build could mix two commits.
+ */
+export const headCommit = () => (commit ??= git(["rev-parse", "--verify", `${process.env.FRANKENSIM_REV?.trim() || "HEAD"}^{commit}`]).toString().trim());
 
 /** Every gallery device at HEAD. */
 export function galleryDevices(): string[] {
-  return git(["ls-tree", "--name-only", "HEAD", `${GALLERY}/`])
+  return git(["ls-tree", "--name-only", headCommit(), `${GALLERY}/`])
     .toString()
     .split("\n")
     .filter((p) => p.endsWith(".fsim"))
@@ -56,13 +62,32 @@ export function galleryDevices(): string[] {
     .sort();
 }
 
-/** Device -> repo-relative pack paths, from the gallery README's table at HEAD. */
+/**
+ * A device the README has no row for: the packs its own test in fs-runtime loads, as the test names them
+ * (`examples/assemblies/packs/<file>` literals), provided the test reads the committed description (names its path).
+ */
+function testPacks(device: string): string[] | undefined {
+  const path = `crates/fs-runtime/tests/${device}.rs`;
+  let test: string;
+  try {
+    test = git(["show", `${headCommit()}:${path}`]).toString();
+  } catch {
+    return undefined;
+  }
+  if (!test.includes(`"${GALLERY}/${device}.fsim"`)) return undefined;
+  const paths = [...new Set([...test.matchAll(/"(examples\/assemblies\/packs\/[^"]+\.fs(?:mcd|int|mat)pk)"/g)].map((m) => m[1]!))];
+  return paths.length ? paths : undefined;
+}
+/** Where each device's pack list came from, for its bundle's provenance. */
+const listedBy = new Map<string, string>();
+
+/** Device -> repo-relative pack paths, from the gallery README's table at the commit (or the device's own test). */
 let readmeRows: Map<string, string[]> | undefined;
 export function packList(device: string): string[] {
   if (!readmeRows) {
     readmeRows = new Map();
     const cells = new Map<string, string>();
-    for (const line of git(["show", `HEAD:${GALLERY}/README.md`]).toString().split("\n")) {
+    for (const line of git(["show", `${headCommit()}:${GALLERY}/README.md`]).toString().split("\n")) {
       if (!line.startsWith("| `")) continue;
       const [, names = "", packs = ""] = line.split("|");
       for (const [, n] of names.matchAll(/`([a-z0-9_]+)\.fsim`/g)) cells.set(n!, packs);
@@ -75,8 +100,14 @@ export function packList(device: string): string[] {
     }
   }
   const packs = readmeRows.get(device);
-  if (!packs) throw Error(`${GALLERY}/README.md has no row for ${device}.fsim`);
-  return packs;
+  if (packs) {
+    listedBy.set(device, `${GALLERY}/README.md, the ${device}.fsim row`);
+    return packs;
+  }
+  const tested = testPacks(device);
+  if (!tested) throw Error(`${GALLERY}/README.md has no row for ${device}.fsim, and no test in fs-runtime loads it with named packs`);
+  listedBy.set(device, `crates/fs-runtime/tests/${device}.rs, the packs that test loads with the committed ${device}.fsim (${GALLERY}/README.md has no row for it)`);
+  return tested;
 }
 
 /** A pack's header identity: magic `FSMCDPK\0` or `FSINTPK\0` or `FSMATPK\0`, u32 version, u32 length, the identity. */
@@ -87,8 +118,8 @@ export function packIdentity(b: Uint8Array): string {
   return new TextDecoder().decode(b.subarray(16, 16 + n));
 }
 
-/** The `:material`, `:card` and `:fluid` names a description uses. */
-export const cardNames = (fsim: string) => [...new Set([...fsim.matchAll(/:(?:material|card|fluid) "([^"]+)"/g)].map((m) => m[1]!))].sort();
+/** The `:material`, `:card`, `:fluid`, `:section` and `:nuclear-data` names a description uses. */
+export const cardNames = (fsim: string) => [...new Set([...fsim.matchAll(/:(?:material|card|fluid|section|nuclear-data) "([^"]+)"/g)].map((m) => m[1]!))].sort();
 
 const seconds = (q: string) => {
   const m = /^([-+0-9.eE]+)\s*(s|ms|us)$/.exec(q);
@@ -107,11 +138,11 @@ export function timePlan(fsim: string): DeviceBundle["time_plan"] {
 
 export function bundle(device: string): DeviceBundle {
   const fsimPath = `${GALLERY}/${device}.fsim`;
-  const fsimBytes = git(["show", `HEAD:${fsimPath}`]);
+  const fsimBytes = git(["show", `${headCommit()}:${fsimPath}`]);
   const fsim = fsimBytes.toString("utf8");
   const names = cardNames(fsim);
   const packs = packList(device).map((path) => {
-    const bytes = git(["show", `HEAD:${path}`]);
+    const bytes = git(["show", `${headCommit()}:${path}`]);
     return { path, bytes, identity: packIdentity(bytes) };
   });
   for (const p of packs) {
@@ -128,7 +159,7 @@ export function bundle(device: string): DeviceBundle {
       commit: headCommit(),
       fsim: { path: fsimPath, bytes: fsimBytes.length, sha256: sha256(fsimBytes) },
       packs: packs.map((p) => ({ path: p.path, identity: p.identity, bytes: p.bytes.length, sha256: sha256(p.bytes) })),
-      pack_list: `${GALLERY}/README.md, the ${device}.fsim row; each pack's header identity checked against the description's :material/:card/:fluid names`,
+      pack_list: `${listedBy.get(device)}; each pack's header identity checked against the description's :material/:card/:fluid/:section/:nuclear-data names`,
     },
     fsim,
     packs: Buffer.concat(packs.map((p) => p.bytes)).toString("base64"),

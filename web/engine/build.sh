@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-# Builds FrankenSim's own browser runtime, crates/fs-runtime-wasm (`WasmRuntime`), from the
-# FrankenSim checkout's HEAD into engine/dist/, and writes the receipt engine/dist/BUILD.json.
+# Builds FrankenSim's own browser runtime, crates/fs-runtime-wasm (`WasmRuntime`), from one commit
+# of the FrankenSim checkout (HEAD, or FRANKENSIM_REV) into engine/dist/, and writes the receipt
+# engine/dist/BUILD.json.
 #
-# Both checkouts are only read. `git archive` copies HEAD of FrankenSim (the runtime's crates and
-# the few files its build reads) and HEAD of its sibling asupersync into $TARGET_DIR/src/, and cargo
-# builds that copy, so uncommitted work in either checkout never reaches the engine and no file in
-# either checkout is written (not Cargo.lock, not target/, not pkg/).
+# Both checkouts are only read. `git archive` copies that commit of FrankenSim (the runtime's crates
+# and the few files its build reads) and HEAD of its sibling asupersync into $TARGET_DIR/src/, and
+# cargo builds that copy, so uncommitted work in either checkout never reaches the engine and no file
+# in either checkout is written (not Cargo.lock, not target/, not pkg/).
 #
 #   FRANKENSIM_DIR  the FrankenSim checkout (default ~/projects/frankensim)
+#   FRANKENSIM_REV  the FrankenSim commit to build (default HEAD). Build the site with the same
+#                   FRANKENSIM_REV, so the page's devices and its engine come from one commit
+#   FEATURES        Cargo features for the runtime's dependencies, passed to cargo as --features
+#                   (default: fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices,
+#                   the opt-in owner slices that lower the gallery's flight bodies, rotors, point-reactor
+#                   fuel and finite-element thermal bodies; fs-runtime-wasm turns none of them on.
+#                   FEATURES= builds the crate as it declares itself)
 #   ASUPERSYNC_DIR  the asupersync checkout the runtime's path dependency names (default: beside it)
 #   TARGET_DIR      cargo's target directory (default engine/target)
 #   SRC_DIR         where the source copy goes (default $TARGET_DIR/src)
@@ -17,7 +25,7 @@
 #                   wasm-bindgen, wasm-opt and the tests each run under `timeout` with what is left of it
 #   WASM_OPT        wasm-opt level of the shipped module (default O3; see README.md for O3 against Oz)
 #   NODE_OUT=<dir>  also write a `--target nodejs` binding of the same module there, run FrankenSim's
-#                   own crates/fs-runtime-wasm/tests/runtime.test.mjs (HEAD's) against it, and
+#                   own crates/fs-runtime-wasm/tests/runtime.test.mjs (the commit's) against it, and
 #                   record each test's result in BUILD.json; a failing test stops the build
 # RULE 1.1's 16 GiB is kept by a watchdog: it adds up the resident memory of every process the run
 # starts, every 2 s, and stops the run when they hold more.
@@ -30,8 +38,12 @@ as="$(cd "${ASUPERSYNC_DIR:-$(dirname "$fs")/asupersync}" && pwd)"
 jobs="${JOBS:-8}"
 limit="${TIME_LIMIT:-3600}"
 level="${WASM_OPT:-O3}"
+rev="${FRANKENSIM_REV:-HEAD}"
+cargo_features="${FEATURES-fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices}"
+cargo_features="${cargo_features// /,}"
 crate=crates/fs-runtime-wasm
 [[ "$jobs" =~ ^[1-8]$ ]] || { echo "JOBS must be 1..8 (RULE 1.1)" >&2; exit 2; }
+[[ "$cargo_features" =~ ^[A-Za-z0-9_/,-]*$ ]] || { echo "FEATURES must be crate/feature names, comma- or space-separated" >&2; exit 2; }
 [[ "$limit" =~ ^[0-9]+$ ]] && ((limit <= 3600)) || { echo "TIME_LIMIT must be at most 3600 s (RULE 1.1)" >&2; exit 2; }
 for tool in git python3 tar wasm-bindgen wasm-opt gzip brotli shasum timeout; do
   command -v "$tool" >/dev/null || { echo "build.sh needs $tool on PATH" >&2; exit 2; }
@@ -90,25 +102,25 @@ mem_limit_kb=$((16 * 1024 * 1024))
 watchdog=$!
 trap 'kill "$watchdog" 2>/dev/null || true' EXIT
 
-fs_commit="$(ro "$fs" rev-parse HEAD)"
+fs_commit="$(ro "$fs" rev-parse --verify "${rev}^{commit}")" || { echo "FRANKENSIM_REV=$rev names no commit in $fs" >&2; exit 2; }
 as_commit="$(ro "$as" rev-parse HEAD)"
 src="$src_root/fs-${fs_commit:0:12}_as-${as_commit:0:12}"
 say "FrankenSim $fs_commit, asupersync $as_commit"
 
-# ---- 1. The source copy: HEAD of both checkouts -------------------------------------------------
+# ---- 1. The source copy: the FrankenSim commit, and HEAD of asupersync --------------------------
 if [[ ! -f "$src/.exported-2" ]]; then
   mkdir -p "$src/frankensim" "$src/asupersync"
-  # The runtime's path-dependency closure, read from HEAD's manifests (optional dependencies
+  # The runtime's path-dependency closure, read from the commit's manifests (optional dependencies
   # included, so the copy is a superset of what cargo activates), and every file outside those
   # crates that their sources name in include_str!/include_bytes! (cited card data under data/,
   # gallery devices and packs under examples/, ...).
   python3 -I -c '
 import subprocess, sys, tomllib, posixpath, re
-repo, root, crates_out, extra_out = sys.argv[1:5]
+repo, rev, root, crates_out, extra_out = sys.argv[1:6]
 def git(*a):
     return subprocess.run(["git", "-C", repo, "--no-optional-locks", *a], capture_output=True)
 def show(path):
-    r = git("show", f"HEAD:{path}")
+    r = git("show", f"{rev}:{path}")
     return r.stdout.decode("utf8", "replace") if r.returncode == 0 else None
 seen, todo = set(), [root]
 while todo:
@@ -130,7 +142,7 @@ while todo:
 crates = sorted(seen)
 inside = lambda p: any(p == c or p.startswith(c + "/") for c in crates)
 included = set()
-hits = git("grep", "-l", "-E", "include_(str|bytes)!", "HEAD", "--", *crates).stdout.decode().split("\n")
+hits = git("grep", "-l", "-E", "include_(str|bytes)!", rev, "--", *crates).stdout.decode().split("\n")
 for hit in filter(None, hits):
     path = hit.split(":", 1)[1]
     if not path.endswith(".rs"):
@@ -139,18 +151,18 @@ for hit in filter(None, hits):
         p = posixpath.normpath(posixpath.join(posixpath.dirname(path), m.group(1)))
         if not p.startswith("..") and not inside(p):
             included.add(p)
-present = git("ls-tree", "-r", "--name-only", "HEAD", "--", *sorted(included)).stdout.decode().split("\n")
+present = git("ls-tree", "-r", "--name-only", rev, "--", *sorted(included)).stdout.decode().split("\n")
 open(crates_out, "w").write("\n".join(crates) + "\n")
 open(extra_out, "w").write("\n".join(sorted(set(filter(None, present)))) + "\n")
-' "$fs" "$crate" "$src/crates.txt" "$src/includes.txt"
+' "$fs" "$fs_commit" "$crate" "$src/crates.txt" "$src/includes.txt"
   crates=()
   while read -r c; do crates+=("$c"); done <"$src/crates.txt"
   while read -r c; do [[ -n "$c" ]] && crates+=("$c"); done <"$src/includes.txt"
   (($(wc -l <"$src/crates.txt") > 1)) || { echo "found no path-dependency closure for $crate" >&2; exit 1; }
-  say "copying HEAD: $(wc -l <"$src/crates.txt" | tr -d ' ') FrankenSim crates, $(wc -l <"$src/includes.txt" | tr -d ' ') files they include, and asupersync"
+  say "copying ${fs_commit:0:12}: $(wc -l <"$src/crates.txt" | tr -d ' ') FrankenSim crates, $(wc -l <"$src/includes.txt" | tr -d ' ') files they include, and asupersync"
   # Besides those: the workspace manifest and lock (inherited fields; fs-la's build identity), the
   # toolchain pin and cargo config (FRANKENSIM_DEPGRAPH_SALT, -Z threads), the gallery.
-  ro "$fs" archive --format=tar HEAD "${crates[@]}" Cargo.toml Cargo.lock constellation.lock \
+  ro "$fs" archive --format=tar "$fs_commit" "${crates[@]}" Cargo.toml Cargo.lock constellation.lock \
     rust-toolchain.toml .cargo/config.toml examples |
     tar -xf - -C "$src/frankensim"
   ro "$as" archive --format=tar HEAD | tar -xf - -C "$src/asupersync"
@@ -167,7 +179,7 @@ cd "$src/frankensim" # rustup reads rust-toolchain.toml and cargo reads .cargo/c
 cargo_meta=(cargo metadata --format-version 1 --offline --manifest-path "$crate/Cargo.toml")
 if ! "${cargo_meta[@]}" --locked >/dev/null 2>"$src/lock-check.log"; then
   grep -q 'cannot update the lock file' "$src/lock-check.log" || { cat "$src/lock-check.log" >&2; exit 1; }
-  say "HEAD's $crate/Cargo.lock refuses --locked against these checkouts; refreshing the copy's lock offline"
+  say "${fs_commit:0:12}'s $crate/Cargo.lock refuses --locked against these checkouts; refreshing the copy's lock offline"
   "${cargo_meta[@]}" >/dev/null 2>"$src/lock-refresh.log"
   "${cargo_meta[@]}" --locked >/dev/null
 fi
@@ -204,6 +216,9 @@ case "$src/" in
 esac
 build_args=(--manifest-path "$crate/Cargo.toml" --locked --offline --lib --release
   --target wasm32-unknown-unknown -j "$jobs")
+# The opt-in slices are features of fs-runtime, a dependency of this crate; cargo takes them as
+# `fs-runtime/<feature>` on the command line of the package it builds.
+[[ -z "$cargo_features" ]] || build_args+=(--features "$cargo_features")
 budget="$(left)"
 say "${cargo_build[*]} ${build_args[*]} (timeout ${budget}s)"
 t0=$(date +%s)
@@ -246,7 +261,7 @@ if [[ -n "$node_out" ]]; then
     tests="$target/runtime-test.tap"
     budget="$(left)"
     ((budget <= 1800)) || budget=1800
-    say "FrankenSim's $crate/tests/runtime.test.mjs (HEAD) against it (timeout ${budget}s)"
+    say "FrankenSim's $crate/tests/runtime.test.mjs (${fs_commit:0:12}'s) against it (timeout ${budget}s)"
     (cd "$src" && FS_RUNTIME_WASM_PKG="$node_out" timeout "$budget" node --test --test-reporter=tap \
       "$src/frankensim/$crate/tests/runtime.test.mjs") >"$tests" 2>&1 ||
       { cat "$tests" >&2; echo "FrankenSim's runtime test failed against this build" >&2; exit 1; }
@@ -257,6 +272,7 @@ fi
 export R_FS_COMMIT="$fs_commit" R_AS_COMMIT="$as_commit" R_FS="$fs" R_CRATE="$crate" R_DIST="$dist" \
   R_LOCK="$lock" R_SRC="$src" R_JOBS="$jobs" R_LEVEL="$level" R_SECONDS=$((t1 - t0)) \
   R_CARGO="${cargo_build[*]} ${build_args[*]}" R_FEATURES="${features[*]}" R_RAW="$raw" \
+  R_REV="$rev" R_CARGO_FEATURES="$cargo_features" \
   R_RUSTC="$(rustc -vV | tr '\n' ';')" R_CARGOV="$(cargo -V)" R_BINDGEN="$(wasm-bindgen --version)" \
   R_WASMOPT="$(wasm-opt --version)" R_HOST="$(uname -sm)" R_THREADS="-Z threads=4" \
   R_PATHS="$paths" R_TESTS="$tests" R_NODE="$(node --version 2>/dev/null || true)" R_TOTAL=$(($(date +%s) - started))

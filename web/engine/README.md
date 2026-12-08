@@ -1,25 +1,25 @@
 # engine/: FrankenSim's own runtime, in the page
 
 The page's live figures run FrankenSim itself: `crates/fs-runtime-wasm` (`WasmRuntime`), the same
-browser runtime FrankenSim tests against native Rust, compiled to WebAssembly from the FrankenSim
-checkout's HEAD. A figure loads a gallery device (its `.fsim` description and the cited card packs it
-names), sets inputs, steps the engine and reads its probes. Nothing on the page integrates or scales a
+browser runtime FrankenSim tests against native Rust, compiled to WebAssembly from one commit of the
+FrankenSim checkout (HEAD, or `FRANKENSIM_REV`), with fs-runtime's aero, nuclear and conduction slices.
+A figure loads a gallery device (its `.fsim` description and the cited card packs it names), sets inputs, steps the engine and reads its probes. Nothing on the page integrates or scales a
 physical quantity; FrankenSim's rule 2 ("behaviour is computed, never put in") holds for the page too.
 
 | File | What it is |
 | --- | --- |
-| `build.sh` | Builds the runtime from FrankenSim's HEAD into `dist/`, with the receipt `dist/BUILD.json` |
+| `build.sh` | Builds the runtime from one FrankenSim commit into `dist/`, with the receipt `dist/BUILD.json` |
 | `protocol.js` | The requests and their replies; the one place that calls `WasmRuntime` |
 | `worker.js` | The page's engine thread: a module Worker that answers `protocol.js` requests |
 | `client.ts` | A typed promise client for the Worker, and the reply types |
-| `first.ts` | The same requests at build time (Bun, `initSync`), for each figure's first view |
-| `devices.ts` | Bundles each demo device's `.fsim` and packs from FrankenSim's HEAD into `dist/devices/<name>.json` |
+| `first.ts` | The same requests at build time (Bun, `initSync`), for each figure's first view and the gallery's build-time runs (`ENGINE_DIST` points it at another `build.sh` output, to try a module before it replaces `dist/`) |
+| `devices.ts` | Bundles each demo device's `.fsim` and packs from the commit into `dist/devices/<name>.json` |
 | `dist/` | `fs_runtime_wasm_bg.wasm`, its `wasm-bindgen` glue (`--target web`), `Cargo.lock` used, `BUILD.json`, `devices/` |
 
 ## Build
 
 ```sh
-engine/build.sh                      # FRANKENSIM_DIR, ASUPERSYNC_DIR, TARGET_DIR, SRC_DIR, DIST_DIR, JOBS, WASM_OPT, NODE_OUT
+engine/build.sh                      # FRANKENSIM_DIR, FRANKENSIM_REV, FEATURES, ASUPERSYNC_DIR, TARGET_DIR, SRC_DIR, DIST_DIR, JOBS, TIME_LIMIT, WASM_OPT, NODE_OUT
 bun engine/devices.ts                # demo devices -> engine/dist/devices/
 bun engine/devices.ts --all --out <dir>   # every gallery device
 ```
@@ -29,7 +29,34 @@ RAM across its processes (6.6 GB in one rustc) and took 6.3 minutes at `-j 6` on
 4.5 minutes); with cargo up to date, a run is about 2 minutes (bindgen, wasm-opt, the tests, the
 receipt). Point `TARGET_DIR` off a nearly full disk.
 
-`build.sh` never writes to either checkout. It copies HEAD of FrankenSim (the runtime's path-dependency
+**The commit and the features.** `FRANKENSIM_REV` picks the commit (default HEAD); build the site with the
+same one, or its build stops (`src/live.ts` checks `BUILD.json`'s commit against the site's). `FEATURES`
+(default `fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices`) is passed to cargo
+as `--features`: fs-runtime-wasm turns on none of fs-runtime's opt-in owner slices, and without them the
+gallery's glider and rotor (flight bodies, rotors), fuel pin (point-reactor fuel) and 3-D fuel pin
+(point-reactor fuel on a finite-element thermal body) are refused at load. `BUILD.json` records both
+(`source.requested`, `build.cargo_features`). `FEATURES=` builds the crate as it declares itself.
+
+At `a38e829d54` (2026-12-07), from a cold `TARGET_DIR` at `-j 8` on a shared Mac (load average 110 to 150):
+cargo 11.1 minutes, the whole run 13.5 minutes, FrankenSim's `runtime.test.mjs` 5 of 5. What each slice
+costs (the module after `wasm-opt -O3`; raw / brotli 11):
+
+| Build | Raw | Brotli |
+| --- | --- | --- |
+| `c2470a9676`, no slices (the module before) | 5.86 MB | 1.479 MB |
+| `a38e829d54`, no slices | 6.28 MB | 1.581 MB |
+| `a38e829d54`, aero only | 6.62 MB | 1.667 MB |
+| `a38e829d54`, nuclear only | 6.52 MB | 1.639 MB |
+| `a38e829d54`, conduction only | 7.29 MB | 1.840 MB |
+| `a38e829d54`, all three (`dist/`) | 7.82 MB | 1.979 MB |
+
+So of the 0.50 MB brotli the module grew, 0.10 MB is FrankenSim's own growth between the two commits, and
+the slices the rest: conduction (finite-element thermal bodies, used by the 3-D fuel pin alone) 0.26 MB,
+aero 0.09 MB, nuclear 0.06 MB. `FEATURES=fs-runtime/aero-slices,fs-runtime/nuclear-slices` would save the
+0.26 MB and leave the 3-D pin refused at load. The glue (`fs_runtime_wasm.js`) is byte-identical across
+these builds, and every existing live figure gives the same digests on the new module as on the old one.
+
+`build.sh` never writes to either checkout. It copies the FrankenSim commit (the runtime's path-dependency
 closure, every file outside it that its sources name in `include_str!`/`include_bytes!`, and the few
 files its build reads) and HEAD of the sibling asupersync with `git archive` into `$TARGET_DIR/src/`,
 and builds that copy:
@@ -54,7 +81,7 @@ and builds that copy:
   enters cargo's package ids, so builds of the same commits from different `SRC_DIR`s differ in bytes
   but not in results (checked: a clean build elsewhere gave other bytes and the same digests and pins).
 - With `NODE_OUT`, it also writes a `--target nodejs` binding of the same `.wasm` (byte-checked), runs
-  FrankenSim's own `crates/fs-runtime-wasm/tests/runtime.test.mjs` from the HEAD copy against it, stops
+  FrankenSim's own `crates/fs-runtime-wasm/tests/runtime.test.mjs` from the commit's copy against it, stops
   on a failure, and records each test in `BUILD.json`.
 
 **Why `-O3`.** All six levels (none, O2, O3, O4, Os, Oz) pass FrankenSim's runtime tests bit for bit, so
@@ -99,15 +126,22 @@ lists in its row, because header identities alone are ambiguous (two packs are `
 `aluminum-pure-nbs-c447`). Every pack's header identity must be a `:material`, `:card` or `:fluid` the
 description names, and every name must be some pack's identity, or the bundle is not written.
 
-Bundles at `c2470a9676` (raw / brotli): drum_strike 304 / 58 KB (its N2 card is 154 KB),
-pocket_watch_escapement 71 / 17 KB, elevator 58 / 13 KB, block_on_belt 46 / 12 KB, forced_oscillator,
-servo_mass 38 / 8 KB, thermostat_pair 20 / 8 KB.
+Bundles at `a38e829d54` (raw / brotli): drum_strike 312 / 59 KB (its N2 card is 154 KB),
+pocket_watch_escapement 73 / 17 KB, elevator 60 / 13 KB, block_on_belt 47 / 12 KB, forced_oscillator,
+servo_mass 39 / 8 KB, thermostat_pair 20 / 8 KB; the build-time devices glider_phugoid 620 / 59 KB and
+rotor_spinup_bearing 635 / 63 KB (both carry the 415 KB NACA 0012 polar card), each fuel pin 188 / 38 KB,
+involute_gear_pair 43 / 9 KB.
 
-Of the 28 gallery devices, 24 load and run their whole gallery plan in this runtime. Four are refused
-at load with `lowering-refused` (`nonmatching_thermal_pair`, `steel316_heated_bar`: finite-element
-thermal bodies; `pires_fonseca_laminar_fin_cht`, `turek_hron_fsi`: lattice-Boltzmann parts): they need
-constructors that `fs-runtime` registers only behind its opt-in `conduction-slices` and `cht-slices`
-features, which `fs-runtime-wasm` does not enable.
+At `a38e829d54`, of the 35 gallery devices, 31 load and run their whole gallery plan in this module (the
+glider's 800 steps take the longest, 9 to 21 s under Bun on a loaded machine). Two are refused at load
+with `lowering-refused` (`pires_fonseca_laminar_fin_cht`, `turek_hron_fsi`: lattice-Boltzmann parts need
+fs-runtime's `cht-slices`, which `build.sh` does not turn on). Two have no bundle: `articulated_arm_7dof`
+and `double_pendulum` have no README row and no test in fs-runtime that loads their files with packs.
+
+A device with no row in the gallery README takes the packs its own test in fs-runtime
+(`crates/fs-runtime/tests/<device>.rs`) loads, when that test names the committed file; the bundle's
+`pack_list` says which. The description's `:section` (an airfoil's polar) and `:nuclear-data` names are
+checked against the packs' header identities as `:material`, `:card` and `:fluid` are.
 
 ## Demos: the requests
 
@@ -139,3 +173,35 @@ at `c2470a9676`.
   beat (3.3628 Hz, the free 3.3784 Hz less the Airy shift) and the steady amplitude (1.5797 rad) emerge;
   a 60 µm blade raises the beat ×1.316 (k ∝ t³ predicts ×1.315), and twice the mainspring torque or twice
   the pivot oil gap raises the amplitude ×1.41 (√2).
+
+## Build-time runs: the gallery's aerodynamics, nuclear and gear devices
+
+`src/aeronuc.ts` runs five gallery devices through the same `first.ts` path the brake uses, each as its
+committed file is written and for its file's whole horizon, and holds what emerges to a closed form within
+the band its own test in fs-runtime uses (read from that test). Numbers at `a38e829d54`; times under Bun on a
+machine at load average 110 to 150.
+
+- **The glider** (`glider_phugoid`): `run {steps: 800, dt: 0.04, probes: "all", digest: true}` (9 to 21 s).
+  The speed |v| from the `vx` and `vz` probes swings with a 9.35 s period; Lanchester's π√2·V/g at the run's
+  own mean speed (20.1 m/s, g from fs-scenario's `earth_lab()`) gives 9.10 s, 2.7% apart (the test allows 5%).
+  Its damping ζ 0.046 is 1.34× Lanchester's (D/L)/√2, with D/L the glide's own slope (the test allows
+  0.6 to 1.4×; the runtime does not probe lift and drag, so D/L is mean sink over mean forward speed).
+- **The rotor** (`rotor_spinup_bearing`): 600 steps of 5 ms (0.4 s). It spins up to 158.90 rad/s; Petroff's
+  bearing drag c·Ω (Sommerfeld's factor at ε = 0.5, the Shell S2 card's ρ·ν at the oil's own 317.99 K) plus
+  the rotor's own aerodynamic-torque probe K·Ω² balance the 1 N·m drive at 159.67 rad/s, 0.48% apart (the
+  test allows 1%). Its 21.118 N of thrust is 0.03% from actuator-disk momentum 2ρπR²v_i², with its own
+  induced-velocity probe and earth-lab-air's ideal dry-air and vapour mixture (1.1994 kg/m³).
+- **The fuel pin** (`fuel_pin_reactivity_step`): 2,600 steps of 50 ms, one per request with the ledger read
+  after each (5 s). The `pin.reactor` node's `dissipated_j` is the heat it hands the fuel; less the card's 23
+  decay-heat groups (exact per step), it gives the fission rate back. The +0.2β step makes it jump ×1.2568,
+  0.71% from β/(β − ρ) (the test allows 1%); the scram leaves 8.54% of it over the next step, 0.01% from the
+  prompt drop with the delayed groups' decay and the prompt neutrons' own 0.25 ms fall (the test allows 3%).
+  The fuel peaks at 629.66 K, short of the 668.38 K its feedback-set equilibrium would reach, within the
+  slowest coupled mode's bound; it ends at 574.147 K, 0.006 K from T_c + P·R''/A.
+- **The 3-D fuel pin** (`fuel_pin_fe_centreline`): 80 steps of 0.25 s, stepwise (3 to 6 s). The runtime probes
+  the pin's volume-mean temperature, not its centreline. The heat leaving through its surface (the ledger's
+  `sink_heat_j`) sets the surface temperature across R''/A and q′; Kirchhoff's transform with the UO₂ card's
+  k(T) puts the mean 86.46 K above the surface, the run 86.22 K (0.27%; the test's band is 25%).
+- **The gears** (`involute_gear_pair`): 500 steps of 2 µs. (z₂/z₁)·I₁ω₁ − I₂ω₂ holds its start value to
+  1.6×10⁻¹⁵ (I₂/I₁ from the lowering's gear inertia, the same steel), while the teeth ring; the wheel turns
+  −0.534× the pinion, inside the test's ±0.05 of −z₁/z₂.
