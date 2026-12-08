@@ -11,11 +11,12 @@
 #   FRANKENSIM_DIR  the FrankenSim checkout (default ~/projects/frankensim)
 #   FRANKENSIM_REV  the FrankenSim commit to build (default HEAD). Build the site with the same
 #                   FRANKENSIM_REV, so the page's devices and its engine come from one commit
-#   FEATURES        Cargo features for the runtime's dependencies, passed to cargo as --features
-#                   (default: fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices,
-#                   the opt-in owner slices that lower the gallery's flight bodies, rotors, point-reactor
-#                   fuel and finite-element thermal bodies; fs-runtime-wasm turns none of them on.
-#                   FEATURES= builds the crate as it declares itself)
+#   FEATURES        Cargo features for the runtime's dependencies, passed to cargo as --features;
+#                   fs-runtime-wasm turns none of fs-runtime's opt-in owner slices on. The default,
+#                   fs-runtime/aero-slices (flight bodies and rotors), is the page's shipped module
+#                   (engine/dist/): the live rotor needs it. The build-only module (DIST_DIR=engine/dist-build)
+#                   takes fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices for the
+#                   gallery runs (see README.md). FEATURES= builds the crate as it declares itself
 #   ASUPERSYNC_DIR  the asupersync checkout the runtime's path dependency names (default: beside it)
 #   TARGET_DIR      cargo's target directory (default engine/target)
 #   SRC_DIR         where the source copy goes (default $TARGET_DIR/src)
@@ -39,7 +40,7 @@ jobs="${JOBS:-8}"
 limit="${TIME_LIMIT:-3600}"
 level="${WASM_OPT:-O3}"
 rev="${FRANKENSIM_REV:-HEAD}"
-cargo_features="${FEATURES-fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices}"
+cargo_features="${FEATURES-fs-runtime/aero-slices}"
 cargo_features="${cargo_features// /,}"
 crate=crates/fs-runtime-wasm
 [[ "$jobs" =~ ^[1-8]$ ]] || { echo "JOBS must be 1..8 (RULE 1.1)" >&2; exit 2; }

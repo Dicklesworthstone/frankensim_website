@@ -23,7 +23,7 @@ const SOURCE: Record<Source, [string, string]> = {
   apps: ["apps/", "each app's own README, page source and engine manifest in the FrankenSim repository"],
   projects: ["their repositories", "the projects beside FrankenSim that build on it, each read at its commit at HEAD when this page was built"],
   kitchen: ["kitchen grades", "data/kitchens/grades/*/receipt.jsonl: one receipt per kitchen scenario, graded against a published lab test"],
-  engine: ["fs-runtime-wasm", "crates/fs-runtime-wasm: FrankenSim's browser runtime, built from this commit (/engine/BUILD.json), run when the page was built and again in your tab"],
+  engine: ["fs-runtime-wasm", "crates/fs-runtime-wasm: FrankenSim's browser runtime, the module in your tab, built from this commit (/engine/BUILD.json), run when the page was built and again in your tab"],
   cards: ["material cards", "data/matdb/seed-v1: the cited material and interface cards, each with its source and validity"],
   code: ["source", "FrankenSim's Rust source at the commit this page was built from: the lines are named in the method"],
   ratchet: ["enumeration-ratchet.json", "enumeration-ratchet.json, read at every commit that changed it (git log), and the Components counted at each"],

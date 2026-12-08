@@ -2,24 +2,39 @@
 
 The page's live figures run FrankenSim itself: `crates/fs-runtime-wasm` (`WasmRuntime`), the same
 browser runtime FrankenSim tests against native Rust, compiled to WebAssembly from one commit of the
-FrankenSim checkout (HEAD, or `FRANKENSIM_REV`), with fs-runtime's aero, nuclear and conduction slices.
-A figure loads a gallery device (its `.fsim` description and the cited card packs it names), sets inputs, steps the engine and reads its probes. Nothing on the page integrates or scales a
-physical quantity; FrankenSim's rule 2 ("behaviour is computed, never put in") holds for the page too.
+FrankenSim checkout (HEAD, or `FRANKENSIM_REV`). A figure loads a gallery device (its `.fsim`
+description and the cited card packs it names), sets inputs, steps the engine and reads its probes.
+Nothing on the page integrates or scales a physical quantity; FrankenSim's rule 2 ("behaviour is
+computed, never put in") holds for the page too.
+
+Two builds of the crate, from the same commit:
+
+- **The shipped module** (`dist/`, published under `/engine/`): with fs-runtime's aero slice alone, which
+  the live rotor lowers through. Every live figure's first view and the brake are computed with it at
+  build, and the reader's tab runs it, so "same bits as the build" compares one module with itself.
+- **The build-only module** (`dist-build/`, never published): with the aero, nuclear and conduction
+  slices, for the gallery devices no live figure runs (`src/aeronuc.ts`: the glider, the rotor's gallery
+  tile, the two fuel pins, the gears). Its receipt is recorded in the site's `/build.json`.
 
 | File | What it is |
 | --- | --- |
-| `build.sh` | Builds the runtime from one FrankenSim commit into `dist/`, with the receipt `dist/BUILD.json` |
+| `build.sh` | Builds the runtime from one FrankenSim commit into `dist/` (or `DIST_DIR`), with the receipt `BUILD.json` |
 | `protocol.js` | The requests and their replies; the one place that calls `WasmRuntime` |
 | `worker.js` | The page's engine thread: a module Worker that answers `protocol.js` requests |
 | `client.ts` | A typed promise client for the Worker, and the reply types |
-| `first.ts` | The same requests at build time (Bun, `initSync`), for each figure's first view and the gallery's build-time runs (`ENGINE_DIST` points it at another `build.sh` output, to try a module before it replaces `dist/`) |
+| `first.ts` | The same requests at build time (Bun, `initSync`): `ask` on the shipped module (each live figure's first view, the brake), `buildEngine()` on the build-only one (the gallery's runs), each a WebAssembly instance of its own. `ENGINE_DIST` and `ENGINE_BUILD_DIST` point them at other `build.sh` outputs |
 | `devices.ts` | Bundles each demo device's `.fsim` and packs from the commit into `dist/devices/<name>.json` |
-| `dist/` | `fs_runtime_wasm_bg.wasm`, its `wasm-bindgen` glue (`--target web`), `Cargo.lock` used, `BUILD.json`, `devices/` |
+| `dist/` | The shipped module: `fs_runtime_wasm_bg.wasm`, its `wasm-bindgen` glue (`--target web`), `Cargo.lock` used, `BUILD.json`, `devices/` |
+| `dist-build/` | The build-only module: the same files, without `devices/` |
 
 ## Build
 
 ```sh
 engine/build.sh                      # FRANKENSIM_DIR, FRANKENSIM_REV, FEATURES, ASUPERSYNC_DIR, TARGET_DIR, SRC_DIR, DIST_DIR, JOBS, TIME_LIMIT, WASM_OPT, NODE_OUT
+# The two modules at one commit, one cargo build at a time (they can share TARGET_DIR):
+FRANKENSIM_REV=<sha> NODE_OUT=<dir> engine/build.sh          # shipped: FEATURES defaults to fs-runtime/aero-slices
+FRANKENSIM_REV=<sha> NODE_OUT=<dir> DIST_DIR=engine/dist-build \
+  FEATURES=fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices engine/build.sh
 bun engine/devices.ts                # demo devices -> engine/dist/devices/
 bun engine/devices.ts --all --out <dir>   # every gallery device
 ```
@@ -30,12 +45,14 @@ RAM across its processes (6.6 GB in one rustc) and took 6.3 minutes at `-j 6` on
 receipt). Point `TARGET_DIR` off a nearly full disk.
 
 **The commit and the features.** `FRANKENSIM_REV` picks the commit (default HEAD); build the site with the
-same one, or its build stops (`src/live.ts` checks `BUILD.json`'s commit against the site's). `FEATURES`
-(default `fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices`) is passed to cargo
-as `--features`: fs-runtime-wasm turns on none of fs-runtime's opt-in owner slices, and without them the
-gallery's glider and rotor (flight bodies, rotors), fuel pin (point-reactor fuel) and 3-D fuel pin
-(point-reactor fuel on a finite-element thermal body) are refused at load. `BUILD.json` records both
-(`source.requested`, `build.cargo_features`). `FEATURES=` builds the crate as it declares itself.
+same one, or its build stops (`src/live.ts` and `src/aeronuc.ts` check each receipt's commit against the
+site's). `FEATURES` is passed to cargo as `--features`: fs-runtime-wasm turns on none of fs-runtime's opt-in
+owner slices, and without them the glider and rotor (flight bodies, rotors), the fuel pin (point-reactor
+fuel) and the 3-D fuel pin (point-reactor fuel on a finite-element thermal body) are refused at load.
+`BUILD.json` records both (`source.requested`, `build.cargo_features`). The site's build stops unless the
+shipped module carries exactly `fs-runtime/aero-slices` and the build-only one all three, each with a
+passing `runtime.test.mjs` in its receipt; `src/check.ts` holds the served module to the same and to the
+hash the live figures were computed with, and finds the build-only module nowhere in the output.
 
 At `a38e829d54` (2026-12-07), from a cold `TARGET_DIR` at `-j 8` on a shared Mac (load average 110 to 150):
 cargo 11.1 minutes, the whole run 13.5 minutes, FrankenSim's `runtime.test.mjs` 5 of 5. What each slice
@@ -45,16 +62,16 @@ costs (the module after `wasm-opt -O3`; raw / brotli 11):
 | --- | --- | --- |
 | `c2470a9676`, no slices (the module before) | 5.86 MB | 1.479 MB |
 | `a38e829d54`, no slices | 6.28 MB | 1.581 MB |
-| `a38e829d54`, aero only | 6.62 MB | 1.667 MB |
+| `a38e829d54`, aero only (`dist/`, shipped) | 6.62 MB | 1.667 MB |
 | `a38e829d54`, nuclear only | 6.52 MB | 1.639 MB |
 | `a38e829d54`, conduction only | 7.29 MB | 1.840 MB |
-| `a38e829d54`, all three (`dist/`) | 7.82 MB | 1.979 MB |
+| `a38e829d54`, all three (`dist-build/`, build only) | 7.82 MB | 1.979 MB |
 
-So of the 0.50 MB brotli the module grew, 0.10 MB is FrankenSim's own growth between the two commits, and
-the slices the rest: conduction (finite-element thermal bodies, used by the 3-D fuel pin alone) 0.26 MB,
-aero 0.09 MB, nuclear 0.06 MB. `FEATURES=fs-runtime/aero-slices,fs-runtime/nuclear-slices` would save the
-0.26 MB and leave the 3-D pin refused at load. The glue (`fs_runtime_wasm.js`) is byte-identical across
-these builds, and every existing live figure gives the same digests on the new module as on the old one.
+So the module a reader downloads grew 0.19 MB brotli (1.479 to 1.667 MB): 0.10 MB is FrankenSim's own
+growth between the two commits, 0.09 MB the aero slice the live rotor needs. The nuclear (0.06 MB) and
+conduction (0.26 MB) slices stay in the build-only module. FrankenSim's `runtime.test.mjs` passes 5 of 5 on
+each build tested (no slices, aero only, all three). The glue (`fs_runtime_wasm.js`) is byte-identical
+across them, and every live figure gives the same digests on the shipped module as on the old one.
 
 `build.sh` never writes to either checkout. It copies the FrankenSim commit (the runtime's path-dependency
 closure, every file outside it that its sources name in `include_str!`/`include_bytes!`, and the few
@@ -132,7 +149,7 @@ servo_mass 39 / 8 KB, thermostat_pair 20 / 8 KB; the build-time devices glider_p
 rotor_spinup_bearing 635 / 63 KB (both carry the 415 KB NACA 0012 polar card), each fuel pin 188 / 38 KB,
 involute_gear_pair 43 / 9 KB.
 
-At `a38e829d54`, of the 35 gallery devices, 31 load and run their whole gallery plan in this module (the
+At `a38e829d54`, of the 35 gallery devices, 31 load and run their whole gallery plan in the build-only module (the
 glider's 800 steps take the longest, 9 to 21 s under Bun on a loaded machine). Two are refused at load
 with `lowering-refused` (`pires_fonseca_laminar_fin_cht`, `turek_hron_fsi`: lattice-Boltzmann parts need
 fs-runtime's `cht-slices`, which `build.sh` does not turn on). Two have no bundle: `articulated_arm_7dof`
@@ -173,10 +190,17 @@ at `c2470a9676`.
   beat (3.3628 Hz, the free 3.3784 Hz less the Airy shift) and the steady amplitude (1.5797 rad) emerge;
   a 60 µm blade raises the beat ×1.316 (k ∝ t³ predicts ×1.315), and twice the mainspring torque or twice
   the pivot oil gap raises the amplitude ×1.41 (√2).
+- **Spin the rotor** (`rotor_spinup_bearing`, the shipped module's aero slice): the description with the
+  drive's `(constant 1.0N*m)` rewritten to 0.5, 0.75, 1.25 or 1.5 N·m, `load` (~80 ms; its bundle is 620 KB,
+  60 KB brotli, most of it the NACA 0012 polar card), then `run {steps: 600, dt: 0.005, probes: "all",
+  digest: true}`: 240 to 310 ms in desktop Chrome (a Worker, on a loaded machine), no main-thread task over
+  50 ms. At 1.0 N·m it spins up to 158.90 rad/s with 21.12 N of thrust, 0.48% short of where the drive meets
+  Petroff's oil drag and the blades' own torque; every torque stays within the rotor test's 1% of its own
+  balance, and more torque gives more spin and thrust.
 
 ## Build-time runs: the gallery's aerodynamics, nuclear and gear devices
 
-`src/aeronuc.ts` runs five gallery devices through the same `first.ts` path the brake uses, each as its
+`src/aeronuc.ts` runs five gallery devices through `first.ts`'s build-only module (`buildEngine()`), each as its
 committed file is written and for its file's whole horizon, and holds what emerges to a closed form within
 the band its own test in fs-runtime uses (read from that test). Numbers at `a38e829d54`; times under Bun on a
 machine at load average 110 to 150.
