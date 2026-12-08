@@ -88,9 +88,9 @@ const CRATE_DEFAULT: Record<string, Bucket> = {
   "fs-em": "EM",
   "fs-control": "CTRL",
   // Mapped ahead of the aero and nuclear epics (frankensim-rc-1109-root-3gc12.11.20 and .11.21), so their first
-  // Components count in their domains: fs-airscrew's RotorComponent (bead .11.20.4, 2026-12-07) was aero's first, and
-  // fs-nuclear's PointReactor (commit bb33869873, 2026-12-07) nuclear's. Both are built with their crate's `component`
-  // feature, and no description clause lowers to either yet (chapter 01's disclosure computes that from the registry).
+  // Components counted in their domains as they landed (fs-airscrew's RotorComponent and fs-nuclear's PointReactor, on
+  // 2026-12-07). Whether a description's clause lowers to a domain's Components is read from the registry's tables
+  // (notYetLowered, below), and which gallery devices couple it from the gallery's files (deviceDomains).
   "fs-wing": "AERO",
   "fs-airscrew": "AERO",
   "fs-nuclear": "NUC",
@@ -347,24 +347,32 @@ export const appEngineComponents = (() => {
 /* =====================================================================================================================
  * 3. The gallery's domains and the pairs it couples (gallery_matrix.sh)
  * ===================================================================================================================*/
-/** The gallery's domains: the `:physics` vocabulary, plus control, acoustics, contact and structures as the rule adds them. */
-export type G = "M" | "Tr" | "S" | "F" | "T" | "EM" | "A" | "K";
-export const GDOMS: G[] = ["M", "Tr", "S", "F", "T", "EM", "A", "K"];
+/**
+ * The gallery's domains: the `:physics` vocabulary, plus control, acoustics, contact and structures as the rule adds
+ * them. Each is drawn in its wheel sector's colour (contact and friction in the second band of mechanics).
+ */
+export type G = "M" | "Tr" | "S" | "F" | "Ae" | "T" | "EM" | "A" | "Nu" | "K";
+export const GDOMS: G[] = ["M", "Tr", "S", "F", "Ae", "T", "EM", "A", "Nu", "K"];
 export const GWORDS: Record<G, { name: string; short: string; colour: string; sector: DomainId }> = {
-  M: { name: "Mechanics", short: "Mech", colour: "#60a5fa", sector: "MECH" },
+  M: { name: "Mechanics", short: "Mech", colour: WORDS.MECH.colour, sector: "MECH" },
   Tr: { name: "Contact & friction", short: "Contact", colour: "#93c5fd", sector: "MECH" },
-  S: { name: "Structures", short: "Struct", colour: "#a78bfa", sector: "STRUCT" },
-  F: { name: "Fluids", short: "Fluid", colour: "#2dd4bf", sector: "FLUID" },
-  T: { name: "Heat", short: "Heat", colour: "#fb923c", sector: "HEAT" },
-  EM: { name: "Electromagnetics", short: "EM", colour: "#facc15", sector: "EM" },
-  A: { name: "Acoustics", short: "Acoustics", colour: "#f472b6", sector: "ACOUS" },
-  K: { name: "Control", short: "Control", colour: "#cbd5e1", sector: "CTRL" },
+  S: { name: "Structures", short: "Struct", colour: WORDS.STRUCT.colour, sector: "STRUCT" },
+  F: { name: "Fluids", short: "Fluid", colour: WORDS.FLUID.colour, sector: "FLUID" },
+  Ae: { name: "Aerodynamics", short: "Aero", colour: WORDS.AERO.colour, sector: "AERO" },
+  T: { name: "Heat", short: "Heat", colour: WORDS.HEAT.colour, sector: "HEAT" },
+  EM: { name: "Electromagnetics", short: "EM", colour: WORDS.EM.colour, sector: "EM" },
+  A: { name: "Acoustics", short: "Acoustics", colour: WORDS.ACOUS.colour, sector: "ACOUS" },
+  Nu: { name: "Nuclear", short: "Nuclear", colour: WORDS.NUC.colour, sector: "NUC" },
+  K: { name: "Control", short: "Control", colour: WORDS.CTRL.colour, sector: "CTRL" },
 };
 /** Each gallery domain's colour as a class (`gc-M` …), appended to the page's stylesheet by the build. */
 export const gclass = (g: G) => `gc-${g}`;
 export const gcss = () => GDOMS.map((g) => `.${gclass(g)}{--p:${GWORDS[g].colour}}`).join("\n");
-const PHYSICS_TOKEN: Record<string, G> = { mechanics: "M", thermal: "T", fluid: "F", electromagnetics: "EM", acoustics: "A", structures: "S" };
-/** A device's domains, by gallery_matrix.sh's rule. */
+const PHYSICS_TOKEN: Record<string, G> = { mechanics: "M", thermal: "T", fluid: "F", aerodynamics: "Ae", electromagnetics: "EM", acoustics: "A", nuclear: "Nu", structures: "S" };
+/**
+ * A device's domains, by gallery_matrix.sh's rule. A shell counts as structures unless it is a lifting surface's
+ * planform: a glider's wing is a shell that its owner flies as a rigid body, with no structural model behind it.
+ */
 export function deviceDomains(text: string, file: string): G[] {
   const d = new Set<G>();
   for (const m of text.matchAll(/:physics \(([a-z ]*)\)/g))
@@ -376,7 +384,9 @@ export function deviceDomains(text: string, file: string): G[] {
   if (/\(controller/.test(text)) d.add("K");
   if (/:kind microphone/.test(text)) d.add("A");
   if (/:kind (hertz-contact|shear-film)|:family "(dry-friction|anchor-escapement|journal-bearing)"/.test(text)) d.add("Tr");
-  if (/:kind shell|:fidelity \(modal/.test(text)) d.add("S");
+  const shells = text.split(/\n(?= {2}\()/).filter((c) => /^\s*\(part "[^"]*"\s+:kind shell\b/.test(c));
+  if (shells.length !== (text.match(/:kind shell\b/g) ?? []).length) throw Error(`${file}: a shell part is not written as its own clause, (part "…" :kind shell …); src/physics.ts reads each one's geometry`);
+  if (shells.some((c) => !/:geometry \(planform\b/.test(c)) || /:fidelity \(modal/.test(text)) d.add("S");
   return GDOMS.filter((g) => d.has(g));
 }
 export interface Device extends Assembly {
@@ -391,6 +401,19 @@ export interface Pair {
 export const pairs: Pair[] = GDOMS.flatMap((a, i) => GDOMS.slice(i + 1).map((b) => ({ a, b, devices: devices.filter((d) => d.doms.includes(a) && d.doms.includes(b)) }))).filter((p) => p.devices.length);
 export const possiblePairs = (GDOMS.length * (GDOMS.length - 1)) / 2;
 export const coupledDevices = devices.filter((d) => d.doms.length >= 2).length;
+/** Each domain as a word in a sentence ("mechanics, heat and nuclear"). */
+export const DOMAIN_WORD: Record<DomainId, string> = { MECH: "mechanics", STRUCT: "structures", FLUID: "fluids", AERO: "aerodynamics", HEAT: "heat", EM: "electromagnetics", ACOUS: "acoustics", THERMO: "thermochemistry", NUC: "nuclear", CHEM: "reactions", CTRL: "control" };
+/**
+ * The domains that gallery devices couple with another in one System, each with Components on the kernel, in the
+ * domain table's order: the hero's list of what shares one contract, and the home card's.
+ */
+export const coupledDomains = domains.filter((d) => d.components > 0 && devices.some((dev) => dev.doms.length >= 2 && dev.doms.some((g) => GWORDS[g].sector === d.id)));
+if (coupledDomains.length < 2) throw Error("Fewer than two domains are coupled in gallery devices; the hero, the docs and the site's description say they share one contract");
+/** Those domains in words, "mechanics, structures, … and control": every list of physics the site's prose gives. */
+export const coupledWords = (() => {
+  const w = coupledDomains.map((d) => DOMAIN_WORD[d.id]);
+  return `${w.slice(0, -1).join(", ")} and ${w.at(-1)}`;
+})();
 
 /* =====================================================================================================================
  * 4. The shared substrate: reverse dependencies, and which domains use each layer directly
@@ -808,8 +831,9 @@ if (!registry.parts.length || !registry.interfaces.length) throw Error("docs/ASS
 /**
  * Domains with Components behind the contract that no clause of a description lowers to yet (none of their types is
  * named anywhere in the registry's generated tables: parts, interfaces, joints, owner groups, acoustic families,
- * builtins), and so in no gallery device. Aerodynamics' first Component, a rotor, landed so on 2026-12-07. With the
- * Cargo features, if any, that gate every one of the domain's Components. Chapter 01's disclosure says so.
+ * builtins), and so in no gallery device. Aerodynamics' first Component, a rotor, landed so on 2026-12-07, and was
+ * lowered from descriptions the same day. With the Cargo features, if any, that gate every one of the domain's
+ * Components. Chapter 01's disclosure says so; with no such domain, it says nothing.
  */
 export const notYetLowered = (() => {
   const reached = new Set([...reference.matchAll(/`[a-z_]+(?:::[A-Za-z_0-9]+)+`/g)].map((m) => typeName(m[0].slice(1, -1))));

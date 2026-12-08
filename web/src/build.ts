@@ -262,5 +262,5 @@ const pf = Bun.spawnSync([join(root, "node_modules/.bin/pagefind"), "--site", ou
 if (pf.exitCode !== 0) throw Error(`pagefind: ${pf.stderr.toString()}`);
 console.log(
   `Built frankensim.org from frankensim@${head.short} (${head.date}): ${written.size} files, home ${(readFileSync(join(out, "index.html")).length / 1024).toFixed(0)} KB, ${figureNames.length} figure scripts.` +
-    (stale.length ? ` ${stale.length} files from earlier builds remain in ${relative(root, out)}/ (start from an empty folder before a deploy).` : ""),
+    (stale.length ? ` ${stale.length} files from earlier builds remain in ${relative(root, out).startsWith("..") ? out : relative(root, out)}/ (start from an empty folder before a deploy).` : ""),
 );

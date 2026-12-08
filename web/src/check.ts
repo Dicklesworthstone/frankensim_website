@@ -138,6 +138,8 @@ for (const path of ours) {
   if (url !== "/404.html") assert.equal(cards.get("og:url"), `${host}${url}`, `${url}'s og:url is ${cards.get("og:url")}`);
   pages.set(url, { links, ids });
   heads.set(url, { meta: cards, canonical });
+  // The render-blocking marker (build.ts `js`, layout.ts) ends the body: a load of /#part waits for it, and no later.
+  assert(readFileSync(join(out, path), "utf8").trimEnd().endsWith('<i id="fsim-parsed" hidden></i></body></html>'), `${url} does not end its body with the #fsim-parsed marker`);
 }
 
 /* ---------- The share cards ---------- */
@@ -406,7 +408,10 @@ assert.equal(indexed, docsPages.length, `Pagefind indexed ${indexed} pages; the 
 /* ---------- Budget ---------- */
 const html = readFileSync(join(out, "index.html"));
 const gz = Bun.gzipSync(html).length;
-assert(html.length <= 360_000, `The home page is ${html.length} bytes; the budget is about 350 KB`);
+// Raised from 360,000 on 2026-12-07 for the gallery's four aerodynamics and nuclear devices and its two new domains
+// (tiles, matrix cells, wheel chords): about 7 KB raw, 1 KB gzipped. The gzipped size, printed below, is what loads.
+const HOME_BYTES = 370_000;
+assert(html.length <= HOME_BYTES, `The home page is ${html.length} bytes; the budget is ${HOME_BYTES.toLocaleString("en-US")}`);
 console.log(
   `Checked ${pages.size} pages, ${checked} internal references, ${kept.length} kept addresses, ${redirects} redirects, ${hashedFiles.length} hashed files' lifetimes, ${read} files for private names and local paths. Home: ${(html.length / 1024).toFixed(0)} KB, ${(gz / 1024).toFixed(0)} KB gzipped.`,
 );

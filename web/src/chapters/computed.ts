@@ -9,9 +9,13 @@ import { brake, coupledDevices, devices, gclass, GDOMS, GWORDS, pairs, possibleP
 import { spell } from "./physics";
 
 /** The pairs the coupling section's kicker names in words, each checked to be coupled by the gallery. */
-for (const [a, b] of [["M", "T"], ["M", "Tr"], ["M", "F"], ["M", "K"], ["F", "T"], ["T", "EM"], ["S", "T"]] as [G, G][])
+for (const [a, b] of [["M", "T"], ["M", "Tr"], ["M", "F"], ["M", "K"], ["F", "T"], ["T", "EM"], ["S", "T"], ["M", "Ae"], ["T", "Nu"]] as [G, G][])
   if (!pairs.some((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a))) throw Error(`No gallery device couples ${a} and ${b} any more: the coupling section's kicker names that pair`);
 const drumDoms = devices.find((d) => d.id === "drum_strike")!.doms.length;
+/** "a, b and c". */
+const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+/** The devices the gallery section's kicker names in words ("a glider"), each checked to be in the gallery. */
+for (const id of ["glider_phugoid", "rotor_spinup_bearing", "fuel_pin_reactivity_step"]) if (!devices.some((d) => d.id === id)) throw Error(`The gallery no longer has ${id}: the gallery section's kicker names it`);
 
 /* Numbers read straight from the gallery receipt, for the figures below. */
 import { RECEIPT_FILE } from "../data";
@@ -94,7 +98,7 @@ export const computed: Chapter = {
 };
 
 /* ---------- The gallery: every device, its domains and what came out ---------- */
-const ORIGIN = { receipt: "receipt", commit: "commit", readme: "README", test: "test", engine: "run here" } as const;
+const ORIGIN = { receipt: "receipt", commit: "commit", readme: "README", test: "test", file: "its file", engine: "run here" } as const;
 const brakeRun = brake.runs[0]!;
 const resultOf = (d: Device): Assembly["result"] | { value: string; label: string; note: string; origin: "engine" } =>
   d.id === "eddy_current_brake"
@@ -106,18 +110,33 @@ const tile = (d: Device) => {
 };
 const galleryFigure = () => {
   const by = (o: string) => byBreadth.filter((d) => resultOf(d).origin === o).length;
-  // A device whose result is its test's was built in Rust by that test, not run from its file (src/data.ts).
-  const tested = byBreadth.filter((d) => resultOf(d).origin === "test");
-  const ran = devices.length - tested.length;
+  // How each device was run (src/data.ts `run`): from its own file, with a recorded result; as a Rust copy its test
+  // builds ("twin"); or with no recorded result yet ("none"). Only the first count as run from their files.
+  const twins = byBreadth.filter((d) => d.result.run === "twin");
+  const unrun = byBreadth.filter((d) => d.result.run === "none");
+  const ownTests = byBreadth.filter((d) => d.result.origin === "test" && !d.result.run);
+  const ran = devices.length - twins.length - unrun.length;
+  const names = (ds: Device[]) => listed(ds.map((d) => d.title.toLowerCase()));
+  /** The commits whose messages record results: the gallery's, and any other a tile names (src/data.ts `commit`). */
+  const commits = [...new Set(byBreadth.filter((d) => d.result.origin === "commit").map((d) => d.result.commit ?? galleryCommit))];
+  // The disclosure names the file the twins' tests live in.
+  if (twins.some((d) => !["articulated_arm_7dof", "double_pendulum"].includes(d.id))) throw Error("A new device is built as a Rust copy by its test: name its test file in the gallery's disclosure (src/chapters/computed.ts)");
   return figure({
     name: "gallery",
     result: `*${devices.length} devices*, ${ran === devices.length ? "each run from its own file" : `${ran} run from their own files`}; *${coupledDevices}* couple two or more domains in one System`,
     hint: "Open any tile for its description. The widest couplings come first.",
     kind: "data",
-    source: ["fsim", "receipt", "readme", "commit"],
+    source: ["fsim", "receipt", "readme", "commit", ...(by("test") ? (["code"] as const) : [])],
     caption: "Chips: the domains each device couples.",
-    chips: [`${by("receipt")} from the receipt`, `${by("readme")} from the README`, `${by("commit")} from a commit`, ...(by("test") ? [`${by("test")} from ${by("test") === 1 ? "its test" : "their tests"}`] : []), `${by("engine")} run here`],
-    how: `Every tile is a file in examples/assemblies/ at this commit. Its domains follow the architecture study's rule: the \`:physics\` of each part, plus control for a \`(controller\` clause, acoustics for a microphone probe, contact and friction for a Hertz, shear-film, dry-friction, escapement or journal-bearing interface, and structures for a shell or a modal part. A device counts for a domain when it has such a clause, so two domains in one device share one System; they need not be bonded to each other directly (the drum's microphones listen without pushing back). ${by("receipt")} results come from \`summary-receipt.json\`, the retained no-mock run of ${receiptInfo.families} device families; ${by("readme")} from the device's row in examples/assemblies/README.md, which records its oracle test; ${by("commit")} from the message of commit ${galleryCommit};${tested.length ? ` ${tested.length} from fs-system's articulated_tree_lowering.rs (the ${tested.map((d) => d.title.toLowerCase()).join(" and ")}), whose tests build each device's links in Rust as its file declares them, lower them through the same registry and step them${tested.some((d) => d.id === "articulated_arm_7dof") ? " (the arm's with a tighter shoulder stop than its file's, so the tile gives only what the two share)" : ""}, while fs-fsim's tests admit each file;` : ""} the eddy-current brake's was run by FrankenSim's runtime when this page was built (chapter 02). The comparisons are with closed-form and manufactured solutions; each verdict is an estimate, labelled as one.`,
+    chips: [
+      `${by("receipt")} from the receipt`,
+      `${by("readme")} from the README`,
+      `${by("commit")} from ${commits.length === 1 ? "a commit" : "commits"}`,
+      ...(by("test") ? [`${by("test")} from ${by("test") === 1 ? "its test" : "their tests"}`] : []),
+      ...(by("file") ? [`${by("file")} from ${by("file") === 1 ? "its file" : "their files"} alone`] : []),
+      `${by("engine")} run here`,
+    ],
+    how: `Every tile is a file in examples/assemblies/ at this commit. Its domains follow the architecture study's rule: the \`:physics\` of each part, plus control for a \`(controller\` clause, acoustics for a microphone probe, contact and friction for a Hertz, shear-film, dry-friction, escapement or journal-bearing interface, and structures for a shell (other than a lifting surface's planform) or a modal part. A device counts for a domain when it has such a clause, so two domains in one device share one System; they need not be bonded to each other directly (the drum's microphones listen without pushing back). ${by("receipt")} results come from \`summary-receipt.json\`, the retained no-mock run of ${receiptInfo.families} device families; ${by("readme")} from the device's row in examples/assemblies/README.md, which records its oracle test; ${by("commit")} from ${commits.length === 1 ? `the message of commit ${commits[0]}` : `the messages of commits ${listed(commits)}`};${twins.length ? ` ${twins.length} from fs-system's articulated_tree_lowering.rs (the ${names(twins)}), whose tests build each device's links in Rust as its file declares them, lower them through the same registry and step them${twins.some((d) => d.id === "articulated_arm_7dof") ? " (the arm's with a tighter shoulder stop than its file's, so the tile gives only what the two share)" : ""}, while fs-fsim's tests admit each file;` : ""}${ownTests.length ? ` ${ownTests.length} from ${ownTests.length === 1 ? "its own test" : "their own tests"} in fs-runtime (the ${names(ownTests)}), which ${ownTests.length === 1 ? "reads the committed file, runs it and holds" : "read the committed files, run them and hold"} what emerges to a closed form, the bound the tile gives (no run has recorded ${ownTests.length === 1 ? "its" : "their"} numbers yet);` : ""}${unrun.length ? ` the ${names(unrun)} ${unrun.length === 1 ? "has" : "have"} no recorded result yet, so ${unrun.length === 1 ? "its tile gives" : "their tiles give"} what ${unrun.length === 1 ? "its file declares" : "their files declare"};` : ""} the eddy-current brake's was run by FrankenSim's runtime when this page was built (chapter 02). The comparisons are with closed-form and manufactured solutions; each verdict is an estimate, labelled as one.`,
     body: `<ul class="gallery">${byBreadth.map(tile).join("")}</ul>`,
   });
 };
@@ -145,6 +164,9 @@ const couplingFigure = () => {
     .join("");
   const rows = pairs.map((p) => ({ name: `${GWORDS[p.a].name} + ${GWORDS[p.b].name}`, n: `${p.devices.length} device${p.devices.length === 1 ? "" : "s"}`, d: p.devices.map((d) => d.title).join(" · ") }));
   const r = rows[start]!;
+  // The readout's boxes are as tall as the longest text they will hold (emerges.css draws it, hidden, under the shown
+  // one), so a pick never changes their height.
+  const longest = (xs: string[]) => xs.reduce((a, b) => (b.length > a.length ? b : a), "");
   const empty = GDOMS.flatMap((a, i) => GDOMS.slice(i + 1).filter((b) => !pairs.some((p) => p.a === a && p.b === b)).map((b) => `${GWORDS[a].short.toLowerCase()}–${GWORDS[b].short.toLowerCase()}`));
   return figure({
     name: "coupling",
@@ -157,7 +179,7 @@ const couplingFigure = () => {
     caption: "Each cell: devices whose clauses bring in both domains.",
     chips: [`${GDOMS.length} domains`, `${pairs.length} pairs coupled`, `${coupledDevices} multi-domain devices`],
     how: `Each device's domains as the gallery figure reads them, and a pair counted for every device that has both. Sharing one System is not the same as a direct bond between the two: in the drum, the microphones observe the heads without pushing back, and the conjugate-heat fin's air flow is computed once and then carries heat one way. The ${empty.length} pairs no gallery device couples yet: ${empty.join(", ")}.`,
-    body: `<div class="cm"><div class="cm-grid" tabindex="0" role="group" aria-label="Pairs of domains and the devices that couple them. Arrow keys step through the coupled pairs." aria-describedby="cm-ro">${head}${body}</div><div class="cm-ro" id="cm-ro" aria-live="polite"><p class="cm-rk">Coupled in one System</p><p class="cm-rn" data-k="name">${escape(r.name)}</p><p class="cm-rc" data-k="n">${r.n}</p><p class="cm-rd" data-k="d">${escape(r.d)}</p></div>${share("coupling", { rows, start })}</div>`,
+    body: `<div class="cm"><div class="cm-grid" style="--cols:${colsG.length}" tabindex="0" role="group" aria-label="Pairs of domains and the devices that couple them. Arrow keys step through the coupled pairs." aria-describedby="cm-ro">${head}${body}</div><div class="cm-ro" id="cm-ro" aria-live="polite"><p class="cm-rk">Coupled in one System</p><p class="cm-rn" data-fit="${escape(longest(rows.map((x) => x.name)))}"><span data-k="name">${escape(r.name)}</span></p><p class="cm-rc" data-k="n">${r.n}</p><p class="cm-rd" data-fit="${escape(longest(rows.map((x) => x.d)))}"><span data-k="d">${escape(r.d)}</span></p></div>${share("coupling", { rows, start })}</div>`,
   });
 };
 
@@ -353,7 +375,7 @@ export function renderComputed() {
       id: "gallery",
       eyebrow: "The gallery",
       title: `${devices.length} devices, *one generic path*.`,
-      kicker: "Watches, drums, pistons, brakes, bearings, heat sinks and a flag in a flow, each a description run by the same `frankensim run`.",
+      kicker: "Watches, drums, pistons, brakes, bearings, heat sinks, a flag in a flow, a glider, a rotor and fuel pins: each one just a description.",
       more: ["examples/assemblies", blob("examples/assemblies/README.md")],
       body: galleryFigure(),
     }) +
@@ -361,7 +383,7 @@ export function renderComputed() {
       id: "coupling",
       eyebrow: "The coupling matrix",
       title: "Which physics *meet in one device*.",
-      kicker: `Mechanics with heat, contact, fluids and control; heat with fluids, electromagnetics and structures; ${spell(drumDoms).toLowerCase()} domains at once in the drum. Each pair meets in one System, with no pairing code between them.`,
+      kicker: `Mechanics with heat, contact, fluids, control and aerodynamics; heat with fluids, electromagnetics, structures and nuclear; ${spell(drumDoms).toLowerCase()} domains at once in the drum. Each pair meets in one System, with no pairing code between them.`,
       body: couplingFigure(),
     }) +
     section({

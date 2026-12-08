@@ -136,23 +136,31 @@
   color: color-mix(in srgb, var(--chapter) 70%, #fff);
 }
 
-/* ---------- The coupling matrix ---------- */
+/* ---------- The coupling matrix ----------
+   A row for each gallery domain but the last, a column for each but the first: the markup gives the column count as
+   --cols (src/chapters/computed.ts), so the grid follows the gallery's domains. A column is up to 3.6rem wide and
+   shrinks with the space it has, so the matrix never runs past its box; every cell stays square. The readout goes
+   beside the matrix from 1100 px, where both fit at a useful size; the matrix takes its full width first. */
 .cm {
   display: grid;
   gap: 1rem;
 }
-@media (min-width: 900px) {
+@media (min-width: 1100px) {
   .cm {
-    grid-template-columns: auto minmax(0, 22rem);
-    justify-content: start;
+    grid-template-columns: minmax(0, max-content) minmax(17rem, 1fr);
     align-items: start;
     column-gap: 2.5rem;
+  }
+  .cm-ro {
+    max-width: 22rem;
   }
 }
 .cm-grid {
   display: grid;
-  grid-template-columns: 9.4rem repeat(7, 3.6rem);
+  grid-template-columns: 9.4rem repeat(var(--cols, 7), minmax(0, 3.6rem));
   gap: 5px;
+  width: max-content;
+  max-width: 100%;
   border-radius: 0.8rem;
   outline-offset: 4px;
 }
@@ -265,7 +273,28 @@
   line-height: 1.45;
   color: var(--soft);
 }
-@media (min-width: 900px) {
+/* The name and the device list hold the longest text any pair has (data-fit, written by the build): it is drawn
+   hidden in the same grid cell as the field, so each box is as tall as that text wraps to at this width, from the
+   first paint, and a pick changes the words but never the box. Hidden, it is not read out. */
+.cm-ro [data-fit] {
+  display: grid;
+  height: auto;
+  white-space: normal;
+}
+.cm-ro [data-fit] > *,
+.cm-ro [data-fit]::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.cm-ro [data-fit]::after {
+  content: attr(data-fit);
+  visibility: hidden;
+}
+/* A name shorter than the longest sits on the box's last line, next to its count. */
+.cm-rn[data-fit] {
+  align-items: end;
+}
+@media (min-width: 1100px) {
   .cm-ro {
     margin-top: 5.6rem;
   }
@@ -281,8 +310,9 @@
     display: inline;
   }
   .cm-grid {
-    grid-template-columns: 4.4rem repeat(7, minmax(0, 1fr));
+    grid-template-columns: 4.4rem repeat(var(--cols, 7), minmax(0, 1fr));
     gap: 3px;
+    width: auto;
   }
   .cm-rh {
     font-size: 0.7rem;
@@ -295,6 +325,29 @@
   }
   .cm-ch span {
     font-size: 0.64rem;
+  }
+}
+/* Below 390 px a row head beside the columns would leave the cells under 24 px, too small to tap: each row's name
+   takes a line of its own above its cells, set at the right where the row's cells are, and the columns take the whole
+   width. The name is written in full there. */
+@media (max-width: 389px) {
+  .cm-grid {
+    grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr));
+  }
+  .cm-corner {
+    display: none;
+  }
+  .cm-rh {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    margin-top: 0.3rem;
+    line-height: 1.25;
+  }
+  .cm-rh .cm-l {
+    display: inline;
+  }
+  .cm-rh .cm-s {
+    display: none;
   }
 }
 

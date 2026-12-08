@@ -36,6 +36,7 @@ import {
 import { highlight } from "./fsim";
 import { blob, commitUrl, escape, tree } from "./layout";
 import { grouped, icon } from "./parts";
+import { coupledWords } from "./physics";
 
 /** GitHub's anchor for a heading's text (inline code's backticks already removed). */
 export const anchor = (text: string) =>
@@ -303,7 +304,7 @@ ${p.source ? `<p class="source"><a class="txt" href="${blob(p.source)}">${escape
 
 const card = (p: DocPage) => `<li><a class="card" href="${p.url}"><b>${escape(p.title)}</b><span>${escape(p.deck)}.</span></a></li>`;
 export const docsIndex = `<div class="docs-home wrap"><p class="kick"><span class="joint on" aria-hidden="true"></span>FrankenSim's docs</p><h1 class="d2">Docs</h1>
-<p class="lede">One kernel couples mechanics, heat, fluids, electromagnetics, acoustics, chemistry and control. These pages show how to describe a device, run it and read its evidence, with every capability and every crate. ${docPages.length} pages; press <kbd>/</kbd> to search them.</p>
+<p class="lede">One kernel couples ${coupledWords}. These pages show how to describe a device, run it and read its evidence, with every capability and every crate. ${docPages.length} pages; press <kbd>/</kbd> to search them.</p>
 ${GROUPS.map((g) => `<section class="shelf"><h2 class="micro">${g}<span>${docPages.filter((p) => p.group === g).length} pages</span></h2><ul class="cards">${docPages.filter((p) => p.group === g).map(card).join("")}</ul></section>`).join("")}</div>`;
 
 export const searchPage = `<div class="search-page wrap"><p class="kick"><span class="joint on" aria-hidden="true"></span>FrankenSim's docs</p><h1 class="d2">Search the docs</h1>

@@ -32,6 +32,8 @@ mkdirSync(SHARE_DIR, { recursive: true });
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const all = process.argv.includes("--all");
 const only = arg("only")?.split(",");
+const unknown = only?.filter((id) => !cards.some((c) => c.id === id)) ?? [];
+if (unknown.length) throw Error(`--only names no card: ${unknown.join(", ")} (the cards are ${cards.map((c) => c.id).join(", ")})`);
 const contact = arg("contact");
 /** JPEG quality, and the most a card may weigh. */
 const QUALITY = 89;
@@ -184,6 +186,9 @@ const report: string[] = [];
 const saveManifest = () => writeFileSync(manifestPath, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 1) + "\n");
 try {
   for (const c of due) {
+    // Not current until both photographs are written and clean: a run that stops part-way through this card (Chrome
+    // or ImageMagick failing) leaves it reported as stale, never recorded against files it did not finish.
+    delete manifest[c.id];
     const home = c.id === "home";
     const a = await shoot(c, HEIGHTS.og, c.id, home ? join(SHARE_DIR, "opengraph-image.png") : undefined);
     const b = await shoot(c, HEIGHTS.wide, `${c.id}-wide`, home ? join(SHARE_DIR, "twitter-image.png") : undefined);

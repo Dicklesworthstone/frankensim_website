@@ -7,7 +7,9 @@
  * changes text and classes and never moves the page. Nothing here runs while the page scrolls.
  *
  * The readout's live region (`[aria-live]` inside `root`) speaks for a key, a tap or a click; a mouse merely passing
- * over the drawing changes the readout silently, so a screen reader is not read every item the pointer crosses.
+ * over the drawing changes the readout silently, so a screen reader is not read every item the pointer crosses. A
+ * mouse always passes over an item before it clicks it, so the click finds that item already shown and says nothing
+ * more: a figure that must speak a mouse's click too does it in its own click listener (brake.ts).
  * An item that is itself a control (a button) is picked by its click too, so Enter and Space work on it, and when
  * the focus is on such an item the arrow keys carry the focus along with the pick.
  */

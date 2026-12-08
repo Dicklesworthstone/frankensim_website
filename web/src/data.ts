@@ -374,11 +374,30 @@ const fromCommit = (id: string) => {
   const m = find(galleryMessage, new RegExp(`${id}\\s+\\(([\\d.e+-]+)\\s+(<=|>=)\\s+([\\d.e+-]+)\\s+(\\w+)\\)`), `commit ${GALLERY_COMMIT}: ${id}`);
   return { value: Number(m[1]), relation: m[2]!, limit: Number(m[3]), unit: m[4]! };
 };
+/** The commit whose message records the fuel pins' runs (`frankensim run`, and each pin's own test, passing). */
+const PIN_COMMIT = "9a386f21e9";
+/** The commit whose message records the rotor's own test passing on its committed file, with its numbers. */
+const ROTOR_COMMIT = "e8b339597d";
+/** Whether HEAD has this commit (a tile that quotes a newer commit falls back to its file while building an older HEAD). */
+const reached = (sha: string) => Bun.spawnSync(["git", "-C", fsimDir, "merge-base", "--is-ancestor", sha, "HEAD"], { stdout: "pipe", stderr: "pipe" }).exitCode === 0;
+/**
+ * A result a commit's message records from running a gallery device's committed file, with that commit as the gallery's
+ * disclosure names it (as `commitLine`, defined further down, would). Read only while the device's file, its own test
+ * and the card packs it runs on (`packs`, globs in examples/assemblies/packs/) are what that commit ran: an edit to any
+ * of them since stops the build, rather than show an old number.
+ */
+const recorded = (sha: string, id: string, packs: string[], re: RegExp, what: string) => {
+  const paths = [`examples/assemblies/${id}.fsim`, `crates/fs-runtime/tests/${id}.rs`, ...packs.map((p) => `:(glob)examples/assemblies/packs/${p}`)];
+  const changed = git("diff", "--name-only", sha, "HEAD", "--", ...paths).trim();
+  if (changed) throw Error(`${changed.split("\n").join(", ")} changed since commit ${sha}, whose message the ${id} tile quotes: find its new result`);
+  return { m: find(git("show", "-s", "--format=%B", sha), re, `commit ${sha}: ${what}`), line: git("show", "-s", "--format=%h %cs %s", sha).trim() };
+};
+const PIN_PACKS = ["uo2-*", "point-reactor-*", "pwr-uo2-*"];
 const galleryReadme = show("examples/assemblies/README.md");
 const readmeRow = (file: string) => find(galleryReadme, new RegExp("^\\| `" + file.replace(".", "\\.") + "`.*$", "m"), `examples/assemblies/README.md row ${file}`)[0];
 
-/** Where a gallery tile's number comes from. */
-export type Origin = "receipt" | "commit" | "readme" | "test";
+/** Where a gallery tile's number comes from: a recorded run, a test's assertion, or the file itself. */
+export type Origin = "receipt" | "commit" | "readme" | "test" | "file";
 export interface Result {
   /** The number, as the page prints it. */
   value: string;
@@ -387,6 +406,14 @@ export interface Result {
   /** Against what: the closed form, the requirement, the other run. */
   note: string;
   origin: Origin;
+  /**
+   * When no recorded run of the device's own file stands behind the tile: a test builds a Rust copy of it instead
+   * ("twin"), or no run of the file has recorded a result yet ("none"). Unset, the file itself was run and its result
+   * recorded (by the gallery's run, a commit's run, or the device's own test).
+   */
+  run?: "twin" | "none";
+  /** For a result from a commit message other than the gallery's (GALLERY_COMMIT): that commit, as `commitLine` gives it. */
+  commit?: string;
 }
 const sci = (x: number, digits = 1) => {
   if (x === 0) return "0";
@@ -394,6 +421,18 @@ const sci = (x: number, digits = 1) => {
   return `${m}×10^${Number(p)}`.replace("^-", "^−");
 };
 const fx = (x: number, d: number) => x.toFixed(d);
+/**
+ * A gallery device's own test in fs-runtime, checked to run the committed file: it names the file, reads it from the
+ * repository, and is registered with Cargo (so `cargo test` with its features runs it).
+ */
+const ownTest = (id: string) => {
+  const path = `crates/fs-runtime/tests/${id}.rs`;
+  if (!tracked(path).length) throw Error(`${path} is gone; the gallery tile for ${id} quotes it`);
+  const test = show(path);
+  if (!test.includes(`const FSIM_REL: &str = "examples/assemblies/${id}.fsim";`) || !test.includes("root.join(FSIM_REL)")) throw Error(`${path} no longer runs examples/assemblies/${id}.fsim`);
+  if (!new RegExp(`\\[\\[test\\]\\]\\s*name = "${id}"`).test(show("crates/fs-runtime/Cargo.toml"))) throw Error(`fs-runtime's Cargo.toml no longer registers the test ${id}`);
+  return test;
+};
 
 /** The rubber's time-temperature shift factor in each of the two mounts' runs (one receipt entry holds both). */
 const rubberShift = (): [number, number] => {
@@ -519,7 +558,7 @@ const RESULTS: Record<string, () => Result> = {
     if (links.length !== n || !links.every((l) => new RegExp(`"${l[1]}",\\s*${esc(l[2]!)},\\s*${esc(l[3]!)},`).test(test))) throw Error("fs-system's 7-DOF test no longer builds the gallery arm's links");
     find(test, new RegExp(`assert_eq!\\(lowered\\.receipt\\.joints\\.len\\(\\), ${n}\\);[\\s\\S]{0,200}\\.expect\\("single ${n}-DOF articulated node"\\)`), "the arm's lowering into one Component, as its test asserts");
     find(show("crates/fs-fsim/src/codec.rs"), new RegExp(`expect\\("articulated_arm_7dof\\.fsim admits"\\);[\\s\\S]{0,120}joints\\.len\\(\\), ${n}\\)`), "fs-fsim's admission of the arm's file");
-    return { value: `${n} joints`, label: "lowered whole into one Component", note: "an articulated tree, damped and stopped; its test steps these links", origin: "test" };
+    return { value: `${n} joints`, label: "lowered whole into one Component", note: "an articulated tree, damped and stopped; its test steps these links", origin: "test", run: "twin" };
   },
   // The double pendulum: fs-system's test builds the file's two links (same boxes, angles, seed and step) in Rust,
   // seals a snapshot mid-swing, and requires the resumed run's joint angles and speeds to match the unbroken run's bits.
@@ -532,7 +571,59 @@ const RESULTS: Record<string, () => Result> = {
     const twin = find(test, /let \(l1, l2\) = \(([\d.]+)_f64, ([\d.]+)_f64\);/, "the pendulum's link lengths in its test");
     if (lengths.join() !== `${twin[1]},${twin[2]}` || !/:dt 0\.0005s/.test(file) || !/let dt = 5\.0e-4;/.test(test)) throw Error("fs-system's double-pendulum test no longer builds the gallery file's pendulum");
     find(show("crates/fs-fsim/src/codec.rs"), /expect\("double_pendulum\.fsim admits"\)/, "fs-fsim's admission of the pendulum's file");
-    return { value: "0 bits", label: "apart after a snapshot and resume", note: `joint angles and speeds, ${m[2]} steps on from a seal at step ${m[1]}`, origin: "test" };
+    return { value: "0 bits", label: "apart after a snapshot and resume", note: `joint angles and speeds, ${m[2]} steps on from a seal at step ${m[1]}`, origin: "test", run: "twin" };
+  },
+  // The aerodynamics and nuclear devices. The fuel pins' numbers are the ones commit 9a386f21e9's message records from
+  // running their committed files (with `frankensim run`, and with each one's own test in fs-runtime, which reads the
+  // file and passed), read only while the files, the tests and the cards they used are unchanged since; the rotor's,
+  // likewise, from ROTOR_COMMIT's record of its own test. The glider has a test of its own that runs its file, but no
+  // run has recorded a result yet (nor had the rotor's before ROTOR_COMMIT): such a tile gives what the file declares,
+  // and the gallery counts the device as not yet run.
+  fuel_pin_reactivity_step: () => {
+    const file = show("examples/assemblies/fuel_pin_reactivity_step.fsim");
+    ownTest("fuel_pin_reactivity_step");
+    const { m: run, line } = recorded(PIN_COMMIT, "fuel_pin_reactivity_step", PIN_PACKS, /`frankensim run`\+`explain` \(`n=(\d+), peak=([\d.]+) K, final=([\d.]+) K, rel_res=([\d.e-]+)`\)/, "the fuel pin's recorded run");
+    // The step as the file writes it: ρ in units of β (its comment), and the source's value, which must be that much.
+    const step = find(file, /; \+([\d.]+) beta step insertion at [\d.]+ s \(beta = ([\d.]+) -> \+([\d.]+)\)\.\n\s*\(source "reactivity_step"[^\n]*\n\s*:history \(step :t [\d.]+s :before 0 :after ([\d.]+)\)\)/, "the fuel pin's reactivity step");
+    if (Math.abs(Number(step[1]) * Number(step[2]) - Number(step[4])) > 1e-12 || step[3] !== step[4]) throw Error("fuel_pin_reactivity_step.fsim's step is no longer the fraction of β its comment says");
+    const scram = find(file, /\(source "reactivity_scram" [^\n]*\n\s*:history \(step :t ([\d.]+)s /, "the fuel pin's scram")[1]!;
+    if (!/No equilibrium power or temperature is stated\./.test(file)) throw Error("fuel_pin_reactivity_step.fsim no longer says it states no equilibrium; its tile says so");
+    // The run the message records is this file's: its sample count is the file's horizon times its sample rate, plus one.
+    const plan = find(file, /\(time-plan :horizon ([\d.]+)s :dt [\d.]+s :sample-rate ([\d.]+)Hz\)/, "the fuel pin's time plan");
+    if (Number(run[1]) !== Math.round(Number(plan[1]) * Number(plan[2])) + 1) throw Error(`commit ${PIN_COMMIT}'s run of ${run[1]} samples is not fuel_pin_reactivity_step.fsim's`);
+    return { value: `${fx(Number(run[2]), 2)} K`, label: "peak fuel temperature", note: `a +${step[1]}β step, then a scram at ${scram} s; ${fx(Number(run[3]), 2)} K at the end`, origin: "commit", commit: line };
+  },
+  fuel_pin_fe_centreline: () => {
+    const test = ownTest("fuel_pin_fe_centreline");
+    // The convergence test runs the committed file with a constant conductivity (and no feedback), refining its mesh.
+    find(test, /let base_src = fs::read_to_string\(root\.join\(FSIM_REL\)\)/, "the fuel pin's convergence runs, from its file");
+    const { m, line } = recorded(PIN_COMMIT, "fuel_pin_fe_centreline", PIN_PACKS, /--test fuel_pin_fe_centreline` -> \d+ passed; 0 failed \([^)]*`nr=\[(\d+),(\d+),(\d+)\]`, `rel_c=\[[^\]]*\]`, `observed_order=\[([\d.]+), ([\d.]+)\]`/, "the 3-D fuel pin's convergence");
+    return { value: fx(Number(m[5]), 3), label: "observed order, centre rise vs q′/(4πk)", note: `constant k, the mesh refined ${[m[1], m[2], m[3]].join(" → ")} rings`, origin: "commit", commit: line };
+  },
+  glider_phugoid: () => {
+    const file = show("examples/assemblies/glider_phugoid.fsim");
+    ownTest("glider_phugoid");
+    if (!/No trim speed, glide angle, or phugoid period is stated\./.test(file)) throw Error("glider_phugoid.fsim no longer says it states no trim speed or phugoid period; its tile says so");
+    const span = find(file, /\(part "wing" :kind shell\s*:geometry \(planform :span ([\d.]+)m/, "the glider's wing")[1]!;
+    const launch = find(file, /:linear-velocity \(([\d.]+)m\/s 0m\/s 0m\/s\)/, "the glider's launch")[1]!;
+    const section = find(file, /:section "airfoil-naca(\d{4})-/, "the glider's section")[1]!;
+    return { value: `${span} m`, label: `balsa span, NACA ${section} wing and tail`, note: `launched at ${Number(launch)} m/s; its trim, glide and phugoid are left to emerge`, origin: "file", run: "none" };
+  },
+  rotor_spinup_bearing: () => {
+    const file = show("examples/assemblies/rotor_spinup_bearing.fsim");
+    ownTest("rotor_spinup_bearing");
+    const blades = find(file, /:blades (\d+)/, "the rotor's blades")[1]!;
+    const section = find(file, /:section "airfoil-naca(\d{4})-/, "the rotor's section")[1]!;
+    const torque = find(file, /\(source "drive" :part "rotor" :port "rotation" :history \(constant ([\d.]+)N\*m\)\)/, "the rotor's drive")[1]!;
+    if (!/:kind shear-film/.test(file)) throw Error("rotor_spinup_bearing.fsim no longer runs on an oil-film bearing; its tile says it does");
+    if (!/no speed, thrust, or temperature\s*;\s*rise is prescribed/.test(file)) throw Error("rotor_spinup_bearing.fsim no longer says it prescribes no speed, thrust or temperature rise; its tile says so");
+    // From ROTOR_COMMIT on, its own test's passing run is recorded: the speed the drive, the blades' drag and the oil's
+    // shear settle on, against Petroff's bearing torque with the rotor's (the closed-form balance), and the thrust.
+    if (reached(ROTOR_COMMIT)) {
+      const { m, line } = recorded(ROTOR_COMMIT, "rotor_spinup_bearing", ["basswood-*", "airfoil-naca0012-*", "aluminum-pure-*", "shell-heat-transfer-oil-*"], /--test rotor_spinup_bearing\s+-> (\d+)\/\1 PASS \([^)]*\): omega_f=([\d.]+) rad\/s \(Petroff\*M\(0\.5\)\s+err=([\d.e-]+),[\s\S]*?T_f=([\d.]+) K \(\+([\d.]+) K,[\s\S]*?thrust_f=([\d.]+) N/, "the rotor's recorded test");
+      return { value: `${fx(Number(m[2]), 1)} rad/s`, label: `steady spin under a ${Number(torque)} N·m drive`, note: `${fx(Number(m[3]) * 100, 2)}% off its closed-form balance; ${fx(Number(m[6]), 2)} N of thrust`, origin: "commit", commit: line };
+    }
+    return { value: `${blades} blades`, label: `NACA ${section} rotor on an oil-film bearing`, note: `driven by ${Number(torque)} N·m; its speed, thrust and heat are left to emerge`, origin: "file", run: "none" };
   },
   turek_hron_fsi: () => {
     const m = find(readmeRow("turek_hron_fsi.fsim"), /flag tip deflection \(`([\d.e-]+) m` vs centered symmetry ablation `([\d.e-]+) m`\)/, "Turek-Hron deflection");
@@ -572,6 +663,10 @@ const TITLES: Record<string, string> = {
   turek_hron_fsi: "Flag in a channel",
   articulated_arm_7dof: "Seven-joint steel arm",
   double_pendulum: "Double pendulum",
+  glider_phugoid: "Balsa glider",
+  rotor_spinup_bearing: "Rotor on an oil bearing",
+  fuel_pin_reactivity_step: "Fuel pin, step and scram",
+  fuel_pin_fe_centreline: "Fuel pin in 3-D",
 };
 const PHYSICS = ["mechanics", "thermal", "fluid", "electromagnetics", "acoustics"] as const;
 export type Physics = (typeof PHYSICS)[number];
@@ -909,12 +1004,21 @@ export const colours = (() => {
 })();
 
 const assembliesScript = show("scripts/e2e/assemblies.sh");
-/** The refusal drills of the gallery run: what each one breaks, and the words it must stop with. */
+/** Every refusal drill the gallery run's script holds now, some perhaps added since the receipt was retained. */
+const scriptDrills = [...assembliesScript.matchAll(/^expect_refusal (\w+) (\d+) "([^"]+)" (.+)$/gm)].map((m) => ({ tag: m[1]!, exit: Number(m[2]), says: m[3]!, args: m[4]! }));
+/**
+ * The refusal drills of the gallery run that its retained receipt records: what each one breaks, and the words it must
+ * stop with (from the script, in the script's order). A drill added to the script since is not shown until a receipt
+ * records it.
+ */
 export const drills = (() => {
-  const out = [...assembliesScript.matchAll(/^expect_refusal (\w+) (\d+) "([^"]+)" (.+)$/gm)].map((m) => ({ tag: m[1]!, exit: Number(m[2]), says: m[3]!, args: m[4]! }));
-  if (out.map((d) => d.tag).join() !== receiptFile.drills.refusals.join()) throw Error("scripts/e2e/assemblies.sh's refusal drills no longer match the receipt's");
+  const ran = receiptFile.drills.refusals;
+  const out = scriptDrills.filter((d) => ran.includes(d.tag));
+  if (out.map((d) => d.tag).join() !== ran.join()) throw Error("The receipt's refusal drills are no longer the script's, in its order (scripts/e2e/assemblies.sh)");
   return out;
 })();
+/** Drills the script holds that the retained receipt does not record yet. */
+export const drillsSinceReceipt = scriptDrills.length - drills.length;
 /** The NIST board's requirement at three limits, as the gallery run drills it: pass, fail and "won't say yet". */
 export const verdictDrill = (() => {
   const slab = show("examples/assemblies/srm1453_slab.fsim");

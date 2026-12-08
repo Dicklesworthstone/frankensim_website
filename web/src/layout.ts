@@ -1,6 +1,7 @@
 import { head, history, published, workspace } from "./data";
 import { CUTS } from "./fonts";
 import { icon } from "./parts";
+import { coupledWords } from "./physics";
 
 export const origin = "https://frankensim.org";
 /** Where this build is served. Link previews are fetched from here; the canonical address is always `origin`. */
@@ -79,7 +80,7 @@ function fonts(body: string) {
   return [...faces].map((f) => `<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join("");
 }
 
-export const DESCRIPTION = `FrankenSim is one simulator for all of physics: mechanics, heat, fluids, electromagnetics, acoustics, chemistry and control share one geometry layer, one materials database, one solver stack and one energy-conserving contract, in one Rust repository of ${workspace.crates} crates.`;
+export const DESCRIPTION = `FrankenSim is one simulator for all of physics: ${coupledWords} share one geometry layer, one materials database, one solver stack and one energy-conserving contract, in one Rust repository of ${workspace.crates} crates.`;
 
 const site = (path: string) =>
   [

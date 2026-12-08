@@ -3,7 +3,7 @@
  * budget, and the refusal drills. (The packages and contracts are one of the chapter's short proofs, in bits.ts.)
  */
 import { capName, boundary } from "../boundaries";
-import { budgetKinds, budgetTerms, shownCapabilities as capabilities, colours, drills, fins, LEVEL_NAMES, levelDefs, MATURITY_FILE, maturity, trackedPaths, verdictDrill } from "../data";
+import { budgetKinds, budgetTerms, shownCapabilities as capabilities, colours, drills, drillsSinceReceipt, fins, LEVEL_NAMES, levelDefs, MATURITY_FILE, maturity, trackedPaths, verdictDrill } from "../data";
 import { blob, escape } from "../layout";
 import { figure, icon, pct, section, tabList, tabPanel } from "../parts";
 
@@ -131,7 +131,7 @@ const refusalsFigure = () => {
     source: ["receipt"],
     caption: "A drill passes when FrankenSim stops with exactly the written reason.",
     chips: [`${drills.length} drills`, "exact exit codes", "exact messages"],
-    how: `The ${"`"}expect_refusal${"`"} lines of ${"`"}scripts/e2e/assemblies.sh${"`"}: each runs ${"`"}frankensim${"`"} on a broken input (a missing card, an edited ${"`"}.fsim${"`"}, an out-of-range operating point) and fails the run unless it exits with the stated code and its error names the stated reason. The receipt lists the same ${drills.length} drills.`,
+    how: `The ${"`"}expect_refusal${"`"} lines of ${"`"}scripts/e2e/assemblies.sh${"`"}: each runs ${"`"}frankensim${"`"} on a broken input (a missing card, an edited ${"`"}.fsim${"`"}, an out-of-range operating point) and fails the run unless it exits with the stated code and its error names the stated reason. ${drillsSinceReceipt ? `These are the ${drills.length} the retained receipt records; the script has ${drillsSinceReceipt} more, added since it was retained.` : `The receipt lists the same ${drills.length} drills.`}`,
     body: `<ol class="rfs">${rows}</ol>`,
   });
 };

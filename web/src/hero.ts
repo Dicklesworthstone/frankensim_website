@@ -11,9 +11,14 @@
 import { contractVersion, residuals } from "./data";
 import { escape, repo } from "./layout";
 import { icon, powers, share, title } from "./parts";
-import { componentTotals, corpus, domains, DOMAIN_IDS, devices, domainsOnKernel, domainsWithCode, GWORDS, impls, pairs, possiblePairs, coupledDevices, type DomainId, type G } from "./physics";
+import { componentTotals, corpus, coupledWords, domains, DOMAIN_IDS, devices, domainsOnKernel, domainsWithCode, GWORDS, impls, pairs, possiblePairs, coupledDevices, type DomainId, type G } from "./physics";
 
 const f1 = (x: number) => +x.toFixed(1);
+/**
+ * The lede's list: every domain that gallery devices couple with another in one System ("Mechanics, structures, …
+ * and control"), read from the gallery, so a domain that lands in a device joins it with no edit here.
+ */
+export const COUPLED_LIST = coupledWords.charAt(0).toUpperCase() + coupledWords.slice(1);
 const RAD = Math.PI / 180;
 const SIZE = 560;
 const C = SIZE / 2;
@@ -188,16 +193,17 @@ const summary = () => ({
 
 /** The five numbers under the thesis, each linked to the chapter that shows it. */
 const proofs = (): { ic: Parameters<typeof icon>[0]; phrase: string; value: string; detail: string; to: string; colour: string }[] => {
-  // The pairs come from the devices that couple two or more domains; the tile says each of those was run from its
-  // file, which a result taken from a test that builds the device in Rust (src/data.ts, origin "test") would not be.
-  const notRun = devices.filter((d) => d.doms.length >= 2 && d.result.origin === "test");
-  if (notRun.length) throw Error(`${notRun.map((d) => d.id).join(", ")} couple domains but were not run from their files: the hero says each coupled device was`);
+  // The pairs come from the devices that couple two or more domains. The tile says how many of those were run from
+  // their own files with a recorded result: not one whose test builds a Rust copy of it, or whose run has recorded no
+  // result yet (src/data.ts `run`).
+  const coupled = devices.filter((d) => d.doms.length >= 2);
+  const ran = coupled.filter((d) => !d.result.run).length;
   const worst = residuals[0]!;
   const [m, e] = worst.j.toExponential(1).split("e") as [string, string];
   return [
     { ic: "globe", phrase: "Physics domains on one kernel", value: `${domainsOnKernel}`, detail: `of ${domainsWithCode} with code in the repository`, to: "#physics", colour: "#22d3ee" },
     { ic: "cube", phrase: "Physics Components, one contract", value: `${componentTotals.physics}`, detail: `in ${componentTotals.crates} crates, behind contract v${contractVersion}`, to: "#kernel", colour: "#818cf8" },
-    { ic: "nodes", phrase: "Domain pairs coupled", value: `${pairs.length}`, detail: `in ${coupledDevices} devices, each run from its file`, to: "#coupling", colour: "#f472b6" },
+    { ic: "nodes", phrase: "Domain pairs coupled", value: `${pairs.length}`, detail: ran === coupled.length ? `in ${coupledDevices} devices, each run from its file` : `in ${coupledDevices} devices, ${ran} run from their files`, to: "#coupling", colour: "#f472b6" },
     { ic: "file", phrase: "Cited material and interface cards", value: corpus.cards.toLocaleString("en-US"), detail: `${corpus.properties} properties, ${corpus.interface} interface cards`, to: "#substrate", colour: "#34d399" },
     { ic: "shield", phrase: "Worst energy residual", value: `${m}×10^${Number(e) < 0 ? "−" : ""}${Math.abs(Number(e))} J`, detail: `across ${residuals.length} receipted runs`, to: "#ledger", colour: "#818cf8" },
   ];
@@ -228,15 +234,20 @@ export function hero() {
   const { rows, light } = wheelRows();
   const s = summary();
   const field = (k: string, tag: string, cls: string) => `<${tag} class="${cls}" data-k="${k}">${escape(s[k as keyof typeof s])}</${tag}>`;
+  // The name's and the list's boxes are as tall as the longest text each will hold (site CSS draws it, hidden, under the
+  // shown one), so a pick never changes their height.
+  const longest = (xs: string[]) => xs.reduce((a, b) => (b.length > a.length ? b : a), "");
+  const longestD = longest([...rows, s].map((r) => r.d));
+  const longestName = longest([...rows, s].map((r) => r.name));
   return `
 <section class="hero" aria-labelledby="hero-title">
 <div class="wrap hero-grid" data-fig="wheel">
 <div class="hero-copy"><p class="pill"><span class="joint on" aria-hidden="true"></span>Universal physics simulation<i></i><span class="pill-mid">one Rust repository</span><i></i><a href="${repo}">GitHub</a></p>
 <h1 class="d1" id="hero-title"><span class="h1a">One simulator</span> <span class="h1b">${title("«for all of physics.»")}</span></h1>
-<p class="lede">Mechanics, heat, fluids, electromagnetics, acoustics, chemistry and control share one geometry layer, one materials database, one solver stack and one energy-conserving contract, so coupling them is a connection, not new code.</p>
+<p class="lede">${escape(COUPLED_LIST)} share one geometry layer, one materials database, one solver stack and one energy-conserving contract, so coupling them takes no new code.</p>
 <div class="cta"><a class="btn go" href="#physics">Every physics${icon("down")}</a><a class="btn" href="#kernel">How it couples${icon("right")}</a><a class="btn ghost" href="${repo}">GitHub${icon("out")}</a></div></div>
 <div class="hero-art"><div class="wh-plot" tabindex="0" role="group" aria-label="The domain wheel. Arrow keys step through the domains and the pairs they couple; the readout says what each is." aria-describedby="wh-ro">${svg}</div></div>
-<div class="wh-ro" id="wh-ro" aria-live="polite"><p class="wh-k"><i data-kc="c" style="--c:${s.c}"></i>${field("k", "span", "")}</p>${field("name", "p", "wh-name")}<p class="wh-n">${field("n", "b", "")}${field("unit", "span", "")}</p>${field("d", "p", "wh-d")}</div>
+<div class="wh-ro" id="wh-ro" aria-live="polite"><p class="wh-k"><i data-kc="c" style="--c:${s.c}"></i>${field("k", "span", "")}</p><p class="wh-name" data-fit="${escape(longestName)}"><span data-k="name">${escape(s.name)}</span></p><p class="wh-n">${field("n", "b", "")}${field("unit", "span", "")}</p><p class="wh-d" data-fit="${escape(longestD)}"><span data-k="d">${escape(s.d)}</span></p></div>
 <ul class="edge" aria-label="FrankenSim in five numbers">${proofs()
     .map(
       (e) =>

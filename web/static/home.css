@@ -474,6 +474,46 @@
     -webkit-line-clamp: 4;
   }
 }
+/* On a narrow phone a domain's unit ("Components on the kernel, in 6 crates") would be cut beside its number: it
+   takes two lines there, inside the line's fixed height. */
+@media (max-width: 389px) {
+  .wh-n {
+    align-items: center;
+  }
+  .wh-n span {
+    font-size: 0.8rem;
+    line-height: 1.15;
+    white-space: normal;
+  }
+}
+/* Below 1100 px the list's box holds the longest list there is (data-fit, written by the build), drawn hidden in the
+   same grid cell, so it is as tall as that list wraps to at this width and no row is cut or moves the box. From
+   1100 px the list keeps its two lines, so the five numbers stay inside the first screen. */
+@media (max-width: 1099px) {
+  .wh-name[data-fit],
+  .wh-d[data-fit] {
+    display: grid;
+    height: auto;
+    white-space: normal;
+    -webkit-line-clamp: none;
+  }
+  .wh-name[data-fit] > *,
+  .wh-name[data-fit]::after,
+  .wh-d[data-fit] > *,
+  .wh-d[data-fit]::after {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  .wh-name[data-fit]::after,
+  .wh-d[data-fit]::after {
+    content: attr(data-fit);
+    visibility: hidden;
+  }
+  /* A name shorter than the longest sits on the box's last line, next to its number. */
+  .wh-name[data-fit] {
+    align-items: end;
+  }
+}
 @media (min-width: 1100px) {
   .wh-ro {
     padding-block: 0.8rem 0.85rem;

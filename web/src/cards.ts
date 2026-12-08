@@ -17,11 +17,11 @@ import { spell } from "./chapters/physics";
 import { catalogue, contractVersion, crates, crateTests, fins, layerInfo, LEVEL_NAMES, parity, residuals, shownCapabilities } from "./data";
 import { docPages } from "./docs";
 import { highlight } from "./fsim";
-import { wheelSvg } from "./hero";
+import { COUPLED_LIST, wheelSvg } from "./hero";
 import { chapters } from "./home";
 import { escape, markSvg } from "./layout";
 import { watch } from "./live";
-import { brake, brakeComponents, componentTotals, corpus, devices, domains, domainsOnKernel, domainsWithCode, GDOMS, GWORDS, pairs, portKinds, possiblePairs, type G } from "./physics";
+import { brake, brakeComponents, componentTotals, corpus, coupledDomains, devices, domains, domainsOnKernel, domainsWithCode, GDOMS, GWORDS, pairs, portKinds, possiblePairs, type G } from "./physics";
 import { TAKE_COLOUR } from "./chapters/world";
 import { projects, TAKES, type Wiring } from "./world";
 
@@ -266,27 +266,31 @@ const couplingMatrix = () => {
   const cols = GDOMS.slice(1);
   const count = (a: G, b: G) => pairs.find((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a))?.devices.length ?? 0;
   const most = Math.max(...pairs.map((p) => p.devices.length));
-  const cell = 46;
-  const gap = 5;
+  // The cells share the drawing's width and height between however many domains there are (at most 46 units each).
   const x0 = 132;
   const y0 = 88;
-  const rowName = (g: G) => (g === "Tr" ? "Contact" : g === "EM" ? "EM" : GWORDS[g].name);
+  const step = Math.min(51, (488 - x0) / cols.length, (446 - y0) / rows.length);
+  const gap = Math.max(3, step * 0.1);
+  const cell = step - gap;
+  const r8 = f1(Math.min(8, cell / 5));
+  /** A row's name, short where the full one would run into the cells ("Contact" for "Contact & friction"). */
+  const rowName = (g: G) => (GWORDS[g].name.length > 10 ? GWORDS[g].short : GWORDS[g].name);
   let out = "";
   rows.forEach((r, i) => {
-    const y = y0 + i * (cell + gap);
-    out += `<circle cx="14" cy="${y + cell / 2}" r="5" fill="${GWORDS[r].colour}"/><text x="26" y="${y + cell / 2 + 6}" font-size="16" font-weight="600" fill="#dbe8ec">${escape(rowName(r))}</text>`;
+    const y = y0 + i * step;
+    out += `<circle cx="14" cy="${f1(y + cell / 2)}" r="5" fill="${GWORDS[r].colour}"/><text x="26" y="${f1(y + cell / 2 + 6)}" font-size="16" font-weight="600" fill="#dbe8ec">${escape(rowName(r))}</text>`;
     cols.forEach((c, j) => {
       if (GDOMS.indexOf(c) <= GDOMS.indexOf(r)) return;
-      const x = x0 + j * (cell + gap);
+      const x = x0 + j * step;
       const n = count(r, c);
       out += n
-        ? `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="8" fill="#f472b6" fill-opacity="${f1(0.22 + 0.68 * (n / most))}" stroke="#f9a8d4" stroke-opacity=".5"/><text x="${x + cell / 2}" y="${y + cell / 2 + 7}" text-anchor="middle" font-size="19" font-weight="800" fill="#fff">${n}</text>`
-        : `<rect x="${x + 0.5}" y="${y + 0.5}" width="${cell - 1}" height="${cell - 1}" rx="8" fill="none" stroke="#ffffff" stroke-opacity=".1" stroke-dasharray="3 4"/>`;
+        ? `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(cell)}" height="${f1(cell)}" rx="${r8}" fill="#f472b6" fill-opacity="${f1(0.22 + 0.68 * (n / most))}" stroke="#f9a8d4" stroke-opacity=".5"/><text x="${f1(x + cell / 2)}" y="${f1(y + cell / 2 + 6.5)}" text-anchor="middle" font-size="${cell < 40 ? 17 : 19}" font-weight="800" fill="#fff">${n}</text>`
+        : `<rect x="${f1(x + 0.5)}" y="${f1(y + 0.5)}" width="${f1(cell - 1)}" height="${f1(cell - 1)}" rx="${r8}" fill="none" stroke="#ffffff" stroke-opacity=".1" stroke-dasharray="3 4"/>`;
     });
   });
   cols.forEach((c, j) => {
-    const x = x0 + j * (cell + gap) + cell / 2;
-    out += `<text transform="translate(${x + 4} ${y0 - 10}) rotate(-52)" font-size="15" font-weight="600" fill="${GWORDS[c].colour}">${escape(GWORDS[c].short)}</text>`;
+    const x = x0 + j * step + cell / 2;
+    out += `<text transform="translate(${f1(x + 4)} ${y0 - 10}) rotate(-52)" font-size="15" font-weight="600" fill="${GWORDS[c].colour}">${escape(GWORDS[c].short)}</text>`;
   });
   return `<svg viewBox="0 0 494 450" preserveAspectRatio="xMidYMid meet" style="padding:8px">${out}</svg>`;
 };
@@ -505,15 +509,13 @@ const proofs = () => {
     { value: `${m}×10^${Number(e) < 0 ? "−" : ""}${Math.abs(Number(e))}`, unit: "J", label: "worst energy residual", colour: "#a5b4fc" },
   ];
 };
-/** The hero's own line, cut to the card: the physics it names, on the one contract it names. */
-const HOME_SUB = "Mechanics, heat, fluids, electromagnetics, acoustics, chemistry and control, on one contract.";
-{
-  // The build stops if the hero stops saying this, or if a domain it names has no Component on the kernel.
-  const lede = readFileSync(join(root, "src/hero.ts"), "utf8");
-  if (!lede.includes("Mechanics, heat, fluids, electromagnetics, acoustics, chemistry and control share one") || !lede.includes("one energy-conserving contract")) throw Error("The hero's line has changed; update the home card's HOME_SUB in src/cards.ts");
-  const named = { MECH: "mechanics", HEAT: "heat", FLUID: "fluids", EM: "electromagnetics", ACOUS: "acoustics", CHEM: "chemistry", CTRL: "control" } as const;
-  for (const [id, word] of Object.entries(named)) if (!domains.find((d) => d.id === id)?.components) throw Error(`The home card puts ${word} on one contract, but it has no Component on the kernel`);
-}
+/**
+ * The hero's own line, cut to the card: how many kinds of physics it names (the domains gallery devices couple, each
+ * with Components on the kernel: src/hero.ts COUPLED_LIST), on the one contract it names. (The list itself runs past
+ * the card's two lines.)
+ */
+const HOME_SUB = `${spell(coupledDomains.length)} kinds of physics, coupled in devices through one contract.`;
+if (!readFileSync(join(root, "src/hero.ts"), "utf8").includes("${escape(COUPLED_LIST)} share one geometry layer, one materials database, one solver stack and one energy-conserving contract")) throw Error("The hero's lede no longer puts its list of domains on one contract; update the home card's HOME_SUB in src/cards.ts");
 const homeCard = (h: number) => {
   const tall = h === HEIGHTS.og;
   const wheel = wheelSvg().svg.replace('class="wh-svg"', 'class="wh"');
@@ -678,7 +680,7 @@ function chapterCards(): Card[] {
       sub: thesis("rust", "Certified arithmetic", ", each with"),
       stat: { value: rustTile.value, label: "Crates with a contract", caption: `and ${upward.value} of ${/of (\d[\d,]*\d|\d)/.exec(upward.caption)?.[1] ?? "their"} dependencies point up` },
       panel: { label: "The crate atlas, by layer", source: "Cargo.toml", body: atlas },
-      alt: `FrankenSim's card for chapter 09: “One Rust repository, top to bottom.” The crate atlas: all ${crates.length} crates as squares in their layers, from ${stack[0]} and ${stack[1]} at the top to ${stack.at(-2)} and ${stack.at(-1)} at the bottom, each shaded by its tests; ${rustTile.value} crates have a contract, and ${up === 0 ? "no dependency points up" : `${up} dependencies point up`}.`,
+      alt: `FrankenSim's card for chapter 09: “One Rust repository, top to bottom.” The crate atlas: all ${crates.length} crates as squares in their layers, from ${stack[0]} and ${stack[1]} at the top to ${stack.at(-2)} and ${stack.at(-1)} at the bottom, each shaded by its tests; ${rustTile.value} crates have a contract, and ${up === 0 ? "no dependency points up" : `${up} ${up === 1 ? "dependency points" : "dependencies point"} up`}.`,
     },
   ];
   // The world card's sub-line names what the chapter's thesis names; the build stops if the thesis stops naming them.

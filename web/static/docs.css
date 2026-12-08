@@ -486,6 +486,12 @@ table.crates tr:target td {
   font: 500 0.7rem var(--mono);
   color: var(--faint);
 }
+/* Under the crate's name, its contract link stands a little apart: the two links are 24 px apart, centre to centre,
+   so each is a finger's target of its own (WCAG 2.2's target spacing). */
+table.crates td:nth-child(1) .ct {
+  display: inline-block;
+  margin-top: 0.35rem;
+}
 a.ct:hover {
   color: #fff;
 }

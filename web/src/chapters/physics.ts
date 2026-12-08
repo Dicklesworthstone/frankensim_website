@@ -4,14 +4,13 @@
  */
 import { blobLine, escape } from "../layout";
 import { chapterClose, chapterOpen, figure, section, type Chapter } from "../parts";
-import { at, componentTotals, domains, domainsOnKernel, domainsWithCode, kernelTypes, notYetLowered, primaryCrates, type Cite, type Domain, type DomainId } from "../physics";
+import { at, componentTotals, DOMAIN_WORD as PROSE, domains, domainsOnKernel, domainsWithCode, kernelTypes, notYetLowered, primaryCrates, type Cite, type Domain } from "../physics";
 
 const href = (c: Cite) => blobLine(c.file, c.line);
 /** A count spelled for a headline ("Eleven"), so no number is typed into prose. */
 export const spell = (n: number) => ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen"][n] ?? String(n);
 const standalone = domains.filter((d) => !d.components);
-/** Each domain as a word in a sentence; the thesis lists the domains that have Components on the kernel. */
-const PROSE: Record<DomainId, string> = { MECH: "mechanics", STRUCT: "structures", FLUID: "fluids", AERO: "aerodynamics", HEAT: "heat", EM: "electromagnetics", ACOUS: "acoustics", THERMO: "thermochemistry", NUC: "nuclear", CHEM: "reactions", CTRL: "control" };
+/** The thesis lists the domains that have Components on the kernel. */
 const onKernel = domains.filter((d) => d.components > 0).map((d) => PROSE[d.id]);
 /** "a, b and c". */
 const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
