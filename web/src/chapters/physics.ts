@@ -60,7 +60,7 @@ export const physics: Chapter = {
   short: "Physics",
   colour: "#22d3ee",
   title: "Every physics, *one system*.",
-  thesis: `Physics usually split across separate simulators lives in one Rust repository here: ${onKernel.join(", ").replace(/, ([^,]*)$/, " and $1")}. ${domainsOnKernel} of its ${domainsWithCode} domains already run as Components behind one contract, on one kernel.`,
+  thesis: `Physics usually split across separate simulators lives in one Rust repository here: ${onKernel.join(", ").replace(/, ([^,]*)$/, " and $1")}. ${domainsOnKernel === domainsWithCode ? `All ${domainsWithCode} of its domains now have` : `${domainsOnKernel} of its ${domainsWithCode} domains already have`} Components behind one contract, on one kernel.`,
   sections: [
     ["domains", "Domains on one kernel", `${domainsOnKernel} of ${domainsWithCode}`, standalone.length ? `with ${listed(standalone.map((d) => d.short.toLowerCase()))} as standalone solvers` : "every domain with code in the repository"],
     ["domains", "Physics Components", `${componentTotals.physics}`, `behind one contract, in ${componentTotals.crates} crates`],

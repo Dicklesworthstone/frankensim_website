@@ -89,7 +89,8 @@ const CRATE_DEFAULT: Record<string, Bucket> = {
   "fs-control": "CTRL",
   // Mapped ahead of the aero and nuclear epics (frankensim-rc-1109-root-3gc12.11.20 and .11.21), so their first
   // Components count in their domains: fs-airscrew's RotorComponent (bead .11.20.4, 2026-12-07) was aero's first, and
-  // fs-nuclear has none yet. The standalone-note guard below asks for an update when one lands.
+  // fs-nuclear's PointReactor (commit bb33869873, 2026-12-07) nuclear's. Both are built with their crate's `component`
+  // feature, and no description clause lowers to either yet (chapter 01's disclosure computes that from the registry).
   "fs-wing": "AERO",
   "fs-airscrew": "AERO",
   "fs-nuclear": "NUC",
@@ -257,7 +258,6 @@ const WORDS: Record<DomainId, DomainWords> = {
     fact: "Finite fuel, prompt energy and delayed groups, each group solved analytically every step",
     factCite: cite("crates/fs-nuclear/src/lib.rs", /Each group solves dE\/dt = q F - lambda E\s*\/\/! analytically/, "fs-nuclear's header"),
     caps: [],
-    note: "Standalone solvers",
   },
   CHEM: {
     name: "Chemistry & reaction",

@@ -172,7 +172,8 @@ for (const path of ours) {
     assert(page, `The build did not write /${id}/`);
     assert.equal(page.canonical, `${origin}/`, `/${id}/ is the home page; its canonical address must be ${origin}/`);
     const html = readFileSync(join(out, id, "index.html"), "utf8");
-    assert(html.includes(`<script>history.replaceState(history.state,"","/"+location.search+"#${id}")</script>`) && html.trimEnd().endsWith(`<script>location.replace("#${id}")</script></body></html>`), `/${id}/ does not land its reader on /#${id}`);
+    assert(html.includes(`<script>history.replaceState(history.state,"","/"+location.search+"#${id}")</script>`) && html.trimEnd().endsWith(`<script>location.replace("#${id}")</script><i id="fsim-parsed" hidden></i></body></html>`), `/${id}/ does not land its reader on /#${id}`);
+    // (The render-blocking marker, layout.ts, comes after the tail script: the first paint waits until the jump.)
     assert(pages.get("/")!.ids.has(id), `/${id}/ lands on /#${id}, which the home page lacks`);
     for (const p of [`/${id}`, `/${id}/`]) {
       const r = await worker.fetch(new Request(origin + p), { ASSETS: { fetch: async (q: Request) => assets(q) } });

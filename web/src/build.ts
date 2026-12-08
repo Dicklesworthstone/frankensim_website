@@ -123,7 +123,8 @@ for (const file of bundle.outputs) {
 for (const name of cardFiles()) emit(`media/share/${name}.jpg`, readFileSync(join(SHARE_DIR, `${name}.jpg`)));
 // On a load of a link to a part of the page (/#gallery), the first paint waits until the page is parsed: the browser
 // scrolls to the target only when parsing ends, so an earlier paint would show the top of the page and then jump.
-// `#fsim-parsed` names no element, so the wait ends when parsing does. Browsers without `rel=expect` paint as before.
+// `#fsim-parsed` is the last element of every page's body (layout.ts), so the wait ends when parsing does, with no
+// "did not find element" warning. Browsers without `rel=expect` paint as before.
 const js = `<script>document.documentElement.classList.add("js");if(location.hash.length>1){var l=document.createElement("link");l.rel="expect";l.href="#fsim-parsed";l.setAttribute("blocking","render");document.head.append(l)}</script>`;
 const homeHead = `${js}<link rel="stylesheet" href="${homeCss}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}"></script>`;
 const page = (o: Omit<Shell, "version">) => emit(`${o.path}index.html`, shell({ ...o, version: asset }));

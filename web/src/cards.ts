@@ -583,7 +583,7 @@ function chapterCards(): Card[] {
       badge: badge("/physics/"),
       eyebrow: eyebrow("physics"),
       title: `${spell(domainsWithCode)} ${sectionTitle("physics.ts", /title: `\$\{spell\(domainsWithCode\)\} (kinds of physics, \*one repository\*\.)`/)}`,
-      sub: thesis("physics", `${domainsOnKernel} of its`),
+      sub: thesis("physics", domainsOnKernel === domainsWithCode ? `All ${domainsWithCode} of its` : `${domainsOnKernel} of its`),
       stat: { value: physicsTile.value, label: physicsTile.label, caption: physicsTile.caption },
       panel: { label: "Components by domain", source: "at HEAD", body: domainTiles },
       alt: `FrankenSim's card for chapter 01: “${spell(domainsWithCode)} kinds of physics, one repository.” Tiles for the ${domains.length} domains with their Component counts (${domains
