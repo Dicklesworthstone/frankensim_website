@@ -73,14 +73,23 @@
   font: 500 0.62rem/1 var(--mono);
   color: var(--faint);
 }
+/* The balance tag moves with a transform, never with `top`: it changes after a run, and a moving `top` counts as layout
+   shift. The box is as tall as the plot, so translateY(var(--y)) puts its top edge at --y of the plot, as `top: --y`
+   did; the inner span then sits 35% of its own height below that line. */
 .spn-tag {
   position: absolute;
+  top: 0;
+  bottom: 0;
   right: 0;
-  top: var(--y);
-  transform: translateY(35%);
+  transform: translateY(var(--y));
+  pointer-events: none;
   font: 500 0.62rem/1 var(--mono);
   white-space: nowrap;
   color: var(--muted);
+}
+.spn-tag > span {
+  display: block;
+  transform: translateY(35%);
 }
 .spn-tag b {
   display: inline-block;
@@ -130,9 +139,12 @@
     padding: 0.55rem 0.6rem;
   }
   .spn-v b {
-    min-width: 4ch;
+    min-width: 0;
   }
+  /* Three readouts share a phone's width: each unit takes its own line, so "rad/s" never runs out of its box and
+     every box keeps one height whatever the number. */
   .spn-v small {
-    margin-left: 0.15rem;
+    display: block;
+    margin: 0.2rem 0 0;
   }
 }
