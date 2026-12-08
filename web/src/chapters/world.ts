@@ -123,7 +123,9 @@ const dash = (w: Wiring) => (w === "copy" ? ' stroke-dasharray="5 4"' : w === "p
 /** The narrow drawing: FrankenSim at the top, each group a branch, one project per row. */
 function narrowConstellation() {
   const W = 360;
-  const row = 34;
+  // 35 units a row: on a 320 px screen the drawing is scaled to about 0.70 (34 units measured 23.7 px), so a row is
+  // about 24.4 px and each project's link keeps WCAG 2.2's 24 px minimum target size.
+  const row = 35;
   const head = 30;
   let y = 84;
   const parts: string[] = [];
