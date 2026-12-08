@@ -388,7 +388,9 @@
 .wh-svg .sl.on {
   fill: #fff;
 }
-/* The readout: every line a fixed height, the list three lines, so no row ever changes its box. */
+/* The readout: every line a fixed height, and the name and the device list as tall as the longest text they will hold
+   (data-fit, below 1100 px) or one and two lines (from 1100 px), so no row ever changes its box. The fixed heights
+   here are the fallback for a field the build gives no data-fit text. */
 .wh-ro {
   min-width: 0;
   max-width: 36rem;
@@ -467,7 +469,7 @@
     margin-inline: auto;
   }
 }
-/* On a phone the longest pair's devices take four lines. */
+/* On a phone, four lines: the fallback, as the data-fit text below sizes the box to the longest list instead. */
 @media (max-width: 599px) {
   .wh-d {
     height: calc(4 * 1.45em);

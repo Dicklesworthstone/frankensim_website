@@ -143,6 +143,10 @@ page({
   nav: homeNav,
   head: `${homeHead}<meta name="fs-figdata" content="${figdataUrl}">`,
   body: homeBody,
+  // A link to a part of the page (/#gallery) asks for its fragment again as the body ends, as each chapter's address
+  // does, so the browser has scrolled there before the first paint (which waits for the marker after it). Only on a
+  // fresh visit: a reload or a step back or forward keeps the place the browser restores.
+  tail: `<script>(function(){var n=performance.getEntriesByType&&performance.getEntriesByType("navigation")[0];if(location.hash.length>1&&(!n||n.type==="navigate"))location.replace(location.hash)})()</script>`,
 });
 // Each chapter's own address, /<id>/, to share it by: the home page itself, with the chapter's title, description and
 // share cards in its head, so that a link preview shows the chapter, whether or not the preview runs scripts. For a

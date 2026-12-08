@@ -140,7 +140,11 @@
    A row for each gallery domain but the last, a column for each but the first: the markup gives the column count as
    --cols (src/chapters/computed.ts), so the grid follows the gallery's domains. A column is up to 3.6rem wide and
    shrinks with the space it has, so the matrix never runs past its box; every cell stays square. The readout goes
-   beside the matrix from 1100 px, where both fit at a useful size; the matrix takes its full width first. */
+   beside the matrix from 1100 px, where both fit at a useful size; the matrix takes its full width first. The row
+   heads' column is at least 9.4rem (4.4rem on a phone) and widens to its longest name, so no name is cut ("Acoustics"
+   fills the phone's 4.4rem to within a tenth of a pixel). Tried from 320 to 1920 px with 7, 9 and 10 columns: cells
+   stay 24 px or more apart, centre to centre (WCAG 2.2's target spacing). With 11 they come closer than that at
+   320–330 and 390–403 px, so a twelfth gallery domain needs this looked at again. */
 .cm {
   display: grid;
   gap: 1rem;
@@ -157,7 +161,7 @@
 }
 .cm-grid {
   display: grid;
-  grid-template-columns: 9.4rem repeat(var(--cols, 7), minmax(0, 3.6rem));
+  grid-template-columns: minmax(9.4rem, max-content) repeat(var(--cols, 7), minmax(0, 3.6rem));
   gap: 5px;
   width: max-content;
   max-width: 100%;
@@ -310,7 +314,7 @@
     display: inline;
   }
   .cm-grid {
-    grid-template-columns: 4.4rem repeat(var(--cols, 7), minmax(0, 1fr));
+    grid-template-columns: minmax(4.4rem, max-content) repeat(var(--cols, 7), minmax(0, 1fr));
     gap: 3px;
     width: auto;
   }

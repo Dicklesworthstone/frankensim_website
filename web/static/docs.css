@@ -490,7 +490,7 @@ table.crates tr:target td {
    so each is a finger's target of its own (WCAG 2.2's target spacing). */
 table.crates td:nth-child(1) .ct {
   display: inline-block;
-  margin-top: 0.35rem;
+  margin-top: 0.5rem;
 }
 a.ct:hover {
   color: #fff;

@@ -256,8 +256,12 @@
   line-height: 1.5;
   color: var(--soft);
 }
+/* The project links: when they wrap, a line of links sits right under another, so the lines are 21.8 px apart, enough
+   for each link to be a finger's target of its own (WCAG 2.2's target spacing: a 24 px circle on one link's centre
+   meets no link on the next line). */
 .og p.og-who {
   font-size: 0.8rem;
+  line-height: 1.7;
   color: var(--muted);
 }
 .og-who a {
