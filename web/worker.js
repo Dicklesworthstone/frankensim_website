@@ -31,6 +31,9 @@ export const MOVED = {
   "/kitchen-tests": ["/kitchen-lab/", false],
 };
 
+/** The engine's files that have a brotli copy beside them (`<name>.br`): the module and the device files. */
+const PRECOMPRESSED = /^\/engine\/(?:devices\/)?[\w-]+\.[0-9a-f]{12}\.(wasm|json)$/;
+
 /** The viewer's own client routes, all answered with its page (it reads the path itself). */
 const VIEWER = new Set(["/beads", "/beads/issues", "/beads/insights"]);
 /** Files whose addresses have no extension, and what they are. */
@@ -61,6 +64,26 @@ export default {
     if (url.pathname.length > 1 && CHAPTERS.includes(url.pathname.slice(1)) && (request.method === "GET" || request.method === "HEAD")) {
       const page = await env.ASSETS.fetch(new Request(new URL(`${url.pathname}/${url.search}`, url), request));
       return new Response(page.body, page);
+    }
+
+    // The engine's module and device files have a brotli copy made at the highest quality when the site is built
+    // (`<name>.br` beside each, src/build.ts). A browser that accepts br gets that copy, sent as-is: Cloudflare's own
+    // compression on the fly is lighter (2.25 MB for the module, against 1.67 MB).
+    const pre = PRECOMPRESSED.exec(url.pathname);
+    if (pre && (request.method === "GET" || request.method === "HEAD") && /\bbr\b/.test(request.headers.get("Accept-Encoding") ?? "")) {
+      const br = await env.ASSETS.fetch(new Request(new URL(`${url.pathname}.br`, url), request));
+      if (br.ok || br.status === 304) {
+        const headers = new Headers(br.headers);
+        headers.set("Content-Type", pre[1] === "wasm" ? "application/wasm" : "application/json; charset=utf-8");
+        headers.set("Vary", "Accept-Encoding");
+        if (br.status === 304) {
+          headers.delete("Cache-Control");
+          return new Response(null, { status: 304, headers });
+        }
+        headers.set("Content-Encoding", "br");
+        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        return new Response(request.method === "HEAD" ? null : br.body, { status: 200, headers, encodeBody: "manual" });
+      }
     }
 
     const response = await env.ASSETS.fetch(request);
