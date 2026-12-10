@@ -1,8 +1,10 @@
+import { aeronuc } from "../aeronuc";
 import { gallery, galleryCommit, receipt as receiptInfo, receiptNoClaim, residuals, show, type Assembly } from "../data";
 import { FALL, WAVE } from "../figures/_plot";
+import { SPIN, spinY } from "../figures/_rotor";
 import { highlight } from "../fsim";
 import { blob, escape } from "../layout";
-import { drum as drumLive, elevator as elevatorLive } from "../live";
+import { drum as drumLive, elevator as elevatorLive, rotor as rotorLive } from "../live";
 import { excerpt, strip } from "../liveparts";
 import { chapterClose, chapterOpen, embed, figure, grouped, icon, pct, powers, section, share, tabList, tabPanel, type Chapter } from "../parts";
 import { brake, coupledDevices, devices, gclass, GDOMS, GWORDS, pairs, possiblePairs, type Device, type G } from "../physics";
@@ -14,8 +16,20 @@ for (const [a, b] of [["M", "T"], ["M", "Tr"], ["M", "F"], ["M", "K"], ["F", "T"
 const drumDoms = devices.find((d) => d.id === "drum_strike")!.doms.length;
 /** "a, b and c". */
 const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-/** The devices the gallery section's kicker names in words ("a glider"), each checked to be in the gallery. */
-for (const id of ["glider_phugoid", "rotor_spinup_bearing", "fuel_pin_reactivity_step"]) if (!devices.some((d) => d.id === id)) throw Error(`The gallery no longer has ${id}: the gallery section's kicker names it`);
+/** The devices the gallery section's kicker names in words ("a glider", "fuel pins"), each checked to be in the gallery. */
+for (const id of ["involute_gear_pair", "glider_phugoid", "rotor_spinup_bearing", "fuel_pin_reactivity_step", "fuel_pin_fe_centreline"]) if (!devices.some((d) => d.id === id)) throw Error(`The gallery no longer has ${id}: the gallery section's kicker names it`);
+/** Devices in "a · b · c" form, by their titles (some titles hold a comma or an "and"). */
+const titled = (ds: { title: string }[]) => ds.map((d) => d.title).join(" · ");
+/**
+ * Devices that count for mechanics only through driven bodies (`:kind driven-body`, which lowers to a flow source: a
+ * part whose motion is prescribed, such as the fuel pins' coolant held still). The rule counts their `:physics
+ * (mechanics)`, so their pairs with mechanics stand; the coupling figure's method names them.
+ */
+const drivenOnly = devices.filter((d) => {
+  if (!d.doms.includes("M")) return false;
+  const mech = d.text.split(/\n(?= {2}\()/).filter((c) => /^\s*\(part "/.test(c) && /:physics \([a-z ]*\bmechanics\b/.test(c));
+  return mech.length > 0 && mech.every((c) => /^\s*\(part "[^"]*"\s+:kind driven-body\b/.test(c));
+});
 
 /* Numbers read straight from the gallery receipt, for the figures below. */
 import { RECEIPT_FILE } from "../data";
@@ -108,6 +122,27 @@ const tile = (d: Device) => {
   const r = resultOf(d);
   return `<li class="gt"><div class="gt-top"><span class="gt-ds">${d.doms.map((g) => `<span class="${gclass(g)}">${GWORDS[g].short}</span>`).join("")}</span><span class="gt-o o-${r.origin}">${ORIGIN[r.origin]}</span></div><h4 class="gt-name"><a href="${blob(d.file)}">${escape(d.title)}</a></h4><p class="gt-v">${powers(escape(r.value))}</p><p class="gt-l">${escape(r.label)}</p><p class="gt-n">${powers(escape(r.note))}</p></li>`;
 };
+/** A residual, with a true minus sign. */
+const signed = (x: number) => sci(x).replace(/^-/, "−");
+/**
+ * The tiles FrankenSim's runtime computed when this page was built: the brake's (chapter 02) and those src/aeronuc.ts
+ * runs, each named with the closed form it was held to, its energy residual and the digest of its run.
+ */
+const engineText = (n: number) => {
+  const { engine, glider: g, rotor: r, pin: p, fe: f, gears: q } = aeronuc();
+  const slices = engine.features.map((x) => x.replace(/^fs-runtime\/|-slices$/g, ""));
+  const ran = byBreadth.filter((d) => resultOf(d).origin === "engine").map((d) => d.id);
+  const said = [g, r, p, f, q].map((x) => x.id);
+  if (ran.length !== n || [...ran].sort().join() !== [...said, "eddy_current_brake"].sort().join()) throw Error(`The gallery's "run here" tiles (${ran.join(", ")}) are not the ones its method names (src/chapters/computed.ts)`);
+  const runs = [
+    ["glider", g, ""],
+    ["rotor", r, ""],
+    ["fuel pin", p, ` of ${sci(p.banked)} J banked`],
+    ["3-D pin", f, ` of ${sci(f.banked)} J banked`],
+    ["gears", q, ""],
+  ] as const;
+  return `${n} were run by FrankenSim's own runtime when this page was built: the eddy-current brake (chapter 02) by the module in your tab (\`/engine/BUILD.json\`); the other ${said.length} by fs-runtime-wasm built with fs-runtime's ${listed(slices)} slices at ${engine.commit.slice(0, 10)}, a build-only module this site does not serve (its receipt is in \`/build.json\`): the glider, its phugoid period ${pct(g.periodErr)} from Lanchester's π√2·V/g at its own trim speed (its test allows ${pct(g.band, 0)}), its damping ζ ${g.zeta.toFixed(3)} against (D/L)/√2 = ${g.zetaL.toFixed(3)} from its glide slope; the rotor, its spin ${pct(r.spinErr, 2)} from where the drive meets Petroff's oil drag (Sommerfeld's factor, the oil card's viscosity at the oil's own temperature) plus the blades' own torque, its thrust ${pct(r.thrustErr, 2)} from actuator-disk momentum 2ρπR²v²; the fuel pin, its prompt jump ${pct(p.jumpErr, 2)} from β/(β − ρ), its fission rate after the scram (the heat it hands the fuel each step, less the card's 23 decay-heat groups) ${pct(p.dropErr, 2)} from the prompt drop; the 3-D pin, its mean rise above its surface ${pct(f.riseErr, 2)} from Kirchhoff's q′/(8πk) with the UO₂ card's k(T) (the runtime reports its mean temperature, not its centreline); the gears, their momentum in the tooth ratio held to ${sci(q.drift)}. Energy residuals and digests (FNV-1a 64 over every step's probes): ${runs.map(([name, x, of]) => `${name} ${signed(x.residual)} J${of},\`${x.digest}\``).join("; ")}.`;
+};
 const galleryFigure = () => {
   const by = (o: string) => byBreadth.filter((d) => resultOf(d).origin === o).length;
   // How each device was run (src/data.ts `run`): from its own file, with a recorded result; as a Rust copy its test
@@ -117,8 +152,19 @@ const galleryFigure = () => {
   const ownTests = byBreadth.filter((d) => d.result.origin === "test" && !d.result.run);
   const ran = devices.length - twins.length - unrun.length;
   const names = (ds: Device[]) => listed(ds.map((d) => d.title.toLowerCase()));
-  /** The commits whose messages record results: the gallery's, and any other a tile names (src/data.ts `commit`). */
-  const commits = [...new Set(byBreadth.filter((d) => d.result.origin === "commit").map((d) => d.result.commit ?? galleryCommit))];
+  /**
+   * The commits whose messages record results (the gallery's, and any other a tile names: src/data.ts `commit`), each
+   * named by its short hash and date, with the devices whose results it records, so every "commit" tile can be traced.
+   */
+  const fromCommits = byBreadth.filter((d) => d.result.origin === "commit");
+  const lineOf = (d: Device) => d.result.commit ?? galleryCommit;
+  const commits = [...new Set(fromCommits.map(lineOf))]
+    .map((line) => {
+      const [sha, date] = line.split(" ") as [string, string];
+      return { date, cite: `${sha} of ${date}`, ds: fromCommits.filter((d) => lineOf(d) === line) };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const commitText = commits.length === 1 ? `the message of commit ${commits[0]!.cite}` : `the messages of commits ${listed(commits.map((c) => `${c.cite} (${titled(c.ds)})`))}`;
   // The disclosure names the file the twins' tests live in.
   if (twins.some((d) => !["articulated_arm_7dof", "double_pendulum"].includes(d.id))) throw Error("A new device is built as a Rust copy by its test: name its test file in the gallery's disclosure (src/chapters/computed.ts)");
   return figure({
@@ -136,7 +182,7 @@ const galleryFigure = () => {
       ...(by("file") ? [`${by("file")} from ${by("file") === 1 ? "its file" : "their files"} alone`] : []),
       `${by("engine")} run here`,
     ],
-    how: `Every tile is a file in examples/assemblies/ at this commit. Its domains follow the architecture study's rule: the \`:physics\` of each part, plus control for a \`(controller\` clause, acoustics for a microphone probe, contact and friction for a Hertz, shear-film, dry-friction, escapement or journal-bearing interface, and structures for a shell (other than a lifting surface's planform) or a modal part. A device counts for a domain when it has such a clause, so two domains in one device share one System; they need not be bonded to each other directly (the drum's microphones listen without pushing back). ${by("receipt")} results come from \`summary-receipt.json\`, the retained no-mock run of ${receiptInfo.families} device families; ${by("readme")} from the device's row in examples/assemblies/README.md, which records its oracle test; ${by("commit")} from ${commits.length === 1 ? `the message of commit ${commits[0]}` : `the messages of commits ${listed(commits)}`};${twins.length ? ` ${twins.length} from fs-system's articulated_tree_lowering.rs (the ${names(twins)}), whose tests build each device's links in Rust as its file declares them, lower them through the same registry and step them${twins.some((d) => d.id === "articulated_arm_7dof") ? " (the arm's with a tighter shoulder stop than its file's, so the tile gives only what the two share)" : ""}, while fs-fsim's tests admit each file;` : ""}${ownTests.length ? ` ${ownTests.length} from ${ownTests.length === 1 ? "its own test" : "their own tests"} in fs-runtime (the ${names(ownTests)}), which ${ownTests.length === 1 ? "reads the committed file, runs it and holds" : "read the committed files, run them and hold"} what emerges to a closed form, the bound the tile gives (no run has recorded ${ownTests.length === 1 ? "its" : "their"} numbers yet);` : ""}${unrun.length ? ` the ${names(unrun)} ${unrun.length === 1 ? "has" : "have"} no recorded result yet, so ${unrun.length === 1 ? "its tile gives" : "their tiles give"} what ${unrun.length === 1 ? "its file declares" : "their files declare"};` : ""} the eddy-current brake's was run by FrankenSim's runtime when this page was built (chapter 02). The comparisons are with closed-form and manufactured solutions; each verdict is an estimate, labelled as one.`,
+    how: `Every tile is a file in examples/assemblies/ at this commit. Its domains follow the architecture study's rule: the \`:physics\` of each part, plus control for a \`(controller\` clause, acoustics for a microphone probe, contact and friction for a Hertz, shear-film, dry-friction, escapement or journal-bearing interface, and structures for a shell (other than a lifting surface's planform) or a modal part. A device counts for a domain when it has such a clause, so two domains in one device share one System; they need not be bonded to each other directly (the drum's microphones listen without pushing back). ${by("receipt")} results come from \`summary-receipt.json\`, the retained no-mock run of ${receiptInfo.families} device families; ${by("readme")} from the device's row in examples/assemblies/README.md, which records its oracle test; ${by("commit")} from ${commitText};${twins.length ? ` ${twins.length} from fs-system's articulated_tree_lowering.rs (the ${names(twins)}), whose tests build each device's links in Rust as its file declares them, lower them through the same registry and step them${twins.some((d) => d.id === "articulated_arm_7dof") ? " (the arm's with a tighter shoulder stop than its file's, so the tile gives only what the two share)" : ""}, while fs-fsim's tests admit each file;` : ""}${ownTests.length ? ` ${ownTests.length} from ${ownTests.length === 1 ? "its own test" : "their own tests"} in fs-runtime (the ${names(ownTests)}), which ${ownTests.length === 1 ? "reads the committed file, runs it and holds" : "read the committed files, run them and hold"} what emerges to a closed form, the bound the tile gives (no run has recorded ${ownTests.length === 1 ? "its" : "their"} numbers yet);` : ""}${unrun.length ? ` the ${names(unrun)} ${unrun.length === 1 ? "has" : "have"} no recorded result yet, so ${unrun.length === 1 ? "its tile gives" : "their tiles give"} what ${unrun.length === 1 ? "its file declares" : "their files declare"};` : ""} ${engineText(by("engine"))} The comparisons are with closed-form and manufactured solutions; each verdict is an estimate, labelled as one.`,
     body: `<ul class="gallery">${byBreadth.map(tile).join("")}</ul>`,
   });
 };
@@ -145,6 +191,9 @@ const galleryFigure = () => {
 const couplingFigure = () => {
   const rowsG = GDOMS.slice(0, -1);
   const colsG = GDOMS.slice(1);
+  // emerges.css keeps every cell a 24 px target (WCAG 2.2) at 320–1920 px for up to 10 columns; at 11 the cells fall to
+  // 20 px on the narrowest phones. A new gallery domain past that needs the matrix's narrow layout revisited first.
+  if (colsG.length > 10) throw Error(`The coupling matrix would have ${colsG.length} columns; emerges.css is checked for at most 10 (24 px targets at 320 px). Revisit its narrow layout, then raise this limit.`);
   const most = Math.max(...pairs.map((p) => p.devices.length));
   const start = pairs.findIndex((p) => p.devices.length === most);
   const head = `<span class="cm-corner"></span>${colsG.map((g) => `<span class="cm-ch ${gclass(g)}"><span>${GWORDS[g].short}</span></span>`).join("")}`;
@@ -178,7 +227,7 @@ const couplingFigure = () => {
     source: ["fsim"],
     caption: "Each cell: devices whose clauses bring in both domains.",
     chips: [`${GDOMS.length} domains`, `${pairs.length} pairs coupled`, `${coupledDevices} multi-domain devices`],
-    how: `Each device's domains as the gallery figure reads them, and a pair counted for every device that has both. Sharing one System is not the same as a direct bond between the two: in the drum, the microphones observe the heads without pushing back, and the conjugate-heat fin's air flow is computed once and then carries heat one way. The ${empty.length} pairs no gallery device couples yet: ${empty.join(", ")}.`,
+    how: `Each device's domains as the gallery figure reads them, and a pair counted for every device that has both. Sharing one System is not the same as a direct bond between the two: in the drum, the microphones observe the heads without pushing back, and the conjugate-heat fin's air flow is computed once and then carries heat one way.${drivenOnly.length ? ` ${drivenOnly.length === 1 ? "One device counts" : `${spell(drivenOnly.length)} devices count`} for mechanics only through a driven body, a part whose motion is prescribed (${titled(drivenOnly)}).` : ""} The ${empty.length} pairs no gallery device couples yet: ${empty.join(", ")}.`,
     body: `<div class="cm"><div class="cm-grid" style="--cols:${colsG.length}" tabindex="0" role="group" aria-label="Pairs of domains and the devices that couple them. Arrow keys step through the coupled pairs." aria-describedby="cm-ro">${head}${body}</div><div class="cm-ro" id="cm-ro" aria-live="polite"><p class="cm-rk">Coupled in one System</p><p class="cm-rn" data-fit="${escape(longest(rows.map((x) => x.name)))}"><span data-k="name">${escape(r.name)}</span></p><p class="cm-rc" data-k="n">${r.n}</p><p class="cm-rd" data-fit="${escape(longest(rows.map((x) => x.d)))}"><span data-k="d">${escape(r.d)}</span></p></div>${share("coupling", { rows, start })}</div>`,
   });
 };
@@ -368,6 +417,41 @@ const drumFigure = () => {
   });
 };
 
+/* ---------- Spin the rotor: aerodynamics run in the reader's tab ---------- */
+/** A torque as a button and the readout write it: "0.5", "1.0", "1.25". */
+const nm = (q: number) => (Math.round(q * 100) % 10 ? q.toFixed(2) : q.toFixed(1));
+const rotorFigure = () => {
+  const { runs, first, plan, torques, torque0, clause, oilStart, top, band } = rotorLive;
+  const yPct = (y: number) => ((y / SPIN.h) * 100).toFixed(2);
+  const steps = Array.from({ length: top / 50 + 1 }, (_, i) => i * 50);
+  const grid = steps
+    .slice(1, -1)
+    .map((w) => `<line class="ct-g" x1="0" x2="${SPIN.w}" y1="${spinY(w, top).toFixed(1)}" y2="${spinY(w, top).toFixed(1)}"/>`)
+    .join("");
+  const yTicks = steps.map((w) => `<span class="spn-yl" style="--y:${yPct(spinY(w, top))}%">${w}</span>`).join("");
+  const xTicks = Array.from({ length: Math.round(plan.horizon_s / 0.5) + 1 }, (_, i) => i * 0.5)
+    .map((t) => `<span class="ct-xl" style="--x:${((t / plan.horizon_s) * 100).toFixed(2)}%">${t}</span>`)
+    .join("");
+  const balY = spinY(first.balance, top).toFixed(1);
+  const plot = `<div class="spn-plot" role="img" aria-label="The rotor's spin over ${plan.horizon_s} s under a ${nm(torque0)} N·m drive: it climbs to ${first.spin.toFixed(1)} rad/s, near the ${first.balance.toFixed(1)} rad/s where drive, oil drag and blade drag balance"><p class="lv-k spn-ax">Spin, rad/s</p><div class="spn-fig"><svg viewBox="0 0 ${SPIN.w} ${SPIN.h}" preserveAspectRatio="none" aria-hidden="true">${grid}<line class="spn-bal" data-o="bal" x1="0" x2="${SPIN.w}" y1="${balY}" y2="${balY}"/><path class="spn-w" data-o="spin" d="${first.path}"/></svg>${yTicks}<span class="spn-tag" data-o="baltag" style="--y:${yPct(Number(balY))}%"><span>balance <b data-o="balv">${first.balance.toFixed(1)}</b></span></span></div><div class="ct-xs">${xTicks}<span class="ct-xu">s after the start</span></div></div>`;
+  const read = (k: string, label: string, v: string, unit: string) => `<div class="spn-r"><p class="lv-k">${label}</p><p class="spn-v"><b data-o="${k}">${v}</b><small>${unit}</small></p></div>`;
+  const data = { plan: { steps: plan.steps, dt: plan.dt_s, horizon: plan.horizon_s }, clause, torque0, oilStart, top, runs: runs.map(({ q, digest, balance }) => ({ q, digest, balance })) };
+  const ms = Math.round(plan.dt_s * 1000);
+  return figure({
+    name: "rotor",
+    live: true,
+    engine: true,
+    result: `A ${nm(torque0)} N·m drive spins the rotor up to *${first.spin.toFixed(1)} rad/s*, pushing *${first.thrust.toFixed(2)} N* of thrust`,
+    hint: "Pick a drive torque: your tab spins the rotor up again and reads what comes out.",
+    kind: "live",
+    source: ["fsim", "engine", "cards"],
+    caption: "Every torque was run when this page was built.",
+    chips: [`${grouped(plan.steps)} steps of ${ms} ms`, "NACA 0012 blades on Shell S2 oil", "spin and thrust are no input"],
+    how: `${"`"}rotor_spinup_bearing.fsim${"`"} as committed, with the drive's ${"`"}${clause}${"`"} rewritten when you pick another torque. FrankenSim's browser runtime, ${"`"}fs-runtime-wasm${"`"} (the module in your tab, built with fs-runtime's aero slice), loads the file with its cited cards (the basswood blades, the NACA 0012 section polar of Sheldahl and Klimas, the Shell S2 oil, the aluminium housing) and steps its whole time plan, ${grouped(plan.steps)} steps of ${ms} ms, when the page was built, under Bun's JavaScriptCore, and in your tab, in a Worker. The line is the ${"`"}rotor_spin${"`"} probe, every step; thrust is the ${"`"}rotor_thrust${"`"} probe and the bearing's warming its housing's ${"`"}housing_temp${"`"} probe, at the end; the oil is taken at that temperature. Nothing in the file says how fast it turns or how hard it pushes: the blades' lift and drag from their section card, the air they pull through, and the oil's shear, which eases as the oil warms, decide it, so the spin is still creeping up at ${plan.horizon_s} s. The dashed line is where the drive meets the drags: Petroff's bearing drag (Sommerfeld's factor, the oil card's ρ·ν at the oil's final temperature) plus the blades' own torque, Ω = (−c + √(c² + 4KQ)) / 2K, worked out when the page was built; the build stops if a run ends more than ${pct(band, 0)} from it, the band the rotor's own test uses. All ${runs.length} torques were run then; the tab runs the one you pick and compares digests (FNV-1a 64 over every step's probe snapshot).`,
+    body: `<div class="spn"><div class="spn-top"><div class="dm-ctl" role="group" aria-label="Drive torque"><span class="lv-k">Drive torque</span>${torques.map((q) => `<button type="button" class="chip-btn" data-q="${q}" aria-pressed="${q === torque0}">${nm(q)} N·m</button>`).join("")}</div><code class="spn-code">:history <span data-o="clause">${clause}</span></code></div><div class="spn-main">${plot}<div class="spn-read">${read("spin-v", "Steady spin", first.spin.toFixed(1), "rad/s")}${read("thrust-v", "Thrust", first.thrust.toFixed(2), "N")}${read("warm-v", "Bearing warmed", first.warm.toFixed(2), "K")}<p class="sr" role="status" data-o="say"></p></div></div>${strip({ digest: first.digest, what: "at build, Bun · JavaScriptCore" })}${embed("rotor", data)}</div>`,
+  });
+};
+
 export function renderComputed() {
   return (
     chapterOpen(computed) +
@@ -375,7 +459,7 @@ export function renderComputed() {
       id: "gallery",
       eyebrow: "The gallery",
       title: `${devices.length} devices, *one generic path*.`,
-      kicker: "Watches, drums, pistons, brakes, bearings, heat sinks, a flag in a flow, a glider, a rotor and fuel pins: each one just a description.",
+      kicker: "Watches, gears, drums, pistons, brakes, bearings, heat sinks, a flag in a flow, a glider, a rotor and fuel pins: each one just a description.",
       more: ["examples/assemblies", blob("examples/assemblies/README.md")],
       body: galleryFigure(),
     }) +
@@ -408,6 +492,14 @@ export function renderComputed() {
       title: "Sound that *arrives on time*.",
       kicker: "Stick, heads and sealed cavity are coupled in one System, and microphones listen in the air outside. The strike arrives when the physics says it should.",
       body: drumFigure(),
+    }) +
+    section({
+      id: "rotor",
+      eyebrow: "Spin the rotor",
+      title: "Aerodynamics, *run in your tab*.",
+      kicker: "Two basswood blades on an oil-film bearing, turned by a steady torque. How fast they spin and how hard they push comes out of the blades' section card, the air and the oil.",
+      more: ["rotor_spinup_bearing.fsim", blob("examples/assemblies/rotor_spinup_bearing.fsim")],
+      body: rotorFigure(),
     }) +
     chapterClose
   );

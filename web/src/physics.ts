@@ -8,7 +8,7 @@
  * Every sentence the page states about a domain's method or a striking fact names a file, and the build finds the
  * words that back it in that file at HEAD (cite), or stops.
  */
-import { capabilities, crates, fins, find, fsimDir, gallery, git, LEVEL_NAMES, maturity, show, showMany, tracked, cached, catalogue, contractVersion, stages, type Assembly } from "./data";
+import { capabilities, crates, fins, find, fsimDir, gallery, git, LEVEL_NAMES, maturity, REV, show, showMany, tracked, cached, catalogue, contractVersion, stages, type Assembly } from "./data";
 import { ask, loadDevice } from "../engine/first";
 
 const decoder = new TextDecoder();
@@ -56,7 +56,7 @@ function implsAt(rev: string): Impl[] {
     })
     .filter((i) => !TEST_PATH.test(i.path));
 }
-export const impls = implsAt("HEAD");
+export const impls = implsAt(REV);
 
 /* =====================================================================================================================
  * 2. Domains (domains.sh)
@@ -335,7 +335,7 @@ export const primaryCrates = domains.reduce((n, d) => n + d.primary.length, 0);
 export const kernelTypes = [...new Set(impls.filter((i) => bucketOf(i) === "KERNEL").map((i) => i.type))];
 /** Components in the apps' own engines (apps/*\/engine-*), outside crates/: reported, never counted above. */
 export const appEngineComponents = (() => {
-  const lines = grepAt("HEAD", IMPL, ":(glob)apps/*/engine-*/**/*.rs");
+  const lines = grepAt(REV, IMPL, ":(glob)apps/*/engine-*/**/*.rs");
   const by: Record<string, number> = {};
   for (const l of lines) {
     const app = l.split(":")[1]!.split("/")[1]!;
@@ -430,7 +430,7 @@ export interface Layer {
 }
 /** Which of the eleven domains' own crates depend on a crate directly. */
 const domainsUsing = (name: string): DomainId[] => DOMAIN_IDS.filter((d) => PRIMARY[d].some((c) => crateByName.get(c)!.fsDeps.includes(name)));
-const chartImpls = grepAt("HEAD", String.raw`^\s*impl\b[^{;]*\bChart\s+for\b`, ":(glob)crates/*/src/**/*.rs").filter((l) => !TEST_PATH.test(l.split(":")[1]!));
+const chartImpls = grepAt(REV, String.raw`^\s*impl\b[^{;]*\bChart\s+for\b`, ":(glob)crates/*/src/**/*.rs").filter((l) => !TEST_PATH.test(l.split(":")[1]!));
 const chartCrates = new Set(chartImpls.map((l) => l.split(":")[1]!.split("/")[1]!)).size;
 
 /** The material and interface cards (data/matdb/seed-v1), read at HEAD. */
@@ -630,7 +630,7 @@ export const kernel = (() => {
   const tear = [...find(plan, /pub enum TearStrategy \{([\s\S]*?)\n\}/, "TearStrategy")[1]!.matchAll(/\n    (\w+),/g)].map((m) => m[1]!);
   const registry = cite("crates/fs-system/src/lowering/registry.rs", /pub fn register_part_verified\b/, "the registry's oracle gate");
   const wasm = cite("crates/fs-runtime-wasm/src/lib.rs", /#!\[forbid\(unsafe_code\)\]/, "fs-runtime-wasm");
-  const drivers = ["solve_stationary", "harmonic_response", "modal_analysis", "trajectory_adjoint"].filter((n) => grepAt("HEAD", String.raw`pub fn ${n}\b`, "crates/fs-system/src").length);
+  const drivers = ["solve_stationary", "harmonic_response", "modal_analysis", "trajectory_adjoint"].filter((n) => grepAt(REV, String.raw`pub fn ${n}\b`, "crates/fs-system/src").length);
   if (drivers.length !== 4) throw Error("fs-system's analysis drivers have moved: update src/physics.ts");
   return { systemDoc, stepDoc, ledgerDoc, proposeDoc, trait, tear, registry, wasm, drivers, slots: catalogue.slots, groups: catalogue.groups, stages, contractVersion };
 })();
@@ -656,7 +656,7 @@ const physicsAt = (rev: string) => implsAt(rev).filter((i) => bucketOf(i) !== "A
 // function, so their text is part of the key too, and editing them counts again.
 const RULE_KEY = Bun.hash([IMPL, TEST_PATH.source, JSON.stringify(TYPE_TABLE), JSON.stringify(CRATE_DEFAULT), implsAt.toString(), bucketOf.toString()].join("\n")).toString(16).slice(0, 8);
 export const ratchet = cached(`ratchet-${RULE_KEY}`, () => {
-  const log = git("log", "--format=%H%x09%cs%x09%s", "HEAD", "--", RATCHET_FILE).trim().split("\n").filter(Boolean).reverse();
+  const log = git("log", "--format=%H%x09%cs%x09%s", REV, "--", RATCHET_FILE).trim().split("\n").filter(Boolean).reverse();
   const points: RatchetPoint[] = [];
   for (const row of log) {
     const [sha, date, subject] = row.split("\t") as [string, string, string];
@@ -670,11 +670,11 @@ export const ratchet = cached(`ratchet-${RULE_KEY}`, () => {
   }
   // The commit the page is built from closes the line, when it is not itself the last change to the file.
   const last = points[points.length - 1];
-  const headSha = git("rev-parse", "HEAD").trim();
+  const headSha = REV;
   if (last && !headSha.startsWith(last.sha)) {
     const j = JSON.parse(show(RATCHET_FILE)) as Record<string, number>;
-    const [date, subject] = git("log", "-1", "--format=%cs%x09%s", "HEAD").trim().split("\t") as [string, string];
-    points.push({ sha: headSha.slice(0, 10), date, subject, withFns: j["fs-couple.with_fns"]!, lines: j["fs-couple.lines"]!, components: physicsAt("HEAD"), head: true });
+    const [date, subject] = git("log", "-1", "--format=%cs%x09%s", REV).trim().split("\t") as [string, string];
+    points.push({ sha: headSha.slice(0, 10), date, subject, withFns: j["fs-couple.with_fns"]!, lines: j["fs-couple.lines"]!, components: physicsAt(REV), head: true });
   }
   const rule = find(show("AGENTS.md"), /Between (\d{4}-\d\d-\d\d) and (\d{4}-\d\d-\d\d)\s+`crates\/fs-couple\/src` gained ([\d,]+) lines and lost ([\d,]+) that way\./, "AGENTS.md's pairing history");
   const agreed = find(show("AGENTS.md"), /Operating Rules From The (\d{4}-\d\d-\d\d) Review/, "AGENTS.md's operating rules")[1]!;

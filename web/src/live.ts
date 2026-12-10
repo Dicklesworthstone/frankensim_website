@@ -1,33 +1,37 @@
 /**
  * The live figures' first views, computed when the site is built by the same engine the page runs: FrankenSim's own
- * browser runtime (crates/fs-runtime-wasm, built into engine/dist/ by engine/build.sh), answering engine/first.ts's
- * requests under Bun. Each figure writes these replies into the page, so its first view is the engine's, at its final
- * height; the reader's tab then asks its own Worker the same questions and shows that the answers carry the same
- * digest. This file also publishes the engine under /engine/ (module, Worker, device bundles, the build receipt).
+ * browser runtime (crates/fs-runtime-wasm with fs-runtime's aero slice, the shipped module engine/build.sh writes into
+ * engine/dist/), answering engine/first.ts's requests under Bun. Each figure writes these replies into the page, so its
+ * first view is the engine's, at its final height; the reader's tab then asks its own Worker the same questions and
+ * shows that the answers carry the same digest. This file also publishes the engine under /engine/ (module, Worker,
+ * device bundles, the build receipt), checks that it is the lean shipped module, and records both modules for build.json
+ * (the build-only one, with every slice, runs src/aeronuc.ts's gallery devices and is never published).
  *
  * Nothing here integrates or scales a physical quantity: it loads a gallery description (or an edit of it), steps the
- * engine, reads probes and the energy ledger, and draws them with src/figures/_plot.ts, the same code the page uses.
- * The closed forms the figures compare with (time of flight, the watch's scaling laws) are computed beside the run,
- * never fed into it, and the build stops if a run strays from them.
+ * engine, reads probes and the energy ledger, and draws them with src/figures/_plot.ts and _rotor.ts, the same code the
+ * page uses. The closed forms the figures compare with (time of flight, the watch's scaling laws, the rotor's balance of
+ * drive and drags) are computed beside the run, never fed into it, and the build stops if a run strays from them.
  *
  * The replies are kept in .cache/live-<key>.json, keyed by the module's SHA-256, the device bundles, the code that asks
- * (this file, _plot.ts, engine/first.ts, protocol.js and the module's glue) and what the runs are checked against
- * (runtime.test.mjs, the receipt's watch and drum), so a rebuild with nothing changed does not run the engine again.
+ * (this file, _plot.ts, _rotor.ts, aeronuc.ts, engine/first.ts, protocol.js and the module's glue) and what the runs are
+ * checked against (runtime.test.mjs, the receipt's watch and drum, the rotor's test and oil card), so a rebuild with
+ * nothing changed does not run the engine again.
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { bundle } from "../engine/devices";
-import { ask, receipt as engineReceipt } from "../engine/first";
+import { bundle, headCommit } from "../engine/devices";
+import { ask, buildDist, dist, receipt as engineReceipt } from "../engine/first";
+import { rotorBalance } from "./aeronuc";
 import { RECEIPT_FILE, show } from "./data";
 import { arrival, decimal, edit, readFall, swing, swingPath, wavePath, type Knob } from "./figures/_plot";
+import { readRotor, spinPath, torqueClause } from "./figures/_rotor";
 
 const root = resolve(import.meta.dir, "..");
-const dist = join(root, "engine/dist");
 const sha = (b: string | Uint8Array) => createHash("sha256").update(b).digest("hex");
 
 /* ---------- The devices, from FrankenSim's HEAD (engine/devices.ts) ---------- */
-const DEVICES = ["pocket_watch_escapement", "elevator", "drum_strike", "forced_oscillator"] as const;
+const DEVICES = ["pocket_watch_escapement", "elevator", "drum_strike", "forced_oscillator", "rotor_spinup_bearing"] as const;
 type Device = (typeof DEVICES)[number];
 const bundles = Object.fromEntries(DEVICES.map((d) => [d, bundle(d)])) as Record<Device, ReturnType<typeof bundle>>;
 const packBytes = Object.fromEntries(DEVICES.map((d) => [d, new Uint8Array(Buffer.from(bundles[d].packs, "base64"))])) as Record<Device, Uint8Array>;
@@ -105,6 +109,20 @@ const mics = [0.35, 0.7];
 const drumEdit = (v: number, z: number) => drumFsim.replace(SPEED, `:linear-velocity (-${v}m/s 0m/s 0m/s)`).replace(MIC, MIC.replace("0.35m)", `${z.toFixed(2)}m)`));
 if (drumEdit(2, 0.35) !== drumFsim) throw Error("The drum's committed stick speed and microphone are not 2 m/s and 0.35 m");
 
+/* ---------- The rotor: its drive torque ---------- */
+const rotorFsim = bundles.rotor_spinup_bearing.fsim;
+const rotorPlan = bundles.rotor_spinup_bearing.time_plan!;
+const DRIVE = /\(source "drive" :part "rotor" :port "rotation" :history (\(constant ([\d.]+)N\*m\))\)/.exec(rotorFsim);
+if (!DRIVE) throw Error("rotor_spinup_bearing.fsim's drive has moved");
+/** The committed clause, its torque, and the figure's choices: half to one and a half times it. */
+const torqueAt = once(rotorFsim, DRIVE[1]!, "rotor_spinup_bearing.fsim, the drive torque");
+const torque0 = Number(DRIVE[2]);
+const torques = [0.5, 0.75, 1, 1.25, 1.5].map((x) => x * torque0);
+if (torqueClause(torque0) !== torqueAt) throw Error(`The rotor's committed drive ${torqueAt} is not written as the figure writes a torque`);
+const rotorEdit = (q: number) => rotorFsim.replace(torqueAt, torqueClause(q));
+const oilStart = Number(/\(part "housing"[\s\S]*?:temperature ([\d.]+)K\)\)/.exec(rotorFsim)?.[1]);
+if (!Number.isFinite(oilStart)) throw Error("rotor_spinup_bearing.fsim's oil start temperature has moved");
+
 /* ---------- The oscillator: the test's own sequence ---------- */
 const test = show("crates/fs-runtime-wasm/tests/runtime.test.mjs");
 const grab = (re: RegExp, what: string) => {
@@ -179,6 +197,20 @@ function oscRun() {
   const bits = oscSeq.pins.map((p) => ({ ...p, got: ((p.at === `snap${oscSeq.steps}` ? r1 : r2).bits[p.probe] as string) }));
   return { digest: b.digest!.hex, snapshots: b.digest!.snapshots, bits, f32: f32hex(blk.samples![oscSeq.index]!), ms: a.ms + b.ms };
 }
+/**
+ * The rotor at one drive torque: the spin-up and its end, held to the closed-form balance of drive, oil drag and blade
+ * drag (src/aeronuc.ts `rotorBalance`, within the band the rotor's own test uses), or the build stops.
+ */
+function rotorRun(q: number) {
+  const fsim = rotorEdit(q);
+  must(load("rotor", "rotor_spinup_bearing", fsim), `the rotor at ${q} N·m`);
+  const r = must(ask({ op: "run", session: "rotor", steps: rotorPlan.steps, dt: rotorPlan.dt_s, probes: "all", digest: true }), `the rotor's run at ${q} N·m`);
+  if (r.steps !== rotorPlan.steps) throw Error(`The rotor at ${q} N·m stopped after ${r.steps} steps`);
+  const end = readRotor(r.trace, oilStart);
+  const { balance, band } = rotorBalance(fsim, end);
+  if (!(Math.abs(end.spin / balance - 1) <= band)) throw Error(`The rotor at ${q} N·m ends at ${end.spin} rad/s; drive, oil drag and blade drag balance at ${balance}, outside the test's ${band}`);
+  return { q, spin: end.spin, thrust: end.thrust, warm: end.warm, balance, band, digest: r.digest!.hex, residual: residual("rotor"), ms: r.ms, trace: q === torque0 ? Array.from(r.trace.rotor_spin!) : undefined };
+}
 function drumF32() {
   must(load("drum-f32", "drum_strike"), "the drum");
   must(ask({ op: "run", session: "drum-f32", steps: drumSeq.steps, dt: drumSeq.dt, probes: "none" }), "the drum");
@@ -219,12 +251,18 @@ function compute() {
   if (osc.f32 !== oscSeq.f32) throw Error(`The oscillator's f32 sample is ${osc.f32} at build; the test pins ${oscSeq.f32}`);
   const drumBits = drumF32();
   if (drumBits !== drumSeq.f32) throw Error(`The drum's f32 sample is ${drumBits} at build; the test pins ${drumSeq.f32}`);
+  const rotors = torques.map(rotorRun);
+  // More drive, faster spin and more thrust: the figure's choices must say so.
+  rotors.forEach((r, i) => {
+    if (i && !(r.spin > rotors[i - 1]!.spin && r.thrust > rotors[i - 1]!.thrust)) throw Error("A stronger drive no longer spins the rotor faster with more thrust");
+  });
   return {
     watch: { base, ends, thin, bad },
     elevator: { written, deleted },
     drums,
     osc,
     drumBits,
+    rotors,
     seconds: (performance.now() - t0) / 1000,
   };
 }
@@ -236,7 +274,10 @@ const key = sha(
     sha(wasmBytes),
     ...DEVICES.map((d) => sha(JSON.stringify(bundles[d]))),
     // The code that asks and reads: this file, the drawing, the build-time engine, its glue and protocol.
-    ...[import.meta.path, join(import.meta.dir, "figures/_plot.ts"), join(root, "engine/first.ts"), join(root, "engine/protocol.js"), join(dist, "fs_runtime_wasm.js")].map((f) => sha(readFileSync(f))),
+    ...[import.meta.path, join(import.meta.dir, "figures/_plot.ts"), join(import.meta.dir, "figures/_rotor.ts"), join(import.meta.dir, "aeronuc.ts"), join(root, "engine/first.ts"), join(root, "engine/protocol.js"), join(dist, "fs_runtime_wasm.js")].map((f) => sha(readFileSync(f))),
+    // The rotor's closed form reads the rotor's test (its band) and the oil card.
+    sha(show("crates/fs-runtime/tests/rotor_spinup_bearing.rs")),
+    sha(show("data/matdb/seed-v1/shell-heat-transfer-oil-s2-2011/properties.tsv")),
     // What the runs are held to: the test's sequences and pins, and the receipt's watch and drum.
     sha(test),
     sha(JSON.stringify([watchReceipt, drumReceipt])),
@@ -253,8 +294,28 @@ const first: ReturnType<typeof compute> = existsSync(cacheFile)
     })();
 
 /* ---------- What the chapters show ---------- */
-const module = engineReceipt as { source: { commit: string }; artifacts: Record<string, { bytes: number; brotli_11: number; sha256: string }>; tests: { passed: number; failed: number } };
-if (module.artifacts["fs_runtime_wasm_bg.wasm"]!.sha256 !== sha(wasmBytes)) throw Error("engine/dist/BUILD.json does not describe the module in engine/dist/");
+type Receipt = { source: { commit: string }; build: { cargo_features?: string[] }; artifacts: Record<string, { bytes: number; brotli_11: number; sha256: string }>; tests: { passed: number; failed: number } | null };
+const module = engineReceipt as Receipt;
+if (module.artifacts["fs_runtime_wasm_bg.wasm"]!.sha256 !== sha(wasmBytes)) throw Error(`${dist}/BUILD.json does not describe the module beside it`);
+// The page says its engine is built from the commit it is (src/parts.ts, `engine`): one commit for both, or no build.
+if (module.source.commit !== headCommit()) throw Error(`The engine in ${dist} was built from FrankenSim ${module.source.commit}, this site from ${headCommit()}: run engine/build.sh and the site's build with the same FRANKENSIM_REV`);
+/**
+ * The slices the page's own module carries: the aero slice, which the live rotor lowers through, and nothing else (the
+ * gallery's nuclear and finite-element runs use the build-only module, src/aeronuc.ts). Every reader who reaches a
+ * live figure downloads this module, so a slice no live figure needs must not ride along.
+ */
+export const SHIPPED_FEATURES = ["fs-runtime/aero-slices"];
+if (JSON.stringify(module.build.cargo_features ?? null) !== JSON.stringify(SHIPPED_FEATURES)) throw Error(`The engine in ${dist} carries ${JSON.stringify(module.build.cargo_features ?? "no recorded features")}; the page ships ${JSON.stringify(SHIPPED_FEATURES)}: build it with FEATURES=${SHIPPED_FEATURES.join(",")} (engine/README.md)`);
+if (!module.tests || module.tests.failed || !module.tests.passed) throw Error(`${dist}/BUILD.json records no passing run of FrankenSim's runtime.test.mjs: build it with NODE_OUT`);
+/** The build-only module's receipt, read but not started here (src/aeronuc.ts starts it when its runs are not cached). */
+const buildOnly = JSON.parse(readFileSync(join(buildDist, "BUILD.json"), "utf8")) as Receipt;
+if (buildOnly.artifacts["fs_runtime_wasm_bg.wasm"]!.sha256 === sha(wasmBytes)) throw Error("The build-only module is the shipped one: engine/dist-build/ must hold the build with every slice");
+if (buildOnly.source.commit !== headCommit()) throw Error(`The build-only engine in ${buildDist} was built from FrankenSim ${buildOnly.source.commit}, this site from ${headCommit()}`);
+if (!buildOnly.tests || buildOnly.tests.failed || !buildOnly.tests.passed) throw Error(`${buildDist}/BUILD.json records no passing run of FrankenSim's runtime.test.mjs: build it with NODE_OUT`);
+const record = (r: Receipt) => {
+  const a = r.artifacts["fs_runtime_wasm_bg.wasm"]!;
+  return { commit: r.source.commit, cargo_features: r.build.cargo_features ?? [], sha256: a.sha256, bytes: a.bytes, brotli: a.brotli_11, tests: { passed: r.tests!.passed, failed: r.tests!.failed } };
+};
 export const engineInfo = {
   commit: module.source.commit,
   brotli: module.artifacts["fs_runtime_wasm_bg.wasm"]!.brotli_11,
@@ -266,10 +327,27 @@ export const watch = { ...first.watch, knobs: KNOBS, plan: watchPlan, cap: capLi
 export const elevator = { ...first.elevator, plan: elevatorPlan, every: EVERY, clause: LEAF, limit: caughtLimit, fsim: elevatorFsim };
 export const drum = { runs: first.drums, plan: drumPlan, speeds, mics, gap, soundSpeed, speedClause: SPEED, micClause: MIC };
 export const sameBits = { ...first.osc, seq: oscSeq, drum: { ...drumSeq, got: first.drumBits } };
+/** The rotor figure: each drive torque's run (the committed one's spin trace drawn), on a scale that holds them all. */
+const rotorTop = Math.ceil(Math.max(...first.rotors.map((r) => r.spin)) / 50) * 50;
+const rotorFirst = first.rotors.find((r) => r.q === torque0)!;
+export const rotor = {
+  runs: first.rotors.map(({ trace: _, ...r }) => r),
+  first: { ...rotorFirst, trace: undefined, path: spinPath(rotorFirst.trace!, rotorPlan.dt_s, rotorPlan.horizon_s, rotorTop) },
+  plan: rotorPlan,
+  torques,
+  torque0,
+  clause: torqueAt,
+  oilStart,
+  top: rotorTop,
+  band: rotorFirst.band,
+  fsim: rotorFsim,
+};
 
 /* ---------- The engine, published under /engine/ ---------- */
 const hashed = (name: string, ext: string, bytes: string | Uint8Array) => `/engine/${name}.${sha(bytes).slice(0, 12)}.${ext}`;
-const workerBuild = await Bun.build({ entrypoints: [join(root, "engine/worker.js")], target: "browser", format: "esm", minify: true });
+// The Worker's glue is the one beside the module the build ran (engine/first.ts `dist`), not whatever engine/dist/ holds.
+const glue: import("bun").BunPlugin = { name: "engine-dist", setup: (b) => void b.onResolve({ filter: /^\.\/dist\/fs_runtime_wasm\.js$/ }, () => ({ path: join(dist, "fs_runtime_wasm.js") })) };
+const workerBuild = await Bun.build({ entrypoints: [join(root, "engine/worker.js")], target: "browser", format: "esm", minify: true, plugins: [glue] });
 if (!workerBuild.success || workerBuild.outputs.length !== 1) throw new AggregateError(workerBuild.logs, "The engine's Worker did not bundle");
 const workerJs = new Uint8Array(await workerBuild.outputs[0]!.arrayBuffer());
 const deviceJson = Object.fromEntries(DEVICES.map((d) => [d, JSON.stringify(bundles[d])])) as Record<Device, string>;
@@ -278,6 +356,15 @@ export const engineFiles = {
   worker: { url: hashed("worker", "js", workerJs), bytes: workerJs },
   devices: Object.fromEntries(DEVICES.map((d) => [d, { url: hashed(`devices/${d}`, "json", deviceJson[d]), bytes: deviceJson[d] }])) as Record<Device, { url: string; bytes: string }>,
   receipt: { url: "/engine/BUILD.json", bytes: readFileSync(join(dist, "BUILD.json")) as Uint8Array },
+};
+/**
+ * Both modules, for the build's record (src/build.ts writes it into build.json; src/check.ts holds the served module to
+ * it): the shipped one, published under /engine/ with its receipt, which every live figure's first view and the brake
+ * were computed with; and the build-only one, never published, which ran the gallery's aero, nuclear and gear devices.
+ */
+export const engineRecord = {
+  shipped: { ...record(module), url: engineFiles.wasm.url, receipt: engineFiles.receipt.url, ran: "every live figure's first view (edit, catch, drum, rotor, parity) and the brake; the module in your tab" },
+  build_only: { ...record(buildOnly), published: false, ran: "the gallery's glider, rotor, fuel pin, 3-D fuel pin and spur gears (src/aeronuc.ts)" },
 };
 /** What the page's scripts are told (src/build.ts defines it as FS_ENGINE): where the engine and each device live. */
 export const engineManifest = {

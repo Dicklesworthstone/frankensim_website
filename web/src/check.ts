@@ -9,17 +9,27 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { brotliDecompressSync } from "node:zlib";
 import worker, { CHAPTERS, MOVED, SUBSITES } from "../worker.js";
 import { hash } from "./assets";
-import { cardKey, cards as shareCards, SHARE_DIR } from "./cards";
-import { fsimDir, show, trackedPaths } from "./data";
-import { host, origin } from "./layout";
 import { assets } from "./serve";
-import { projectsDir, unshown } from "./world";
 
 const root = resolve(import.meta.dir, "..");
 const out = resolve(root, process.env.OUT_DIR ?? "out");
 const built = new Set<string>(JSON.parse(readFileSync(join(out, "build-files.json"), "utf8")));
+// The checks below read FrankenSim at one commit (src/data.ts REV), which must be the commit the build read, or the
+// links, the counts and the cards would be checked against another commit than the pages show. So they read the
+// build's own commit, from build.json, whatever HEAD is now: `bun run build` (build, then check) holds when FrankenSim
+// commits land between its two steps. The modules that read FrankenSim are imported only once FRANKENSIM_REV is set.
+// (src/data.ts refuses a FRANKENSIM_REV that names another commit.)
+const builtFrom = (JSON.parse(readFileSync(join(out, "build.json"), "utf8")) as { frankensim: { sha: string } }).frankensim.sha;
+process.env.FRANKENSIM_BUILT = builtFrom;
+if (!process.env.FRANKENSIM_REV?.trim()) process.env.FRANKENSIM_REV = builtFrom;
+const { cardKey, cards: shareCards, SHARE_DIR } = await import("./cards");
+const { fsimDir, REV, show, trackedPaths } = await import("./data");
+const { host, origin } = await import("./layout");
+const { projectsDir, unshown } = await import("./world");
+assert.equal(REV, builtFrom, `${out} was built from frankensim@${builtFrom.slice(0, 10)}, but these checks read ${REV.slice(0, 10)}`);
 
 /* ---------- Nothing under a sub-site's path ---------- */
 for (const f of built) {
@@ -165,7 +175,10 @@ for (const path of ours) {
 // /<id>/ for every chapter of the home page, in its order; none under a sub-site's path or the old site's redirects.
 {
   const homeHtml = readFileSync(join(out, "index.html"), "utf8");
-  const onPage = [...homeHtml.matchAll(/<div class="chapter" data-chapter="([\w-]+)"/g)].map((m) => m[1]!);
+  // The home page, like each chapter address, asks for its fragment again just before the marker (build.ts), so a
+  // fresh load of /#part has scrolled there by the first paint.
+  assert(/<script>[^<]*location\.replace\(location\.hash\)[^<]*<\/script><i id="fsim-parsed" hidden><\/i><\/body><\/html>$/.test(homeHtml.trimEnd()), "The home page does not ask for its fragment again before the #fsim-parsed marker");
+  const onPage =[...homeHtml.matchAll(/<div class="chapter" data-chapter="([\w-]+)"/g)].map((m) => m[1]!);
   assert.deepEqual(CHAPTERS, onPage, `worker.js's CHAPTERS (${CHAPTERS.join(", ")}) are not the home page's chapters (${onPage.join(", ")})`);
   for (const id of CHAPTERS) {
     for (const s of SUBSITES) assert(id !== s && !id.startsWith(s) && !s.startsWith(id), `The chapter address /${id}/ is too close to /${s}/, which belongs to that site's own Worker`);
@@ -232,10 +245,10 @@ for (const { links } of pages.values()) for (const l of links) if (REPO_LINK.tes
 for (const l of repoLinks) {
   const [, kind, raw, line] = REPO_LINK.exec(l)!;
   const path = decodeURIComponent(raw!);
-  assert(kind === "tree" ? folders.has(path) : trackedPaths.has(path), `A page links to ${path}, which is not committed at HEAD: ${l}`);
+  assert(kind === "tree" ? folders.has(path) : trackedPaths.has(path), `A page links to ${path}, which is not committed at ${REV.slice(0, 10)}: ${l}`);
   if (line) {
     if (!repoFiles.has(path)) repoFiles.set(path, show(path).split("\n"));
-    assert(Number(line) >= 1 && Number(line) <= repoFiles.get(path)!.length, `A page links to line ${line} of ${path}, which has ${repoFiles.get(path)!.length} lines at HEAD`);
+    assert(Number(line) >= 1 && Number(line) <= repoFiles.get(path)!.length, `A page links to line ${line} of ${path}, which has ${repoFiles.get(path)!.length} lines at ${REV.slice(0, 10)}`);
   }
 }
 // GitHub serves the branch, not this checkout: when HEAD is not yet on the branch it tracks, the links above (and the
@@ -243,11 +256,11 @@ for (const l of repoLinks) {
 {
   const run = (...a: string[]) => Bun.spawnSync(["git", "-C", fsimDir, ...a], { stdout: "pipe", stderr: "pipe" });
   const upstream = run("rev-parse", "--abbrev-ref", "HEAD@{upstream}").stdout.toString().trim() || "origin/main";
-  if (run("rev-parse", "--verify", "-q", upstream).exitCode === 0 && run("merge-base", "--is-ancestor", "HEAD", upstream).exitCode !== 0) {
+  if (run("rev-parse", "--verify", "-q", upstream).exitCode === 0 && run("merge-base", "--is-ancestor", REV, upstream).exitCode !== 0) {
     const absent = [...repoLinks].map((l) => decodeURIComponent(REPO_LINK.exec(l)![2]!)).filter((p, i, a) => a.indexOf(p) === i && run("cat-file", "-e", `${upstream}:${p}`).exitCode !== 0);
     // layout.ts bends every link to a path the branch lacks to its nearest published folder, so none should be left.
     assert.equal(absent.length, 0, `Links to paths GitHub's ${upstream} lacks: ${absent.join(", ")} (link them through blob(), tree() or blobLine() in layout.ts)`);
-    console.warn(`WARNING: FrankenSim's HEAD (${run("rev-parse", "--short=10", "HEAD").stdout.toString().trim()}) is not on ${upstream} as last fetched. The pages link to the nearest folders GitHub has, and to its history instead of the commit; push FrankenSim and rebuild for exact links.`);
+    console.warn(`WARNING: the commit this build read, frankensim@${REV.slice(0, 10)}, is not on ${upstream} as last fetched. The pages link to the nearest folders GitHub has, and to its history instead of the commit; push FrankenSim and rebuild for exact links.`);
   }
 }
 
@@ -294,6 +307,36 @@ for (const [name, a] of Object.entries(build.artifacts)) {
   assert.equal(statSync(join(out, "fs-wasm", name)).size, a.bytes, `fs-wasm/${name} is not the size BUILD.json records`);
 }
 for (const f of kept) assert(built.has(f), `The build did not write ${f}`);
+
+/* ---------- The engine: the module served under /engine/ is the shipped one ---------- */
+// Two builds of FrankenSim's browser runtime at the build's commit (src/live.ts `engineRecord`, in build.json): the
+// shipped one, published here, which every live figure's first view and the brake were computed with; and the build-only
+// one (every slice), which ran the gallery's aero, nuclear and gear devices and must never be published.
+{
+  type Module = { commit: string; cargo_features: string[]; sha256: string; bytes: number; url?: string; published?: boolean; tests: { passed: number; failed: number } };
+  const record = (JSON.parse(readFileSync(join(out, "build.json"), "utf8")) as { engine?: { shipped: Module; build_only: Module } }).engine;
+  assert(record, "build.json does not record the engine's two modules");
+  const { shipped, build_only: buildOnly } = record;
+  const sha = (b: Uint8Array) => new Bun.CryptoHasher("sha256").update(b).digest("hex");
+  const wasms = [...built].filter((f) => f.endsWith(".wasm") && f.startsWith("engine/"));
+  assert.deepEqual(wasms, [shipped.url!.slice(1)], `/engine/ must serve one module, the shipped one (${shipped.url}): it serves ${wasms.join(", ") || "none"}`);
+  const served = readFileSync(join(out, wasms[0]!));
+  const receipt = JSON.parse(readFileSync(join(out, "engine/BUILD.json"), "utf8")) as { source: { commit: string }; build: { cargo_features?: string[] }; artifacts: Record<string, { sha256: string }>; tests: { passed: number; failed: number } };
+  assert.equal(sha(served), receipt.artifacts["fs_runtime_wasm_bg.wasm"]!.sha256, "/engine/BUILD.json does not describe the module served beside it");
+  assert.equal(sha(served), shipped.sha256, "The module served under /engine/ is not the one the live figures' first views were computed with");
+  assert.equal(receipt.source.commit, builtFrom, `/engine/'s module was built from frankensim@${receipt.source.commit.slice(0, 10)}, the site from ${builtFrom.slice(0, 10)}`);
+  // Lean: the shipped module carries the aero slice the live rotor lowers through, and no other.
+  assert.deepEqual(receipt.build.cargo_features, ["fs-runtime/aero-slices"], `/engine/'s module carries ${JSON.stringify(receipt.build.cargo_features)}: it must carry fs-runtime/aero-slices alone`);
+  assert.deepEqual(shipped.cargo_features, receipt.build.cargo_features, "build.json and /engine/BUILD.json disagree on the shipped module's features");
+  assert(receipt.tests.passed > 0 && receipt.tests.failed === 0, "/engine/BUILD.json records no passing run of FrankenSim's runtime.test.mjs");
+  // The build-only module: this commit's, with every slice, tested, and nowhere in the output.
+  assert.equal(buildOnly.commit, builtFrom, "The build-only module is not this commit's");
+  assert.notEqual(buildOnly.sha256, shipped.sha256, "The build-only module is the shipped one");
+  assert.equal(buildOnly.published, false, "build.json says the build-only module is published");
+  for (const f of ["fs-runtime/aero-slices", "fs-runtime/nuclear-slices", "fs-runtime/conduction-slices"]) assert(buildOnly.cargo_features.includes(f), `The build-only module lacks ${f}`);
+  assert(buildOnly.tests.passed > 0 && buildOnly.tests.failed === 0, "The build-only module's receipt records no passing run of runtime.test.mjs");
+  for (const f of [...built].filter((x) => x.endsWith(".wasm"))) assert.notEqual(sha(readFileSync(join(out, f))), buildOnly.sha256, `${f} is the build-only module, which must not be published`);
+}
 assert(readFileSync(join(out, "favicon.ico")).readUInt16LE(2) === 1, "favicon.ico is not an icon file");
 const graph = readFileSync(join(out, "beads/graph.html"), "utf8");
 for (const tag of ['property="og:image"', 'name="twitter:image"', '<base href="/beads/">']) assert(graph.includes(tag), `/beads/graph lacks ${tag}`);
@@ -356,6 +399,23 @@ const cacheOf = async (p: string) => (await ask(p)).headers.get("cache-control")
 const engineModule = [...built].find((f) => /^engine\/fs_runtime_wasm_bg\.[0-9a-f]{12}\.wasm$/.test(f));
 assert(engineModule, "The engine's module is not under /engine/ at a hashed name");
 assert.equal((await ask(`/${engineModule}`)).headers.get("content-type"), "application/wasm", "the engine is not served as application/wasm");
+// The module and each device file have a brotli copy beside them that decompresses to the same bytes, and worker.js
+// sends that copy, with its true type, to a browser that accepts br, and the plain file to one that does not.
+for (const f of [...built].filter((p) => /^engine\/(?:devices\/)?[\w-]+\.[0-9a-f]{12}\.(wasm|json)$/.test(p))) {
+  assert(built.has(`${f}.br`), `/${f} has no brotli copy (${f}.br) beside it`);
+  const plain = readFileSync(join(out, f));
+  const br = readFileSync(join(out, `${f}.br`));
+  assert(Buffer.from(brotliDecompressSync(br)).equals(plain), `/${f}.br does not decompress to /${f}`);
+  const type = f.endsWith(".wasm") ? "application/wasm" : "application/json; charset=utf-8";
+  const viaBr = await worker.fetch(new Request(`${origin}/${f}`, { headers: { "Accept-Encoding": "gzip, deflate, br, zstd" } }), env);
+  assert.equal(viaBr.headers.get("content-encoding"), "br", `/${f} is not sent as its brotli copy to a browser that accepts br`);
+  assert.equal(viaBr.headers.get("content-type"), type, `/${f}'s brotli copy is not sent as ${type}`);
+  assert.equal(viaBr.headers.get("cache-control"), "public, max-age=31536000, immutable", `/${f}'s brotli copy is not kept a year`);
+  assert(Buffer.from(await viaBr.arrayBuffer()).equals(br), `/${f}'s brotli copy is not sent as built`);
+  const viaPlain = await worker.fetch(new Request(`${origin}/${f}`, { headers: { "Accept-Encoding": "gzip" } }), env);
+  assert.equal(viaPlain.headers.get("content-encoding"), null, `/${f} is sent brotli-encoded to a browser that does not accept br`);
+  assert(Buffer.from(await viaPlain.arrayBuffer()).equals(plain), `/${f} is not sent plain to a browser that does not accept br`);
+}
 const hashedFiles = [...built].filter((f) => f.startsWith("assets/") || /^engine\/.*\.[0-9a-f]{12}\.(wasm|js|json)$/.test(f));
 assert(hashedFiles.some((f) => f.startsWith("engine/devices/")) && hashedFiles.some((f) => /^engine\/worker\./.test(f)), "The engine's Worker and devices are not under /engine/ at hashed names");
 for (const f of hashedFiles) assert.equal(await cacheOf(`/${f}`), IMMUTABLE, `/${f} is not kept a year`);
@@ -408,10 +468,15 @@ assert.equal(indexed, docsPages.length, `Pagefind indexed ${indexed} pages; the 
 /* ---------- Budget ---------- */
 const html = readFileSync(join(out, "index.html"));
 const gz = Bun.gzipSync(html).length;
-// Raised from 360,000 on 2026-12-07 for the gallery's four aerodynamics and nuclear devices and its two new domains
-// (tiles, matrix cells, wheel chords): about 7 KB raw, 1 KB gzipped. The gzipped size, printed below, is what loads.
-const HOME_BYTES = 370_000;
-assert(html.length <= HOME_BYTES, `The home page is ${html.length} bytes; the budget is ${HOME_BYTES.toLocaleString("en-US")}`);
+// What a reader downloads is the compressed page, so that is the budget that binds: 86 KB gzipped. The page grows
+// with FrankenSim's gallery (each device adds a tile, its matrix cells and wheel chords, about 0.2 KB gzipped), and on
+// 2026-12-07 it was 80 KB gzipped (369,476 bytes raw) after the aerodynamics and nuclear devices arrived. The raw cap
+// is a backstop against runaway markup (parse and layout cost grow with it), not the budget. History: 350 KB raw
+// (F1), 360,000, then 370,000 bytes raw, before the budget moved to the gzipped size.
+const HOME_GZIP = 86 * 1024;
+const HOME_BYTES = 420_000;
+assert(gz <= HOME_GZIP, `The home page is ${(gz / 1024).toFixed(1)} KB gzipped; the budget is ${HOME_GZIP / 1024} KB`);
+assert(html.length <= HOME_BYTES, `The home page is ${html.length} bytes raw; the backstop is ${HOME_BYTES.toLocaleString("en-US")}`);
 console.log(
   `Checked ${pages.size} pages, ${checked} internal references, ${kept.length} kept addresses, ${redirects} redirects, ${hashedFiles.length} hashed files' lifetimes, ${read} files for private names and local paths. Home: ${(html.length / 1024).toFixed(0)} KB, ${(gz / 1024).toFixed(0)} KB gzipped.`,
 );

@@ -20,11 +20,29 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import worker from "../worker.js";
-import { cardDocument, cardKey, cards, HEIGHTS, SHARE_DIR, W, type Card } from "./cards";
+import type { Card } from "./cards";
 import { assets } from "./serve";
 
 const root = resolve(import.meta.dir, "..");
 const out = resolve(root, process.env.OUT_DIR ?? "out");
+// The cards are drawn from FrankenSim at the commit of the build they are photographed with (its build.json: OUT_DIR's,
+// or the preview's at STILLS_BASE), the commit src/check.ts compares them at: a FrankenSim commit that lands after the
+// build changes neither. The modules that read FrankenSim are imported only once FRANKENSIM_REV is set.
+const builtFrom = await (async () => {
+  type Build = { frankensim: { sha: string } };
+  const preview = process.env.STILLS_BASE?.replace(/\/$/, "");
+  if (preview) {
+    const r = await fetch(`${preview}/build.json`, { headers: { "User-Agent": "frankensim_website-agent (+https://github.com/Dicklesworthstone/frankensim_website)" } });
+    return r.ok ? ((await r.json()) as Build).frankensim.sha : undefined;
+  }
+  return existsSync(join(out, "build.json")) ? (JSON.parse(readFileSync(join(out, "build.json"), "utf8")) as Build).frankensim.sha : undefined;
+})();
+// (src/data.ts refuses a FRANKENSIM_REV that names another commit.)
+if (builtFrom) {
+  process.env.FRANKENSIM_BUILT = builtFrom;
+  if (!process.env.FRANKENSIM_REV?.trim()) process.env.FRANKENSIM_REV = builtFrom;
+}
+const { cardDocument, cardKey, cards, HEIGHTS, SHARE_DIR, W } = await import("./cards");
 // A folder of this run's own (or STILLS_TMP's): two runs at once never photograph each other's frames.
 if (process.env.STILLS_TMP) mkdirSync(process.env.STILLS_TMP, { recursive: true });
 const tmp = mkdtempSync(join(process.env.STILLS_TMP ?? tmpdir(), process.env.STILLS_TMP ? "run-" : "frankensim-stills-"));

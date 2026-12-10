@@ -10,6 +10,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import zlib, { brotliCompressSync, brotliDecompressSync } from "node:zlib";
 import { clips, hash, posters } from "./assets";
 import { cardFiles, SHARE_DIR, shareFor } from "./cards";
 import { atlasFile } from "./chapters/rust";
@@ -17,7 +18,7 @@ import { docBody, docPages, docsIndex, searchPage } from "./docs";
 import { gallery, head, workspace } from "./data";
 import { chapters, home, homeNav } from "./home";
 import { DESCRIPTION, host, origin, shell, type Shell } from "./layout";
-import { engineFiles, engineManifest } from "./live";
+import { engineFiles, engineManifest, engineRecord } from "./live";
 import { sharedData } from "./parts";
 import { gcss } from "./physics";
 import { mining, robotics } from "./world";
@@ -80,6 +81,24 @@ function asset(file: string) {
 // Content-hashed names (worker.js keeps them a year); the receipt keeps its name. Nothing here loads before first
 // paint: the page's scripts start the Worker when a live figure comes near, or at idle after load.
 for (const f of [engineFiles.wasm, engineFiles.worker, ...Object.values(engineFiles.devices), engineFiles.receipt]) emit(f.url.slice(1), f.bytes);
+// The module and the device files also get a brotli copy at the highest quality (`<name>.br` beside each), which
+// worker.js sends as-is to a browser that accepts br. Cloudflare's own compression on the fly is lighter: 2.25 MB for
+// the module on 2026-12-08, against 1.67 MB at quality 11. Kept in .cache/ by content hash, since quality 11 is slow.
+for (const f of [engineFiles.wasm, ...Object.values(engineFiles.devices)]) {
+  const bytes = typeof f.bytes === "string" ? new TextEncoder().encode(f.bytes) : f.bytes;
+  const key = new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16);
+  const cached = join(root, ".cache", `br-${key}.br`);
+  let br: Uint8Array;
+  if (existsSync(cached)) br = readFileSync(cached);
+  else {
+    const c = zlib.constants;
+    br = brotliCompressSync(bytes, { params: { [c.BROTLI_PARAM_QUALITY]: 11, [c.BROTLI_PARAM_LGWIN]: 24, [c.BROTLI_PARAM_SIZE_HINT]: bytes.length } });
+    mkdirSync(dirname(cached), { recursive: true });
+    writeFileSync(cached, br);
+  }
+  if (!Buffer.from(brotliDecompressSync(br)).equals(Buffer.from(bytes))) throw Error(`The brotli copy of ${f.url} does not decompress to it`);
+  emit(`${f.url.slice(1)}.br`, br);
+}
 
 /* ---------- Scripts ---------- */
 // Every module in src/figures/ starts the figure of the same name, mounted when it comes near (client/home.ts).
@@ -145,8 +164,10 @@ page({
   body: homeBody,
   // A link to a part of the page (/#gallery) asks for its fragment again as the body ends, as each chapter's address
   // does, so the browser has scrolled there before the first paint (which waits for the marker after it). Only on a
-  // fresh visit: a reload or a step back or forward keeps the place the browser restores.
-  tail: `<script>(function(){var n=performance.getEntriesByType&&performance.getEntriesByType("navigation")[0];if(location.hash.length>1&&(!n||n.type==="navigate"))location.replace(location.hash)})()</script>`,
+  // fresh visit: a reload or a step back or forward keeps the place the browser restores. Not for a link to highlighted
+  // text (/#id:~:text=…, which Chrome's "Copy link to highlight" makes): asking again would land on the section, not
+  // the text. Chrome keeps the directive in the navigation entry's name; Firefox hides it, and lands on the section.
+  tail: `<script>(function(){var n=performance.getEntriesByType&&performance.getEntriesByType("navigation")[0];if(location.hash.length>1&&(!n||n.type==="navigate"&&n.name.indexOf(":~:")===-1))location.replace(location.hash)})()</script>`,
 });
 // Each chapter's own address, /<id>/, to share it by: the home page itself, with the chapter's title, description and
 // share cards in its head, so that a link preview shows the chapter, whether or not the preview runs scripts. For a
@@ -242,7 +263,8 @@ for (const [pkg, name] of [
 }
 emit("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/docs/", ...docPages.map((d) => d.url), "/beads/", ...["chronometer", "turbine", "kitchen-lab", "music", "instrument-tests", "music-plan"].map((p) => `/${p}/`)].map((p) => `<url><loc>${origin}${p}</loc></url>`).join("")}</urlset>`);
 emit("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
-emit("build.json", JSON.stringify({ frankensim: head, built: new Date().toISOString().slice(0, 10), crates: workspace.crates, gallery: gallery.length }, null, 2));
+// The two engine modules (src/live.ts `engineRecord`): the one published under /engine/, and the build-only one.
+emit("build.json", JSON.stringify({ frankensim: head, built: new Date().toISOString().slice(0, 10), crates: workspace.crates, gallery: gallery.length, engine: engineRecord }, null, 2));
 
 // The list of every file this build wrote, which src/check.ts reads (written before the count below, so that it is
 // not counted as left over).

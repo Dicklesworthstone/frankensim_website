@@ -2,12 +2,13 @@
  * Every number on the site, read from the FrankenSim checkout when the site is built. Nothing here is typed in.
  *
  * FRANKENSIM_DIR names the checkout (default ~/projects/frankensim). It is only read, never written. Files come
- * from the commit at HEAD (`git show HEAD:path`, `git diff-tree` of HEAD against the empty tree, `git grep … HEAD`),
- * never from the working tree or the index, so uncommitted edits in the checkout do not reach the page. Each reader checks the shape of what it reads and
+ * from one commit, REV below ("HEAD" in the comments: HEAD as the build starts, or FRANKENSIM_REV), through git (`git
+ * show REV:path`, `git diff-tree` of REV against the empty tree, `git grep … REV`), never from the working tree or the index, so uncommitted edits in the checkout do not reach the page. Each reader checks the shape of what it reads and
  * stops the build when a file has changed in a way the page cannot follow.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { aeronuc } from "./aeronuc";
 
 export const fsimDir = resolve(process.env.FRANKENSIM_DIR ?? join(process.env.HOME ?? "", "projects/frankensim"));
 if (!existsSync(join(fsimDir, ".git"))) throw Error(`${fsimDir} is not a FrankenSim checkout (set FRANKENSIM_DIR)`);
@@ -18,15 +19,34 @@ export function git(...args: string[]): string {
   if (p.exitCode !== 0) throw Error(`git ${args.join(" ")}: ${decoder.decode(p.stderr)}`);
   return decoder.decode(p.stdout);
 }
-/** A file as committed at HEAD. */
-export const show = (path: string) => git("show", `HEAD:${path}`);
+/**
+ * The commit every number is read from: HEAD as this process starts (or FRANKENSIM_REV, a commit to build from instead:
+ * a full or short hash, a tag or any name git resolves to one commit), resolved once to its full hash. FrankenSim's
+ * main moves every few minutes; read at "HEAD" on every call, one build could mix two commits. Passed on through the
+ * environment to the engine's bundler (engine/devices.ts), and recorded in build.json, from which src/check.ts and
+ * src/stills.ts take the commit a build was made from.
+ */
+export const REV = (() => {
+  const want = process.env.FRANKENSIM_REV?.trim() || "HEAD";
+  const p = Bun.spawnSync(["git", "-C", fsimDir, "rev-parse", "--verify", "--end-of-options", `${want}^{commit}`], { stdout: "pipe", stderr: "pipe" });
+  if (p.exitCode !== 0) throw Error(`${want === "HEAD" ? "HEAD" : `FRANKENSIM_REV=${want}`} names no single commit in ${fsimDir}: ${decoder.decode(p.stderr).trim()}`);
+  const rev = decoder.decode(p.stdout).trim();
+  // src/check.ts and src/stills.ts read a finished build, at the commit its build.json records (FRANKENSIM_BUILT): an
+  // explicit FRANKENSIM_REV naming another one is refused here, before anything is read at it.
+  const built = process.env.FRANKENSIM_BUILT?.trim();
+  if (built && built !== rev) throw Error(`The build was made from frankensim@${built.slice(0, 10)}, but FRANKENSIM_REV=${want} names ${rev.slice(0, 10)}: unset FRANKENSIM_REV to read the build's own commit, or build again`);
+  return rev;
+})();
+process.env.FRANKENSIM_REV = REV;
+/** A file as committed at REV ("HEAD" in the comments: the commit the build started at). */
+export const show = (path: string) => git("show", `${REV}:${path}`);
 /** The empty tree: HEAD's files are listed as a diff against it, which takes git's pathspecs (`ls-tree` does not). */
 const EMPTY_TREE = git("hash-object", "-t", "tree", "/dev/null").trim();
 /** Paths committed at HEAD matching a pathspec (not the index's: a staged file is not committed yet). */
-export const tracked = (...specs: string[]) => git("diff-tree", "-r", "-z", "--name-only", "--no-commit-id", EMPTY_TREE, "HEAD", "--", ...specs).split("\0").filter(Boolean);
+export const tracked = (...specs: string[]) => git("diff-tree", "-r", "-z", "--name-only", "--no-commit-id", EMPTY_TREE, REV, "--", ...specs).split("\0").filter(Boolean);
 /** Many committed files in one git process. */
 export function showMany(paths: string[]): Map<string, string> {
-  const input = paths.map((p) => `HEAD:${p}`).join("\n") + "\n";
+  const input = paths.map((p) => `${REV}:${p}`).join("\n") + "\n";
   const p = Bun.spawnSync(["git", "-C", fsimDir, "cat-file", "--batch"], { stdin: new TextEncoder().encode(input), stdout: "pipe" });
   const bytes = p.stdout;
   const out = new Map<string, string>();
@@ -56,7 +76,7 @@ export function find(text: string, re: RegExp, what: string): RegExpExecArray {
 const num = (s: string) => Number(s.replaceAll(",", ""));
 
 /* ---------- The commit ---------- */
-const [sha, date, subject] = git("log", "-1", "--format=%H%n%cI%n%s").split("\n") as [string, string, string];
+const [sha, date, subject] = git("log", "-1", "--format=%H%n%cI%n%s", REV).split("\n") as [string, string, string];
 export const head = { sha, short: sha.slice(0, 10), date: date.slice(0, 10), subject };
 
 /* ---------- What GitHub serves ---------- */
@@ -72,7 +92,7 @@ export const published = (() => {
   const up = run("rev-parse", "--abbrev-ref", "HEAD@{upstream}");
   const ref = (up.exitCode === 0 && decoder.decode(up.stdout).trim()) || "origin/main";
   if (run("rev-parse", "--verify", "-q", ref).exitCode !== 0) return null;
-  if (run("merge-base", "--is-ancestor", "HEAD", ref).exitCode === 0) return null;
+  if (run("merge-base", "--is-ancestor", REV, ref).exitCode === 0) return null;
   const ids = (rev: string) => {
     const m = new Map<string, string>();
     for (const rec of git("ls-tree", "-r", "-z", rev).split("\0")) {
@@ -82,7 +102,7 @@ export const published = (() => {
     return m;
   };
   const files = ids(ref);
-  const headIds = ids("HEAD");
+  const headIds = ids(REV);
   const dirs = new Set([...files.keys()].flatMap((p) => p.split("/").slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join("/"))));
   const has = new Map<string, boolean>();
   /** Whether GitHub's branch has this commit. */
@@ -92,9 +112,9 @@ export const published = (() => {
   };
   return { ref, files, dirs, headIds, hasCommit };
 })();
-const firstCommit = git("rev-list", "--max-parents=0", "HEAD").trim().split("\n").pop()!;
+const firstCommit = git("rev-list", "--max-parents=0", REV).trim().split("\n").pop()!;
 export const history = {
-  commits: Number(git("rev-list", "--count", "HEAD").trim()),
+  commits: Number(git("rev-list", "--count", REV).trim()),
   since: git("log", "-1", "--format=%cI", firstCommit).trim().slice(0, 10),
 };
 
@@ -195,11 +215,11 @@ export const crates: Crate[] = (() => {
 
 /** `#[test]` functions and plug-in physics parts (`impl … Component for …` outside test files), at HEAD. */
 export const counts = cached("counts", () => {
-  const tests = git("grep", "-P", "-c", "^\\s*#\\[test\\]", "HEAD", "--", "crates")
+  const tests = git("grep", "-P", "-c", "^\\s*#\\[test\\]", REV, "--", "crates")
     .split("\n")
     .filter(Boolean)
     .reduce((n, l) => n + Number(l.slice(l.lastIndexOf(":") + 1)), 0);
-  const impls = git("grep", "-P", "-n", "^\\s*impl\\b.*\\bComponent for\\b", "HEAD", "--", "crates/*.rs", ":!crates/*/tests/*", ":!*_tests.rs", ":!*/tests.rs")
+  const impls = git("grep", "-P", "-n", "^\\s*impl\\b.*\\bComponent for\\b", REV, "--", "crates/*.rs", ":!crates/*/tests/*", ":!*_tests.rs", ":!*/tests.rs")
     .split("\n")
     .filter(Boolean);
   const componentCrates = new Set(impls.map((l) => l.split("/")[1]));
@@ -374,30 +394,14 @@ const fromCommit = (id: string) => {
   const m = find(galleryMessage, new RegExp(`${id}\\s+\\(([\\d.e+-]+)\\s+(<=|>=)\\s+([\\d.e+-]+)\\s+(\\w+)\\)`), `commit ${GALLERY_COMMIT}: ${id}`);
   return { value: Number(m[1]), relation: m[2]!, limit: Number(m[3]), unit: m[4]! };
 };
-/** The commit whose message records the fuel pins' runs (`frankensim run`, and each pin's own test, passing). */
-const PIN_COMMIT = "9a386f21e9";
-/** The commit whose message records the rotor's own test passing on its committed file, with its numbers. */
-const ROTOR_COMMIT = "e8b339597d";
-/** Whether HEAD has this commit (a tile that quotes a newer commit falls back to its file while building an older HEAD). */
-const reached = (sha: string) => Bun.spawnSync(["git", "-C", fsimDir, "merge-base", "--is-ancestor", sha, "HEAD"], { stdout: "pipe", stderr: "pipe" }).exitCode === 0;
-/**
- * A result a commit's message records from running a gallery device's committed file, with that commit as the gallery's
- * disclosure names it (as `commitLine`, defined further down, would). Read only while the device's file, its own test
- * and the card packs it runs on (`packs`, globs in examples/assemblies/packs/) are what that commit ran: an edit to any
- * of them since stops the build, rather than show an old number.
- */
-const recorded = (sha: string, id: string, packs: string[], re: RegExp, what: string) => {
-  const paths = [`examples/assemblies/${id}.fsim`, `crates/fs-runtime/tests/${id}.rs`, ...packs.map((p) => `:(glob)examples/assemblies/packs/${p}`)];
-  const changed = git("diff", "--name-only", sha, "HEAD", "--", ...paths).trim();
-  if (changed) throw Error(`${changed.split("\n").join(", ")} changed since commit ${sha}, whose message the ${id} tile quotes: find its new result`);
-  return { m: find(git("show", "-s", "--format=%B", sha), re, `commit ${sha}: ${what}`), line: git("show", "-s", "--format=%h %cs %s", sha).trim() };
-};
-const PIN_PACKS = ["uo2-*", "point-reactor-*", "pwr-uo2-*"];
 const galleryReadme = show("examples/assemblies/README.md");
 const readmeRow = (file: string) => find(galleryReadme, new RegExp("^\\| `" + file.replace(".", "\\.") + "`.*$", "m"), `examples/assemblies/README.md row ${file}`)[0];
 
-/** Where a gallery tile's number comes from: a recorded run, a test's assertion, or the file itself. */
-export type Origin = "receipt" | "commit" | "readme" | "test" | "file";
+/**
+ * Where a gallery tile's number comes from: a recorded run, a test's assertion, the file itself, or a run of the file by
+ * FrankenSim's runtime when this site was built ("engine", src/aeronuc.ts).
+ */
+export type Origin = "receipt" | "commit" | "readme" | "test" | "file" | "engine";
 export interface Result {
   /** The number, as the page prints it. */
   value: string;
@@ -421,19 +425,6 @@ const sci = (x: number, digits = 1) => {
   return `${m}×10^${Number(p)}`.replace("^-", "^−");
 };
 const fx = (x: number, d: number) => x.toFixed(d);
-/**
- * A gallery device's own test in fs-runtime, checked to run the committed file: it names the file, reads it from the
- * repository, and is registered with Cargo (so `cargo test` with its features runs it).
- */
-const ownTest = (id: string) => {
-  const path = `crates/fs-runtime/tests/${id}.rs`;
-  if (!tracked(path).length) throw Error(`${path} is gone; the gallery tile for ${id} quotes it`);
-  const test = show(path);
-  if (!test.includes(`const FSIM_REL: &str = "examples/assemblies/${id}.fsim";`) || !test.includes("root.join(FSIM_REL)")) throw Error(`${path} no longer runs examples/assemblies/${id}.fsim`);
-  if (!new RegExp(`\\[\\[test\\]\\]\\s*name = "${id}"`).test(show("crates/fs-runtime/Cargo.toml"))) throw Error(`fs-runtime's Cargo.toml no longer registers the test ${id}`);
-  return test;
-};
-
 /** The rubber's time-temperature shift factor in each of the two mounts' runs (one receipt entry holds both). */
 const rubberShift = (): [number, number] => {
   const errs = R.rubber_mount_creep?.errors as Record<string, Record<string, number>> | undefined;
@@ -573,57 +564,28 @@ const RESULTS: Record<string, () => Result> = {
     find(show("crates/fs-fsim/src/codec.rs"), /expect\("double_pendulum\.fsim admits"\)/, "fs-fsim's admission of the pendulum's file");
     return { value: "0 bits", label: "apart after a snapshot and resume", note: `joint angles and speeds, ${m[2]} steps on from a seal at step ${m[1]}`, origin: "test", run: "twin" };
   },
-  // The aerodynamics and nuclear devices. The fuel pins' numbers are the ones commit 9a386f21e9's message records from
-  // running their committed files (with `frankensim run`, and with each one's own test in fs-runtime, which reads the
-  // file and passed), read only while the files, the tests and the cards they used are unchanged since; the rotor's,
-  // likewise, from ROTOR_COMMIT's record of its own test. The glider has a test of its own that runs its file, but no
-  // run has recorded a result yet (nor had the rotor's before ROTOR_COMMIT): such a tile gives what the file declares,
-  // and the gallery counts the device as not yet run.
-  fuel_pin_reactivity_step: () => {
-    const file = show("examples/assemblies/fuel_pin_reactivity_step.fsim");
-    ownTest("fuel_pin_reactivity_step");
-    const { m: run, line } = recorded(PIN_COMMIT, "fuel_pin_reactivity_step", PIN_PACKS, /`frankensim run`\+`explain` \(`n=(\d+), peak=([\d.]+) K, final=([\d.]+) K, rel_res=([\d.e-]+)`\)/, "the fuel pin's recorded run");
-    // The step as the file writes it: ρ in units of β (its comment), and the source's value, which must be that much.
-    const step = find(file, /; \+([\d.]+) beta step insertion at [\d.]+ s \(beta = ([\d.]+) -> \+([\d.]+)\)\.\n\s*\(source "reactivity_step"[^\n]*\n\s*:history \(step :t [\d.]+s :before 0 :after ([\d.]+)\)\)/, "the fuel pin's reactivity step");
-    if (Math.abs(Number(step[1]) * Number(step[2]) - Number(step[4])) > 1e-12 || step[3] !== step[4]) throw Error("fuel_pin_reactivity_step.fsim's step is no longer the fraction of β its comment says");
-    const scram = find(file, /\(source "reactivity_scram" [^\n]*\n\s*:history \(step :t ([\d.]+)s /, "the fuel pin's scram")[1]!;
-    if (!/No equilibrium power or temperature is stated\./.test(file)) throw Error("fuel_pin_reactivity_step.fsim no longer says it states no equilibrium; its tile says so");
-    // The run the message records is this file's: its sample count is the file's horizon times its sample rate, plus one.
-    const plan = find(file, /\(time-plan :horizon ([\d.]+)s :dt [\d.]+s :sample-rate ([\d.]+)Hz\)/, "the fuel pin's time plan");
-    if (Number(run[1]) !== Math.round(Number(plan[1]) * Number(plan[2])) + 1) throw Error(`commit ${PIN_COMMIT}'s run of ${run[1]} samples is not fuel_pin_reactivity_step.fsim's`);
-    return { value: `${fx(Number(run[2]), 2)} K`, label: "peak fuel temperature", note: `a +${step[1]}β step, then a scram at ${scram} s; ${fx(Number(run[3]), 2)} K at the end`, origin: "commit", commit: line };
-  },
-  fuel_pin_fe_centreline: () => {
-    const test = ownTest("fuel_pin_fe_centreline");
-    // The convergence test runs the committed file with a constant conductivity (and no feedback), refining its mesh.
-    find(test, /let base_src = fs::read_to_string\(root\.join\(FSIM_REL\)\)/, "the fuel pin's convergence runs, from its file");
-    const { m, line } = recorded(PIN_COMMIT, "fuel_pin_fe_centreline", PIN_PACKS, /--test fuel_pin_fe_centreline` -> \d+ passed; 0 failed \([^)]*`nr=\[(\d+),(\d+),(\d+)\]`, `rel_c=\[[^\]]*\]`, `observed_order=\[([\d.]+), ([\d.]+)\]`/, "the 3-D fuel pin's convergence");
-    return { value: fx(Number(m[5]), 3), label: "observed order, centre rise vs q′/(4πk)", note: `constant k, the mesh refined ${[m[1], m[2], m[3]].join(" → ")} rings`, origin: "commit", commit: line };
-  },
+  // The aerodynamics, nuclear and gear devices: run when this site is built by FrankenSim's own browser runtime, from
+  // their committed files, and each held there to its closed form (src/aeronuc.ts, which stops the build if one strays).
+  // A tile gives what emerged.
   glider_phugoid: () => {
-    const file = show("examples/assemblies/glider_phugoid.fsim");
-    ownTest("glider_phugoid");
-    if (!/No trim speed, glide angle, or phugoid period is stated\./.test(file)) throw Error("glider_phugoid.fsim no longer says it states no trim speed or phugoid period; its tile says so");
-    const span = find(file, /\(part "wing" :kind shell\s*:geometry \(planform :span ([\d.]+)m/, "the glider's wing")[1]!;
-    const launch = find(file, /:linear-velocity \(([\d.]+)m\/s 0m\/s 0m\/s\)/, "the glider's launch")[1]!;
-    const section = find(file, /:section "airfoil-naca(\d{4})-/, "the glider's section")[1]!;
-    return { value: `${span} m`, label: `balsa span, NACA ${section} wing and tail`, note: `launched at ${Number(launch)} m/s; its trim, glide and phugoid are left to emerge`, origin: "file", run: "none" };
+    const g = aeronuc().glider;
+    return { value: `${fx(g.period, 2)} s`, label: "phugoid period, in free flight", note: `Lanchester's π√2·V/g: ${fx(g.lanchester, 2)} s at its own ${fx(g.vTrim, 1)} m/s`, origin: "engine" };
   },
   rotor_spinup_bearing: () => {
-    const file = show("examples/assemblies/rotor_spinup_bearing.fsim");
-    ownTest("rotor_spinup_bearing");
-    const blades = find(file, /:blades (\d+)/, "the rotor's blades")[1]!;
-    const section = find(file, /:section "airfoil-naca(\d{4})-/, "the rotor's section")[1]!;
-    const torque = find(file, /\(source "drive" :part "rotor" :port "rotation" :history \(constant ([\d.]+)N\*m\)\)/, "the rotor's drive")[1]!;
-    if (!/:kind shear-film/.test(file)) throw Error("rotor_spinup_bearing.fsim no longer runs on an oil-film bearing; its tile says it does");
-    if (!/no speed, thrust, or temperature\s*;\s*rise is prescribed/.test(file)) throw Error("rotor_spinup_bearing.fsim no longer says it prescribes no speed, thrust or temperature rise; its tile says so");
-    // From ROTOR_COMMIT on, its own test's passing run is recorded: the speed the drive, the blades' drag and the oil's
-    // shear settle on, against Petroff's bearing torque with the rotor's (the closed-form balance), and the thrust.
-    if (reached(ROTOR_COMMIT)) {
-      const { m, line } = recorded(ROTOR_COMMIT, "rotor_spinup_bearing", ["basswood-*", "airfoil-naca0012-*", "aluminum-pure-*", "shell-heat-transfer-oil-*"], /--test rotor_spinup_bearing\s+-> (\d+)\/\1 PASS \([^)]*\): omega_f=([\d.]+) rad\/s \(Petroff\*M\(0\.5\)\s+err=([\d.e-]+),[\s\S]*?T_f=([\d.]+) K \(\+([\d.]+) K,[\s\S]*?thrust_f=([\d.]+) N/, "the rotor's recorded test");
-      return { value: `${fx(Number(m[2]), 1)} rad/s`, label: `steady spin under a ${Number(torque)} N·m drive`, note: `${fx(Number(m[3]) * 100, 2)}% off its closed-form balance; ${fx(Number(m[6]), 2)} N of thrust`, origin: "commit", commit: line };
-    }
-    return { value: `${blades} blades`, label: `NACA ${section} rotor on an oil-film bearing`, note: `driven by ${Number(torque)} N·m; its speed, thrust and heat are left to emerge`, origin: "file", run: "none" };
+    const r = aeronuc().rotor;
+    return { value: `${fx(r.spin, 1)} rad/s`, label: `steady spin under a ${r.Q} N·m drive`, note: `${fx(r.spinErr * 100, 2)}% off its closed-form balance; ${fx(r.thrust, 2)} N of thrust`, origin: "engine" };
+  },
+  fuel_pin_reactivity_step: () => {
+    const p = aeronuc().pin;
+    return { value: `${fx(p.peak, 2)} K`, label: "peak fuel temperature", note: `a prompt jump of ×${fx(p.jump, 3)} (β/(β−ρ): ×${fx(p.jumpLaw, 3)}); ${fx(p.final, 2)} K after the scram`, origin: "engine" };
+  },
+  fuel_pin_fe_centreline: () => {
+    const f = aeronuc().fe;
+    return { value: `${fx(f.rise, 1)} K`, label: "mean rise above the pin's surface", note: `q′/(8πk) with the card's k(T): ${fx(f.law, 1)} K`, origin: "engine" };
+  },
+  involute_gear_pair: () => {
+    const g = aeronuc().gears;
+    return { value: sci(g.drift), label: "relative change in the gear-ratio momentum", note: `(z₂/z₁)·I₁ω₁ − I₂ω₂, over ${g.steps} steps of ringing teeth`, origin: "engine" };
   },
   turek_hron_fsi: () => {
     const m = find(readmeRow("turek_hron_fsi.fsim"), /flag tip deflection \(`([\d.e-]+) m` vs centered symmetry ablation `([\d.e-]+) m`\)/, "Turek-Hron deflection");
@@ -667,6 +629,7 @@ const TITLES: Record<string, string> = {
   rotor_spinup_bearing: "Rotor on an oil bearing",
   fuel_pin_reactivity_step: "Fuel pin, step and scram",
   fuel_pin_fe_centreline: "Fuel pin in 3-D",
+  involute_gear_pair: "Spur gear pair",
 };
 const PHYSICS = ["mechanics", "thermal", "fluid", "electromagnetics", "acoustics"] as const;
 export type Physics = (typeof PHYSICS)[number];
@@ -1018,7 +981,16 @@ export const drills = (() => {
   return out;
 })();
 /** Drills the script holds that the retained receipt does not record yet. */
-export const drillsSinceReceipt = scriptDrills.length - drills.length;
+export const drillsSinceReceipt = (() => {
+  // The page says each was added since the receipt was retained: none may be in the script as of the receipt's commit.
+  const extra = scriptDrills.filter((d) => !drills.some((x) => x.tag === d.tag));
+  if (!extra.length) return 0;
+  const retained = git("log", "-1", "--format=%H", REV, "--", RECEIPT_FILE).trim();
+  const then = git("show", `${retained}:scripts/e2e/assemblies.sh`);
+  const old = extra.filter((d) => new RegExp(`^expect_refusal ${d.tag} `, "m").test(then));
+  if (old.length) throw Error(`scripts/e2e/assemblies.sh already held the refusal drills ${old.map((d) => d.tag).join(", ")} when ${RECEIPT_FILE} was retained (${retained.slice(0, 10)}), which does not record them: the page says each was added since`);
+  return extra.length;
+})();
 /** The NIST board's requirement at three limits, as the gallery run drills it: pass, fail and "won't say yet". */
 export const verdictDrill = (() => {
   const slab = show("examples/assemblies/srm1453_slab.fsim");
@@ -1111,8 +1083,8 @@ export const edges = (() => {
 /** `#[test]` functions per crate, at HEAD. */
 export const crateTests = cached("crate-tests", () => {
   const per: Record<string, number> = {};
-  for (const l of git("grep", "-P", "-c", "^\\s*#\\[test\\]", "HEAD", "--", "crates").split("\n").filter(Boolean)) {
-    const path = l.slice("HEAD:".length, l.lastIndexOf(":"));
+  for (const l of git("grep", "-P", "-c", "^\\s*#\\[test\\]", REV, "--", "crates").split("\n").filter(Boolean)) {
+    const path = l.slice(REV.length + 1, l.lastIndexOf(":"));
     const dir = path.split("/").slice(0, 2).join("/");
     per[dir] = (per[dir] ?? 0) + Number(l.slice(l.lastIndexOf(":") + 1));
   }
@@ -1129,7 +1101,7 @@ export const activity = (() => {
   const start = day(history.since);
   const weeks = Math.floor((day(head.date) - start) / 7) + 1;
   const commits = Array<number>(weeks).fill(0);
-  for (const d of git("log", "--format=%cs", "HEAD").split("\n").filter(Boolean)) {
+  for (const d of git("log", "--format=%cs", REV).split("\n").filter(Boolean)) {
     const w = Math.floor((day(d) - start) / 7);
     if (w >= 0 && w < weeks) commits[w]!++;
   }
