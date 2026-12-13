@@ -1,0 +1,22 @@
+{
+ "bits": "5f16bc2316",
+ "computed": "0da8039ea9",
+ "describe": "2b80cf4a55",
+ "docs": "d912cd6f67",
+ "docs-assembly-reference": "86fa1a8ff2",
+ "docs-capabilities": "ffe7ce553d",
+ "docs-crates": "8f561d5304",
+ "docs-emergence-checklist": "1ac21c6633",
+ "docs-getting-started": "d7bb6123af",
+ "docs-glossary": "aaa761ce42",
+ "docs-writing-a-component": "936efc1ae0",
+ "home": "642874609a",
+ "icon.svg": "4bf07422b761f078",
+ "kernel": "5e725c292d",
+ "physics": "0bb89bb3aa",
+ "rust": "705acc55b0",
+ "search": "186797d911",
+ "shared": "e759910313",
+ "validated": "cdaedb1b3c",
+ "world": "244fa1fc04"
+}
