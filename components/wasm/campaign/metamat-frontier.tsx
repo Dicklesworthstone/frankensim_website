@@ -106,7 +106,10 @@ export default function MetamatFrontier() {
         const raw = await call<Float64Array>("metamatcert", n, points, rmax);
         const ms = performance.now() - t0;
         if (tokenRef.current !== token) return;
-        const P = Math.round(raw[0]);
+        const P = raw[0];
+        if (P !== points || raw.length !== 7 + 6 * P || !raw.every(Number.isFinite)) {
+          throw new Error("The solver returned an incomplete or invalid frontier.");
+        }
         const cSolid = raw[1];
         const allStable = raw[2] > 0.5;
         const allAdmissible = raw[3] > 0.5;
@@ -128,7 +131,12 @@ export default function MetamatFrontier() {
         pointerSelRef.current = -1;
         setData({ pts, cSolid, allStable, allAdmissible, monotone, solidOptimal, colorVerified, ms });
       } catch (e) {
-        if (tokenRef.current === token) setError(e instanceof Error ? e.message : String(e));
+        if (tokenRef.current !== token) return;
+        setData(null);
+        setError(e instanceof Error ? e.message : String(e));
+        for (const canvas of [frontRef.current, cellRef.current]) {
+          if (canvas) canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+        }
       } finally {
         if (tokenRef.current === token) setComputing(false);
       }
@@ -230,7 +238,7 @@ export default function MetamatFrontier() {
 
       // progressive frontier polyline (solid → porous)
       const prog = reveal * (d.pts.length - 1);
-      const kFull = Math.floor(prog + 1e-6);
+      const kFull = Math.floor(prog);
       ctx.beginPath();
       for (let i = 0; i <= Math.min(kFull, d.pts.length - 1); i++) {
         const px = X(d.pts[i].density);
@@ -488,6 +496,7 @@ export default function MetamatFrontier() {
       revealStartRef.current = performance.now();
       revealRef.current = 0;
     } else {
+      revealStartRef.current = null;
       revealRef.current = 1;
     }
   }, [data]);
@@ -509,7 +518,9 @@ export default function MetamatFrontier() {
         return;
       }
       if (revealStartRef.current !== null) {
-        const t = Math.min((now - revealStartRef.current) / DUR, 1);
+        // The frame timestamp can precede performance.now() in the data effect.
+        // Negative progress would interpolate from point -1 on the first frame.
+        const t = Math.max(0, Math.min((now - revealStartRef.current) / DUR, 1));
         revealRef.current = 1 - Math.pow(1 - t, 3);
         if (t >= 1) revealStartRef.current = null;
       } else {
@@ -560,7 +571,7 @@ export default function MetamatFrontier() {
             className="pointer-events-none absolute left-3 top-3 w-fit rounded-md border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest backdrop-blur-sm"
             style={{ borderColor: `${EMERALD}55`, background: `${BG}bb`, color: EMERALD }}
           >
-            certified frontier
+            {data?.colorVerified ? "certified frontier" : "frontier"}
           </span>
           {!ready && <BootOverlay />}
         </div>
