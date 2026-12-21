@@ -245,7 +245,7 @@ export function hero() {
 <div class="hero-copy"><p class="pill"><span class="joint on" aria-hidden="true"></span>Universal physics simulation<i></i><span class="pill-mid">one Rust repository</span><i></i><a href="${repo}">GitHub</a></p>
 <h1 class="d1" id="hero-title"><span class="h1a">One simulator</span> <span class="h1b">${title("«for all of physics.»")}</span></h1>
 <p class="lede">${escape(COUPLED_LIST)} share one geometry layer, one materials database, one solver stack and one energy-conserving contract, so coupling them takes no new code.</p>
-<div class="cta"><a class="btn go" href="#physics">Every physics${icon("down")}</a><a class="btn" href="#kernel">How it couples${icon("right")}</a><a class="btn ghost" href="${repo}">GitHub${icon("out")}</a></div></div>
+<div class="cta"><a class="btn go" href="#physics">Every physics${icon("down")}</a><a class="btn" href="#kernel">How it couples${icon("right")}</a><a class="btn" href="#studios">Play an instrument${icon("play")}</a></div></div>
 <div class="hero-art"><div class="wh-plot" tabindex="0" role="group" aria-label="The domain wheel. Arrow keys step through the domains and the pairs they couple; the readout says what each is." aria-describedby="wh-ro">${svg}</div></div>
 <div class="wh-ro" id="wh-ro" aria-live="polite"><p class="wh-k"><i data-kc="c" style="--c:${s.c}"></i>${field("k", "span", "")}</p><p class="wh-name" data-fit="${escape(longestName)}"><span data-k="name">${escape(s.name)}</span></p><p class="wh-n">${field("n", "b", "")}${field("unit", "span", "")}</p><p class="wh-d" data-fit="${escape(longestD)}"><span data-k="d">${escape(s.d)}</span></p></div>
 <ul class="edge" aria-label="FrankenSim in five numbers">${proofs()

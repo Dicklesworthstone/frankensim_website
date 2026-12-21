@@ -21,6 +21,7 @@ import { DESCRIPTION, host, origin, shell, type Shell } from "./layout";
 import { engineFiles, engineManifest, engineRecord } from "./live";
 import { sharedData } from "./parts";
 import { gcss } from "./physics";
+import { STUDIOS } from "./studios";
 import { mining, robotics } from "./world";
 
 const root = resolve(import.meta.dir, "..");
@@ -261,7 +262,7 @@ for (const [pkg, name] of [
 ] as const) {
   emit(`fonts/${name}-license.txt`, readFileSync(join(root, "node_modules", pkg, "LICENSE")));
 }
-emit("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/docs/", ...docPages.map((d) => d.url), "/beads/", ...["chronometer", "turbine", "kitchen-lab", "music", "instrument-tests", "music-plan"].map((p) => `/${p}/`)].map((p) => `<url><loc>${origin}${p}</loc></url>`).join("")}</urlset>`);
+emit("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", "/docs/", ...docPages.map((d) => d.url), "/beads/", ...["chronometer", "turbine", "kitchen-lab", "music", "instrument-tests", "music-plan", ...STUDIOS.map((s) => s.id)].map((p) => `/${p}/`)].map((p) => `<url><loc>${origin}${p}</loc></url>`).join("")}</urlset>`);
 emit("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
 // The two engine modules (src/live.ts `engineRecord`): the one published under /engine/, and the build-only one.
 emit("build.json", JSON.stringify({ frankensim: head, built: new Date().toISOString().slice(0, 10), crates: workspace.crates, gallery: gallery.length, engine: engineRecord }, null, 2));

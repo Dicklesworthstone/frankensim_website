@@ -7,7 +7,9 @@ import { capabilities, fins, LEVEL_NAMES, maturity } from "../data";
 import { escape } from "../layout";
 import { chapterClose, chapterOpen, copy, figure, grouped, icon, pct, powers, section, share, type Chapter } from "../parts";
 import { jazz, KITCHEN_GRADES, mining, ownApps, projects, robotics, TAKES, takeCounts, WIRING, wiringCounts, type Project, type Take, type Wiring } from "../world";
+import { STUDIOS } from "../studios";
 import { machineSites, renderMachines } from "./machines";
+import { renderStudios } from "./studios";
 
 /** "4 link its crates", "1 pins a commit": a group's count and what its projects do, agreeing in number. */
 const PHRASE: Record<Wiring, [one: string, many: string]> = {
@@ -371,9 +373,10 @@ export const world: Chapter = {
   short: "Built on it",
   colour: "#a3e635",
   title: `Built on it: *machines and ${spell(n)} projects*.`,
-  thesis: `The proof of a universal engine is what gets built on it: ${machineSites.count} live sites that each couple several kinds of physics, and robots, mines, refineries, railroads, chemistry and a concert grand built on FrankenSim's physics, math and evidence.`,
+  thesis: `The proof of a universal engine is what gets built on it: ${machineSites.count} live sites that each couple several kinds of physics, ${spell(STUDIOS.length)} instruments you can play, and robots, mines, refineries, railroads, chemistry and a concert grand built on FrankenSim's physics, math and evidence.`,
   sections: [
     ["machines", "Live sites", `${machineSites.count}`, `${machineSites.wasm} step FrankenSim's own Rust in your browser`],
+    ["studios", "Instruments to play", `${STUDIOS.length}`, "Each with a performance to follow in 3D"],
     ["constellation", "Projects built on it", `${n}`, `${wired("link")} · ${wired("copy")} · ${wired("pin")}`],
     ["featured", "A humanoid, bit for bit", `${robotics.ulp} ULP`, `${grouped(robotics.steps)} steps of a ${robotics.actuators}-actuator G1, against FrankenSim's own fingerprint`],
   ],
@@ -384,6 +387,7 @@ export function renderWorld() {
   return (
     chapterOpen(world) +
     renderMachines() +
+    renderStudios() +
     section({
       id: "constellation",
       eyebrow: "Who builds on it",

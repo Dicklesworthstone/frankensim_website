@@ -1,0 +1,27 @@
+import { poster } from "../assets";
+import { escape } from "../layout";
+import { icon, section } from "../parts";
+import { STUDIOS, type Studio } from "../studios";
+
+// The first card is as wide as the page below 1100 px, and the first two share a row above that (styles/studios.css).
+const SIZES = ["(min-width: 1100px) 46vw, 92vw", "46vw", "(min-width: 1100px) 30vw, 46vw"];
+
+const card = (s: Studio, i: number) => {
+  const { sm, lg, alt } = poster(s.id);
+  if (!alt) throw Error(`The picture of ${s.id} carries no alt text: run \`bun run posters ${s.id}\``);
+  const play = `<a class="studio-play" href="${s.play ?? `/${s.id}/`}" aria-label="Play it yourself: ${escape(s.name)}">${icon("play")}Play it yourself</a>`;
+  return `<li class="studio" style="--mc:${s.accent}"><div class="studio-pic"><img src="${sm.url}" srcset="${sm.url} ${sm.width}w, ${lg.url} ${lg.width}w" sizes="${SIZES[Math.min(i, 2)]}" width="${sm.width}" height="${sm.height}" alt="${escape(alt)}" loading="lazy" decoding="async"></div>
+<div class="studio-body"><h4 class="studio-name"><a href="/${s.id}/">${escape(s.name)}</a></h4><p class="studio-piece">${escape(s.piece)}</p><p class="studio-line">${escape(s.line)}</p>${play}</div></li>`;
+};
+
+/** Chapter 08's second section: the instruments, each on a site of its own. */
+export const renderStudios = () =>
+  section({
+    id: "studios",
+    eyebrow: "The instruments",
+    title: "Eleven instruments, *played by physics*.",
+    // FrankenSim's rule for demos: say where the behaviour comes from.
+    kicker: "FrankenSim computed each performance offline from the instrument's own physics: strings, reeds, air and wood. Then play it yourself with touch, your keyboard or MIDI, while the physics runs in your browser.",
+    body: `<ul class="studios">${STUDIOS.map(card).join("")}</ul>`,
+  });
+if (STUDIOS.length !== 11) throw Error(`The studios' title says eleven; src/studios.ts lists ${STUDIOS.length}`);

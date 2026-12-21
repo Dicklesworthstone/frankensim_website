@@ -296,6 +296,8 @@ const KEPT_ANCHORS = [
   "physics", "domains", "shared", "brake", "substrate", "kernel", "contract", "compose", "coupling",
   // Their figures, which links may point at as well.
   "fig-domains", "fig-brake", "fig-substrate", "fig-kernel", "fig-ratchet", "fig-coupling",
+  // The instruments (/instruments lands here).
+  "studios",
 ];
 for (const id of KEPT_ANCHORS) assert(pages.get("/")!.ids.has(id), `The home page lost #${id}, an address links may point at`);
 

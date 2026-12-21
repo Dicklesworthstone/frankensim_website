@@ -73,9 +73,11 @@ Chapter 08 ("Built on it") also reads FrankenSim's own `data/kitchens/grades/*/r
 
 Results the receipt does not record are labelled on their tile by origin (README, commit), and the figure's "How we measured" names the file or commit. Each capability's plain-words scope is written in `src/boundaries.ts` against a fingerprint of the registry's note; when the note changes, the build stops until the scope is read again.
 
-## The machines and the listening pairs
+## The machines, the instruments and the listening pairs
 
-`media/posters/` holds one picture per live sub-site, each cut from that app's own image. `bun run posters` (`src/posters.ts`) makes them and records in `media/posters/posters.json` where each came from, its SHA-256 and the crop. It needs network access, Chrome, ImageMagick and `cwebp`; the build only copies its output. `bun src/icons.ts` draws `static/favicon.ico` and `static/apple-touch-icon.png` from `static/icon.svg`.
+`src/studios.ts` lists the instrument studios, each a site of its own at `frankensim.org/<id>/`. Chapter 08's cards (`#studios`), the footer, the sitemap and `worker.js` all read that list. To add an instrument once its page is public: add its row there, run `bun src/posters.ts <id>`, and write the new count in `src/chapters/studios.ts`, whose title spells it (the build stops when the two disagree).
+
+`media/posters/` holds one picture per live sub-site, each cut from that app's own image, and one per instrument: its page's share card, whole, with that page's own alt text. `bun run posters` (`src/posters.ts`) makes them and records in `media/posters/posters.json` where each came from, its SHA-256 and the crop. It needs network access, Chrome, ImageMagick and `cwebp`; the build only copies its output. `bun src/icons.ts` draws `static/favicon.ico` and `static/apple-touch-icon.png` from `static/icon.svg`.
 
 `media/clips/` holds chapter 06's listening pairs: for three notes never used for tuning, FrankenSim's offline render, the real recording it is graded against, and the /instrument-tests/ app's spectrogram of each. `bun run clips` (`src/clips.ts`) copies them from that app's built data in the FrankenSim checkout (`apps/instrument-explorer/dist-cf/instrument-tests/data`; the checkout does not commit audio), after checking that each render is the one the committed grade ledger graded, and records each file's source path and SHA-256 in `media/clips/clips.json`. The build checks every file against that record and only copies.
 
@@ -85,8 +87,9 @@ Results the receipt does not record are labelled on their tile by origin (README
 | --- | --- |
 | `src/home.ts`, `src/hero.ts` | The chapter order; the hero: the thesis, the domain wheel, five numbers and the usual way beside FrankenSim's |
 | `src/physics.ts` | The breadth and the architecture: Components and domains, the gallery's domains and pairs, the substrate, the contract, the ratchet, the brake and its runs, the registry |
-| `src/chapters/` | One file per chapter: `physics` (01), `shared` (02), `kernel` (03), `describe` (04), `computed` (05), `validated` (06, with `instruments`), `bits` (07, with `evidence`), `world` (08, with `machines`), `rust` (09); `frame.ts` holds the close and its verified commands |
+| `src/chapters/` | One file per chapter: `physics` (01), `shared` (02), `kernel` (03), `describe` (04), `computed` (05), `validated` (06, with `instruments`), `bits` (07, with `evidence`), `world` (08, with `machines` and `studios`), `rust` (09); `frame.ts` holds the close and its verified commands |
 | `src/world.ts` | Chapter 08's numbers: the scan of the projects that build on FrankenSim, the three featured projects' results and pictures, FrankenSim's own applications |
+| `src/studios.ts` | The instrument studios: address, piece, what the page shows, where to play |
 | `src/figures/` | Scripts for the figures that respond to the reader, mounted when they come near (`src/client/home.ts`); `_grid.ts` and `_tabs.ts` are shared by several |
 | `src/styles/` | One stylesheet per chapter, appended to `static/home.css` at build time |
 | `src/docs.ts`, `static/docs.css`, `static/docs.js` | The docs pages, the docs index and `/search/`; the reader's styles; search (Pagefind), copy buttons and the contents rail |
@@ -133,7 +136,9 @@ Published under `/engine/`: `fs_runtime_wasm_bg.<hash>.wasm`, the shipped module
 | `/getting-started` | 301 to `/docs/getting-started/` |
 | `/glossary` | 301 to `/docs/glossary/` |
 | `/kitchen`, `/kitchen-tests` | 302 to `/kitchen-lab/` |
-| `/chronometer?…` and the six other sub-site paths with a query | 301 to `/<path>/?…` |
+| `/instruments` | 302 to `/#studios` |
+| `/guitar`, `/whistle` | 302 to `/classical-guitar/`, `/tin-whistle/` |
+| `/chronometer?…`, the six other sub-site paths and the instruments' with a query | 301 to `/<path>/?…` |
 | `/beads`, `/beads/issues`, `/beads/insights` | the issue viewer's page |
 | `/opengraph-image`, `/twitter-image`, `/icon`, `/beads/graph/*-image` | served as `image/png`: the home page's cards (1200 × 630 and 1200 × 600) and the mark at 32 px, as PNGs; the issue graph's old cards |
 | `*.wasm` | served as `application/wasm` |

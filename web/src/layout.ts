@@ -2,6 +2,7 @@ import { head, history, published, workspace } from "./data";
 import { CUTS } from "./fonts";
 import { icon } from "./parts";
 import { coupledWords } from "./physics";
+import { STUDIOS } from "./studios";
 
 export const origin = "https://frankensim.org";
 /** Where this build is served. Link previews are fetched from here; the canonical address is always `origin`. */
@@ -119,6 +120,7 @@ const columns = (): [heading: string, links: [label: string, href: string][]][] 
       ["Music plan", "/music-plan/"],
     ],
   ],
+  ["The instruments", STUDIOS.map((s) => [s.name, `/${s.id}/`])],
   [
     "The engine",
     [

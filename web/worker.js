@@ -7,8 +7,10 @@
 //    (/kernel) with the chapter's share page (/kernel/);
 // 4. gives files without an extension (the share images) and the WebAssembly their types, and sets cache lifetimes.
 
-/** The seven sub-sites, each served by its own Worker. */
-export const SUBSITES = ["chronometer", "turbine", "kitchen-lab", "instrument-tests", "music", "music-plan", "wright-flyer"];
+import { STUDIOS } from "./src/studios.ts";
+
+/** The sub-sites, each served by its own Worker: the machines, and the instrument studios (src/studios.ts). */
+export const SUBSITES = ["chronometer", "turbine", "kitchen-lab", "instrument-tests", "music", "music-plan", "wright-flyer", ...STUDIOS.map((s) => s.id)];
 
 /**
  * The home page's chapters, each with its own address to share (/<id>/, written by the build: the home page with the
@@ -17,7 +19,10 @@ export const SUBSITES = ["chronometer", "turbine", "kitchen-lab", "instrument-te
  */
 export const CHAPTERS = ["physics", "shared", "kernel", "describe", "computed", "validated", "bits", "world", "rust"];
 
-/** The old site's pages, and where each now lives. `permanent` ones are 301; the rest may move again (302). */
+/**
+ * The old site's pages, and where each now lives, and the names a visitor would guess for an instrument.
+ * `permanent` ones are 301; the rest may move again (302).
+ */
 export const MOVED = {
   "/architecture": ["/#shared", true],
   "/epistemics": ["/#evidence", true],
@@ -29,6 +34,9 @@ export const MOVED = {
   "/glossary": ["/docs/glossary/", true],
   "/kitchen": ["/kitchen-lab/", false],
   "/kitchen-tests": ["/kitchen-lab/", false],
+  "/instruments": ["/#studios", false],
+  "/guitar": ["/classical-guitar/", false],
+  "/whistle": ["/tin-whistle/", false],
 };
 
 /** The engine's files that have a brotli copy beside them (`<name>.br`): the module and the device files. */

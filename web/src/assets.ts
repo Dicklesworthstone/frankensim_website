@@ -17,6 +17,7 @@ interface PosterFile {
 }
 interface PosterEntry {
   from: string;
+  alt?: string;
   sha256: string;
   files: { lg: PosterFile; "-sm": PosterFile };
 }
@@ -33,6 +34,8 @@ export interface Poster {
   lg: Image;
   sm: Image;
   from: string;
+  /** A whole share card's alt text, in its own page's words. */
+  alt?: string;
 }
 const image = (f: PosterFile): Image => {
   const disk = join(root, "media/posters", f.file);
@@ -46,7 +49,7 @@ const UNSHOWN = new Set(["wright-flyer"]);
 export const posters: Record<string, Poster> = Object.fromEntries(
   Object.entries(ledger)
     .filter(([id]) => !UNSHOWN.has(id))
-    .map(([id, p]) => [id, { lg: image(p.files.lg), sm: image(p.files["-sm"]), from: p.from }]),
+    .map(([id, p]) => [id, { lg: image(p.files.lg), sm: image(p.files["-sm"]), from: p.from, alt: p.alt }]),
 );
 export const poster = (id: string) => {
   const p = posters[id];

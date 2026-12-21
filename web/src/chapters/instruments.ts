@@ -247,6 +247,7 @@ export function renderInstruments() {
       eyebrow: "Hear it",
       title: "Computed, *beside the recording*.",
       kicker: `${clips.length === 3 ? "Three" : clips.length} ways to make a sound: ${KINDS_SHOWN.join(", ").replace(/, ([^,]*)$/, " and $1")}. Each pair is one note the models were never tuned on.`,
+      more: ["Play the instruments", "#studios"],
       body: hearFigure(),
     })
   );

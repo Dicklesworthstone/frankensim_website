@@ -173,5 +173,291 @@
         "bytes": 10050
       }
     }
+  },
+  "violin": {
+    "from": "https://frankensim.org/violin/opengraph-image-97e9db29c1ac.png (fetched 2026-12-21)",
+    "alt": "A bow crosses the amber violin Il Cannone as Bach’s Chaconne in D minor begins. Rings trace simulated sound pressure. A mint line shows bridge velocity at the D string.",
+    "sha256": "97e9db29c1ac4432e60657924e3620a8dab99700ca261429a7ddfc75d1fc7de4",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "violin.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 92388
+      },
+      "-sm": {
+        "file": "violin-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 29636
+      }
+    }
+  },
+  "piano": {
+    "from": "https://frankensim.org/piano/opengraph-image-2b208859e3ea.png (fetched 2026-12-21)",
+    "alt": "A black concert grand with its lid raised. Blue and gold traces show the simulated sound pressure at the rim during the opening G of Chopin’s Piano Sonata No. 3 in B minor, Op. 58.",
+    "sha256": "2b208859e3ea22a74330cf0eed19d777857ca068475ed90f7e9b22aea4f4590d",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "piano.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 50434
+      },
+      "-sm": {
+        "file": "piano-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 16600
+      }
+    }
+  },
+  "cello": {
+    "from": "https://frankensim.org/cello/opengraph-image-7bc6063ec890.png (fetched 2026-12-21)",
+    "alt": "Bach’s Cello Suite No. 4, Prelude, BWV 1010. A bow crosses four strings above a carved maple bridge. Gold and teal lines trace the cello’s simulated sound pressure.",
+    "sha256": "7bc6063ec890bb9b0728ff450ee1c80ae54b5a2e08c6c140165b54d604608d3c",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "cello.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 90440
+      },
+      "-sm": {
+        "file": "cello-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 29082
+      }
+    }
+  },
+  "flute": {
+    "from": "https://frankensim.org/flute/opengraph-image-c3f3798ab47d.png (fetched 2026-12-21)",
+    "alt": "Silver flute keys over teal and amber pressure waves, with the opening notes of Bach’s Allemande and the high C highlighted.",
+    "sha256": "c3f3798ab47de1fd3bd8b8163efa76b7c7aba7ed4080c70238e2eb47a8b3ea75",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "flute.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 146040
+      },
+      "-sm": {
+        "file": "flute-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 40742
+      }
+    }
+  },
+  "oboe": {
+    "from": "https://frankensim.org/oboe/opengraph-image-14f9bdfad04a.png (fetched 2026-12-21)",
+    "alt": "Bach’s Partita in A minor, BWV 1013. A red-bound double reed and silver oboe keys stand out against gold and teal pressure waves. The score highlights the opening E.",
+    "sha256": "14f9bdfad04abd0c4bbca43007c5225769546868f8040cfe911c9c64e26602cc",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "oboe.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 123070
+      },
+      "-sm": {
+        "file": "oboe-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 34790
+      }
+    }
+  },
+  "clarinet": {
+    "from": "https://frankensim.org/clarinet/opengraph-image-12ee5f02b958.png (fetched 2026-12-21)",
+    "alt": "Puccini’s Tosca, E lucevan le stelle. A blackwood clarinet and golden waves above Rome at night, with a waveform from the simulated performance.",
+    "sha256": "12ee5f02b95895e62335a21e1f22e99a6f7dba527337a15364366ec2ebc83dec",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "clarinet.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 155174
+      },
+      "-sm": {
+        "file": "clarinet-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 32132
+      }
+    }
+  },
+  "duduk": {
+    "from": "https://frankensim.org/duduk/duduk.jpg (fetched 2026-12-21)",
+    "alt": "An apricot-wood duduk and its broad cane reed above the score of Only I Will Remain",
+    "sha256": "0202ee16c38ac28bcf653041331f7cacc9e9a88b12af2d7d3d8bc141cf4d9077",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "duduk.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 30128
+      },
+      "-sm": {
+        "file": "duduk-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 11950
+      }
+    }
+  },
+  "tin-whistle": {
+    "from": "https://frankensim.org/tin-whistle/share/opengraph-af7e749ba531aef6.png (fetched 2026-12-21)",
+    "alt": "The Tin Whistle. A brass whistle with an emerald mouthpiece crosses turquoise and gold traces of the air pressure inside its bore.",
+    "sha256": "af7e749ba531aef68a83b6b4457295ea15a0a783c7726a93054bdc2e02730579",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "tin-whistle.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 73528
+      },
+      "-sm": {
+        "file": "tin-whistle-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 22304
+      }
+    }
+  },
+  "organ": {
+    "from": "https://frankensim.org/organ/share/opengraph-image-8665c2bd1686c8e2.png (fetched 2026-12-21)",
+    "alt": "FrankenSim’s pipe organ with polished tin pipes, gilded arches and the three voices of Bach’s BWV 525 drawn as pressure waves.",
+    "sha256": "8665c2bd1686c8e2ed188ed73b340b252e8f33d9d398b229f9cb739740694595",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "organ.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 93406
+      },
+      "-sm": {
+        "file": "organ-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 28932
+      }
+    }
+  },
+  "harpsichord": {
+    "from": "https://frankensim.org/harpsichord/opengraph-image-c9d025bf0c6e.png (fetched 2026-12-21)",
+    "alt": "Scarlatti K. 208 on a green and gold harpsichord with a painted lid, beside the stereo waveforms of the opening A.",
+    "sha256": "c9d025bf0c6ee4ebf194aa0042f8fa9bf4694b6ca41e2fd6dba97121596c9848",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "harpsichord.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 79472
+      },
+      "-sm": {
+        "file": "harpsichord-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 26116
+      }
+    }
+  },
+  "classical-guitar": {
+    "from": "https://frankensim.org/classical-guitar/assets/classical-guitar-v2.jpg (fetched 2026-12-21)",
+    "alt": "The ten-string guitar’s bridge and rosette beside the pressure wave from the opening note of Scarlatti’s K. 146.",
+    "sha256": "89bb0a59ead9d415ab441aaccbd19d64e2873fbab93abe423c5be630b555d3db",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "classical-guitar.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 53934
+      },
+      "-sm": {
+        "file": "classical-guitar-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 16310
+      }
+    }
   }
 }

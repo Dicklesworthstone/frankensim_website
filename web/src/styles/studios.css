@@ -1,0 +1,137 @@
+/* 08 Built on it, the instruments: each studio's own share card, whole. Two wide cards, then nine in threes from
+   1100 px; two columns below that, with the first card across both (eleven cards: no empty cell). */
+.studios {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.studio:first-child {
+  grid-column: 1 / -1;
+}
+@media (min-width: 700px) {
+  .studios {
+    gap: 1.1rem;
+  }
+}
+@media (min-width: 1100px) {
+  .studios {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .studio {
+    grid-column: span 2;
+  }
+  .studio:first-child,
+  .studio:nth-child(2) {
+    grid-column: span 3;
+  }
+}
+.studio {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--mc) 24%, var(--line));
+  border-radius: 1.1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mc) 6%, transparent), transparent 45%), #060d11;
+  transition:
+    border-color 0.3s,
+    transform 0.45s var(--ease);
+}
+.studio:hover {
+  border-color: color-mix(in srgb, var(--mc) 70%, transparent);
+  transform: translateY(-2px);
+}
+.studio-pic {
+  aspect-ratio: 1200 / 630;
+  overflow: hidden;
+  background: #071014;
+}
+.studio-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.studio-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.9rem 1.05rem 1.05rem;
+}
+.studio-name {
+  font-size: clamp(1rem, 1.6vw, 1.25rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #fff;
+}
+/* The whole card opens the instrument; "Play it yourself" stands above that link. */
+.studio-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.studio-name a:focus-visible {
+  outline: none;
+}
+.studio:has(.studio-name a:focus-visible) {
+  outline: 2px solid var(--mc);
+  outline-offset: 3px;
+}
+.studio-piece {
+  margin-top: 0.25rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--mc) 78%, #fff);
+}
+.studio-line {
+  margin: 0.5rem 0 0.9rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.studio-play {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.9rem;
+  margin-top: auto;
+  padding: 0.3rem 0.8rem 0.3rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--mc) 45%, var(--line));
+  border-radius: 99rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
+  color: #fff;
+}
+.studio-play:hover {
+  border-color: var(--mc);
+  background: color-mix(in srgb, var(--mc) 16%, transparent);
+}
+.studio-play svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  color: var(--mc);
+}
+/* On a phone the two-column cards keep the picture, the name and the piece. */
+@media (max-width: 699px) {
+  .studio:not(:first-child) .studio-line {
+    display: none;
+  }
+  .studio:not(:first-child) .studio-body {
+    padding: 0.7rem 0.75rem 0.8rem;
+  }
+  .studio-piece {
+    margin-bottom: 0.6rem;
+    font-size: 0.78rem;
+  }
+  .studio:first-child .studio-piece {
+    margin-bottom: 0;
+  }
+}
