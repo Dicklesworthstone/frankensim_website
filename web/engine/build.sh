@@ -15,7 +15,8 @@
 #                   fs-runtime-wasm turns none of fs-runtime's opt-in owner slices on. The default,
 #                   fs-runtime/aero-slices (flight bodies and rotors), is the page's shipped module
 #                   (engine/dist/): the live rotor needs it. The build-only module (DIST_DIR=engine/dist-build)
-#                   takes fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices for the
+#                   takes fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices,
+#                   fs-runtime/machine-slices for the
 #                   gallery runs (see README.md). FEATURES= builds the crate as it declares itself
 #   ASUPERSYNC_DIR  the asupersync checkout the runtime's path dependency names (default: beside it)
 #   TARGET_DIR      cargo's target directory (default engine/target)

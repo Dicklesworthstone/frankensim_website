@@ -1,4 +1,4 @@
-/* 06 Checked against reality, the instruments: the grade matrix, held out against tuned, and the listening pairs. */
+/* 06 Checked against reality, the instruments: the grade matrix, the notes named held out, and the listening pairs. */
 
 /* ---------- The grade matrix ---------- */
 .gm {
@@ -216,7 +216,7 @@
   background: #23313b;
 }
 
-/* ---------- Held out against tuned ---------- */
+/* ---------- What is recorded of the notes named held out ---------- */
 .ho {
   display: grid;
   gap: 1.6rem;

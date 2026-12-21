@@ -1,5 +1,5 @@
 import { aeronuc } from "../aeronuc";
-import { gallery, galleryCommit, receipt as receiptInfo, receiptNoClaim, residuals, show, type Assembly } from "../data";
+import { gallery, galleryCommit, receipt as receiptInfo, receiptNoClaim, residuals, show, type Assembly, worstResidual } from "../data";
 import { FALL, WAVE } from "../figures/_plot";
 import { SPIN, spinY } from "../figures/_rotor";
 import { highlight } from "../fsim";
@@ -17,7 +17,7 @@ const drumDoms = devices.find((d) => d.id === "drum_strike")!.doms.length;
 /** "a, b and c". */
 const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 /** The devices the gallery section's kicker names in words ("a glider", "fuel pins"), each checked to be in the gallery. */
-for (const id of ["involute_gear_pair", "glider_phugoid", "rotor_spinup_bearing", "fuel_pin_reactivity_step", "fuel_pin_fe_centreline"]) if (!devices.some((d) => d.id === id)) throw Error(`The gallery no longer has ${id}: the gallery section's kicker names it`);
+for (const id of ["involute_gear_pair", "glider_phugoid", "rotor_spinup_bearing", "fuel_pin_reactivity_step", "fuel_pin_fe_centreline", "planar_four_bar_linkage"]) if (!devices.some((d) => d.id === id)) throw Error(`The gallery no longer has ${id}: the gallery section's kicker names it`);
 /** Devices in "a · b · c" form, by their titles (some titles hold a comma or an "and"). */
 const titled = (ds: { title: string }[]) => ds.map((d) => d.title).join(" · ");
 /**
@@ -75,7 +75,7 @@ const sci = (x: number, d = 1) => {
   const [m, p] = x.toExponential(d).split("e") as [string, string];
   return `${m}×10^${Number(p)}`.replace("^-", "^−");
 };
-const worst = residuals[0]!;
+const worst = worstResidual;
 const titleOf = (id: string, key: string) => {
   const t = gallery.find((g) => g.family === id)?.title ?? id;
   const sub = /rubber_(\d+)k\./.exec(key);
@@ -84,7 +84,7 @@ const titleOf = (id: string, key: string) => {
 
 /** The ledger's log axis, joules. */
 const LO = -24;
-const HI = -10;
+const HI = -2;
 
 /* ---------- The opener's picture: the gallery's devices, each striped with the domains it couples ---------- */
 const chip = (g: G) => `<i class="${gclass(g)}"></i>`;
@@ -129,10 +129,10 @@ const signed = (x: number) => sci(x).replace(/^-/, "−");
  * runs, each named with the closed form it was held to, its energy residual and the digest of its run.
  */
 const engineText = (n: number) => {
-  const { engine, glider: g, rotor: r, pin: p, fe: f, gears: q } = aeronuc();
+  const { engine, glider: g, rotor: r, pin: p, fe: f, gears: q, bar: b } = aeronuc();
   const slices = engine.features.map((x) => x.replace(/^fs-runtime\/|-slices$/g, ""));
   const ran = byBreadth.filter((d) => resultOf(d).origin === "engine").map((d) => d.id);
-  const said = [g, r, p, f, q].map((x) => x.id);
+  const said = [g, r, p, f, q, b].map((x) => x.id);
   if (ran.length !== n || [...ran].sort().join() !== [...said, "eddy_current_brake"].sort().join()) throw Error(`The gallery's "run here" tiles (${ran.join(", ")}) are not the ones its method names (src/chapters/computed.ts)`);
   const runs = [
     ["glider", g, ""],
@@ -140,8 +140,9 @@ const engineText = (n: number) => {
     ["fuel pin", p, ` of ${sci(p.banked)} J banked`],
     ["3-D pin", f, ` of ${sci(f.banked)} J banked`],
     ["gears", q, ""],
+    ["four-bar", b, ""],
   ] as const;
-  return `${n} were run by FrankenSim's own runtime when this page was built: the eddy-current brake (chapter 02) by the module in your tab (\`/engine/BUILD.json\`); the other ${said.length} by fs-runtime-wasm built with fs-runtime's ${listed(slices)} slices at ${engine.commit.slice(0, 10)}, a build-only module this site does not serve (its receipt is in \`/build.json\`): the glider, its phugoid period ${pct(g.periodErr)} from Lanchester's π√2·V/g at its own trim speed (its test allows ${pct(g.band, 0)}), its damping ζ ${g.zeta.toFixed(3)} against (D/L)/√2 = ${g.zetaL.toFixed(3)} from its glide slope; the rotor, its spin ${pct(r.spinErr, 2)} from where the drive meets Petroff's oil drag (Sommerfeld's factor, the oil card's viscosity at the oil's own temperature) plus the blades' own torque, its thrust ${pct(r.thrustErr, 2)} from actuator-disk momentum 2ρπR²v²; the fuel pin, its prompt jump ${pct(p.jumpErr, 2)} from β/(β − ρ), its fission rate after the scram (the heat it hands the fuel each step, less the card's 23 decay-heat groups) ${pct(p.dropErr, 2)} from the prompt drop; the 3-D pin, its mean rise above its surface ${pct(f.riseErr, 2)} from Kirchhoff's q′/(8πk) with the UO₂ card's k(T) (the runtime reports its mean temperature, not its centreline); the gears, their momentum in the tooth ratio held to ${sci(q.drift)}. Energy residuals and digests (FNV-1a 64 over every step's probes): ${runs.map(([name, x, of]) => `${name} ${signed(x.residual)} J${of},\`${x.digest}\``).join("; ")}.`;
+  return `${n} were run by FrankenSim's own runtime when this page was built: the eddy-current brake (chapter 02) by the module in your tab (\`/engine/BUILD.json\`); the other ${said.length} by fs-runtime-wasm built with fs-runtime's ${listed(slices)} slices at ${engine.commit.slice(0, 10)}, a build-only module this site does not serve (its receipt is in \`/build.json\`): the glider, its phugoid period ${pct(g.periodErr)} from Lanchester's π√2·V/g at its own trim speed (its test allows ${pct(g.band, 0)}), its damping ζ ${g.zeta.toFixed(3)} against (D/L)/√2 = ${g.zetaL.toFixed(3)} from its glide slope; the rotor, its spin ${pct(r.spinErr, 2)} from where the drive meets Petroff's oil drag (Sommerfeld's factor, the oil card's viscosity at the oil's own temperature) plus the blades' own torque, its thrust ${pct(r.thrustErr, 2)} from actuator-disk momentum 2ρπR²v²; the fuel pin, its prompt jump ${pct(p.jumpErr, 2)} from β/(β − ρ), its fission rate after the scram (the heat it hands the fuel each step, less the card's 23 decay-heat groups) ${pct(p.dropErr, 2)} from the prompt drop; the 3-D pin, its mean rise above its surface ${pct(f.riseErr, 2)} from Kirchhoff's q′/(8πk) with the UO₂ card's k(T) (the runtime reports its mean temperature, not its centreline); the gears, their momentum in the tooth ratio held to ${sci(q.drift)}; the four-bar, its rocker's swing ${sci(Math.abs(b.swing - b.law))} rad from the closed loop's (its coupler could twist ${sci(b.slack)} rad), its launch energy accounted for to ${sci(b.worst)}. Energy residuals and digests (FNV-1a 64 over every step's probes): ${runs.map(([name, x, of]) => `${name} ${signed(x.residual)} J${of},\`${x.digest}\``).join("; ")}.`;
 };
 const galleryFigure = () => {
   const by = (o: string) => byBreadth.filter((d) => resultOf(d).origin === o).length;
@@ -354,14 +355,14 @@ const catchFigure = () => {
 
 /* ---------- The energy books (shown in chapter 03, with the kernel that keeps them) ---------- */
 export const ledgerFigure = () => {
-  for (const r of residuals) if (!(Math.log10(r.j) >= LO && Math.log10(r.j) <= HI)) throw Error(`${r.id}'s energy residual, ${r.j} J, is off the ledger's 1e${LO}–1e${HI} J axis in src/chapters/computed.ts`);
+  for (const r of residuals) if (r.j !== 0 && !(Math.log10(r.j) >= LO && Math.log10(r.j) <= HI)) throw Error(`${r.id}'s energy residual, ${r.j} J, is off the ledger's 1e${LO}–1e${HI} J axis in src/chapters/computed.ts`);
   const rows = residuals
     .map((r) => {
-      const w = ((Math.log10(r.j) - LO) / (HI - LO)) * 100;
-      return `<li><span class="lg-name">${escape(titleOf(r.id, r.key))}</span><span class="lg-bar"><i style="--w:${w.toFixed(2)}%"></i></span><span class="lg-v">${powers(sci(r.j))} J</span></li>`;
+      const w = r.j === 0 ? 0 : ((Math.log10(r.j) - LO) / (HI - LO)) * 100;
+      return `<li><span class="lg-name">${escape(titleOf(r.id, r.key))}</span><span class="lg-bar"><i style="--w:${w.toFixed(2)}%"></i></span><span class="lg-v">${r.j === 0 ? "0" : powers(sci(r.j))} J</span></li>`;
     })
     .join("");
-  const axis = [-24, -22, -20, -18, -16, -14, -12, -10]
+  const axis = [-24, -20, -16, -12, -8, -4]
     .map((p) => `<span style="--at:${(((p - LO) / (HI - LO)) * 100).toFixed(2)}%">10<sup>−${Math.abs(p)}</sup></span>`)
     .join("");
   return figure({
@@ -370,7 +371,7 @@ export const ledgerFigure = () => {
     hint: "Shorter is better: the bar is the energy the books could not account for.",
     kind: "data",
     source: ["receipt"],
-    caption: "Log scale; every connection's energy flow is booked each step.",
+    caption: `Log scale. The largest, ${titleOf(worst.id, worst.key)}, gives off ${worst.heat}.`,
     chips: ["window energy ledger", "every port booked", "one residual per run"],
     how: `Every ${"`"}energy_residual_j${"`"} in ${"`"}examples/assemblies/summary-receipt.json${"`"}, one per transient run (the gas piston's from its compression run; both rubber mounts). The residual is what the system's energy ledger cannot account for over the run's window: work in, minus heat and stored energy, across every port. The stationary NIST board has no transient window and no residual.`,
     body: `<div class="lg"><div class="lg-axis" aria-hidden="true">${axis}</div><ol class="lg-rows">${rows}</ol></div>`,

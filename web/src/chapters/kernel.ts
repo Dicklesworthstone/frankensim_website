@@ -3,7 +3,7 @@
  * diagram), the port vocabulary, the rule that new coupling is composed and never enumerated (the ratchet, read from
  * git), and the energy ledger. Every name and line is found in the source at HEAD (src/physics.ts).
  */
-import { budgetTerms, residuals } from "../data";
+import { budgetTerms, residuals, worstResidual } from "../data";
 import { blob, escape } from "../layout";
 import { chapterClose, chapterOpen, figure, grouped, section, share, type Chapter } from "../parts";
 import { at, carriers, cite, componentTotals, connections, kernel, migrations, portKinds, ratchet, ratchetFlat, RATCHET_FILE, type Cite } from "../physics";
@@ -42,7 +42,7 @@ export const kernelCh: Chapter = {
   sections: [
     ["contract", "Registry slots", `${kernel.slots}`, "ways a clause of a description becomes running Components"],
     ["compose", "Pairing entry points", `${grouped(first.withFns)} → ${grouped(last.withFns)}`, `held flat since ${first.date}, while physics Components went ${first.components} → ${last.components}`],
-    ["ledger", "Worst energy residual", `${sci(residuals[0]!.j)} J`, `across ${residuals.length} receipted runs, booked in double-double`],
+    ["ledger", "Worst energy residual", `${sci(worstResidual.j)} J`, `of ${worstResidual.heat} of heat, across ${residuals.length} receipted runs, booked in double-double`],
   ],
   art: portsArt(),
 };
@@ -295,7 +295,7 @@ export function renderKernel() {
       id: "ledger",
       eyebrow: "Conservation",
       title: "Every joule *accounted for*.",
-      kicker: `Every joule is booked as it crosses a port, and at the end of a run the books close: the largest residual of ${residuals.length} receipted runs is ${(residuals[0]!.j * 1e12).toFixed(1)} picojoules.`,
+      kicker: `Every joule is booked as it crosses a port, and at the end of a run the books close: the largest residual of ${residuals.length} receipted runs is ${(worstResidual.j * 1e3).toFixed(1)} millijoules, in a run that gives off ${worstResidual.heat} of heat.`,
       body: ledgerFigure(),
     }) +
     chapterClose

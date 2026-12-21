@@ -1,7 +1,7 @@
 import { contact, experimentsPassed, fins, LEVEL_C_FILE, LEVEL_NAMES, levelC, maturity, panel } from "../data";
 import { blob, escape } from "../layout";
 import { chapterClose, chapterOpen, embed, figure, grouped, pct, section, type Chapter } from "../parts";
-import { graded, heldSentence, renderInstruments } from "./instruments";
+import { graded, gradedSentence, renderInstruments } from "./instruments";
 
 const env = fins.acceptance_envelope;
 if (!fins.points.every((p) => p.err <= p.envelope)) throw Error("A fin point lies outside its envelope: the Validated chapter's copy says every point is inside");
@@ -59,11 +59,11 @@ export const validated: Chapter = {
   short: "Validated",
   colour: "#fbbf24",
   title: "Checked against *the real world*.",
-  thesis: `Heat in air and metal, computed together, predicts a published fin experiment within ${pct(env.observed_max_rel, 2)} with ${fitted === 0 ? "zero" : fitted} fitted parameters, and all ${levelC.length} published comparisons pass. ${heldSentence}`,
+  thesis: `Heat in air and metal, computed together, predicts a published fin experiment within ${pct(env.observed_max_rel, 2)} with ${fitted === 0 ? "zero" : fitted} fitted parameters, and all ${levelC.length} published comparisons pass. ${gradedSentence}`,
   sections: [
     ["fins", "Worst error", pct(env.observed_max_rel, 2), `against a ${pct(env.min_allowed_rel, 1)}–${pct(env.max_allowed_rel, 1)} measurement envelope, ${fitted} fitted`],
     ["experiments", "Published experiments", `${experimentsPassed} of ${levelC.length}`, "comparisons pass, each with its receipt"],
-    ["instruments", "Graded notes", `${graded.notes}`, `in ${graded.families} instrument families; held out ${pct(graded.heldOut.rate, 1)} inside, tuned ${pct(graded.tuned.rate, 1)}`],
+    ["instruments", "Graded notes", `${graded.notes}`, `in ${graded.families} instrument families; ${pct(graded.all.rate, 1)} of their measures inside the spread of real recordings`],
   ],
   art: barsArt(),
 };

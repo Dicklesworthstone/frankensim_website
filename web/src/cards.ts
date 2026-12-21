@@ -14,7 +14,7 @@ import { join, resolve } from "node:path";
 import { hash } from "./assets";
 import { slotGroup } from "./chapters/kernel";
 import { spell } from "./chapters/physics";
-import { catalogue, contractVersion, crates, crateTests, fins, layerInfo, LEVEL_NAMES, parity, residuals, shownCapabilities } from "./data";
+import { catalogue, contractVersion, crates, crateTests, fins, layerInfo, LEVEL_NAMES, parity, shownCapabilities, worstResidual } from "./data";
 import { docPages } from "./docs";
 import { highlight } from "./fsim";
 import { COUPLED_LIST, wheelSvg } from "./hero";
@@ -499,14 +499,14 @@ const terms = () => {
  * The home card: the thesis, the domain wheel and the five numbers
  * ===================================================================================================================*/
 const proofs = () => {
-  const worst = residuals[0]!;
+  const worst = worstResidual;
   const [m, e] = worst.j.toExponential(1).split("e") as [string, string];
   return [
     { value: `${domainsOnKernel}`, label: "domains on one kernel", colour: "#22d3ee" },
     { value: `${componentTotals.physics}`, label: "Components", colour: "#a5b4fc" },
     { value: `${pairs.length}`, label: "pairs coupled", colour: "#f472b6" },
     { value: grouped(corpus.cards), label: "cited cards", colour: "#34d399" },
-    { value: `${m}×10^${Number(e) < 0 ? "−" : ""}${Math.abs(Number(e))}`, unit: "J", label: "worst energy residual", colour: "#a5b4fc" },
+    { value: `${m}×10^${Number(e) < 0 ? "−" : ""}${Math.abs(Number(e))}`, unit: "J", label: `worst residual, of ${worst.heat}`, colour: "#a5b4fc" },
   ];
 };
 /**

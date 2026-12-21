@@ -335,7 +335,7 @@ for (const f of kept) assert(built.has(f), `The build did not write ${f}`);
   assert.equal(buildOnly.commit, builtFrom, "The build-only module is not this commit's");
   assert.notEqual(buildOnly.sha256, shipped.sha256, "The build-only module is the shipped one");
   assert.equal(buildOnly.published, false, "build.json says the build-only module is published");
-  for (const f of ["fs-runtime/aero-slices", "fs-runtime/nuclear-slices", "fs-runtime/conduction-slices"]) assert(buildOnly.cargo_features.includes(f), `The build-only module lacks ${f}`);
+  for (const f of ["fs-runtime/aero-slices", "fs-runtime/nuclear-slices", "fs-runtime/conduction-slices", "fs-runtime/machine-slices"]) assert(buildOnly.cargo_features.includes(f), `The build-only module lacks ${f}`);
   assert(buildOnly.tests.passed > 0 && buildOnly.tests.failed === 0, "The build-only module's receipt records no passing run of runtime.test.mjs");
   for (const f of [...built].filter((x) => x.endsWith(".wasm"))) assert.notEqual(sha(readFileSync(join(out, f))), buildOnly.sha256, `${f} is the build-only module, which must not be published`);
 }

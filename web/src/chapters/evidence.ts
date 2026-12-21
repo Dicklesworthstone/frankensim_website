@@ -96,11 +96,11 @@ const verdictFigure = () => {
     hint: "Hover a budget term for fs-evidence's definition.",
     kind: "repo",
     source: ["receipt", "fsim"],
-    caption: "One NIST insulation board, three requirement limits, three verdicts.",
+    caption: "One NIST board, faces held fixed: three limits, three verdicts.",
     chips: [`${budgetTerms} terms, every requirement`, "pass · holds · fail", "never guesses"],
-    how: `The three kinds are fs-evidence's colours (${"`"}crates/fs-evidence/src/color.rs${"`"}), quoted under each card; a combination of results is never stronger than its weakest part. The eight terms are ${"`"}EngineeringUncertaintyKind${"`"} in ${"`"}crates/fs-evidence/src/uncertainty.rs${"`"}, in its own order. The board is ${"`"}examples/assemblies/srm1453_slab.fsim${"`"}, which declares envelopes for ${verdictDrill.declared.join(", ")}; the gallery run (${"`"}scripts/e2e/assemblies.sh${"`"}) checks its requirement at ${verdictDrill.limit} W (pass), then edits the limit to ${verdictDrill.indeterminate} W and ${verdictDrill.fail} W, and the receipt records the three outcomes.`,
+    how: `The three kinds are fs-evidence's colours (${"`"}crates/fs-evidence/src/color.rs${"`"}), quoted under each card; a combination of results is never stronger than its weakest part. The eight terms are ${"`"}EngineeringUncertaintyKind${"`"} in ${"`"}crates/fs-evidence/src/uncertainty.rs${"`"}, in its own order. The board is ${"`"}examples/assemblies/srm1453_slab.fsim${"`"}, which declares envelopes for ${verdictDrill.declared.join(", ")}; the gallery run (${"`"}scripts/e2e/assemblies.sh${"`"}) holds both faces at their set temperatures and checks the requirement at ${verdictDrill.limit} W (pass), then edits the limit to ${verdictDrill.indeterminate} W and ${verdictDrill.fail} W. The file as it stands lets each face drift by ${verdictDrill.drift} K, while the NIST card covers a difference of exactly ${verdictDrill.difference} K: its model-form term is unmeasured, so that verdict is held back. The receipt records all four outcomes.`,
     body: `<div class="vd"><ul class="cks">${kinds}</ul><div class="vd-right"><p class="micro">The error budget behind every verdict</p><ol class="bt8s">${terms}</ol>
-<p class="micro vd-h">NIST board, heat-rate requirement</p>${scale}<ul class="vd-out">${limits.map(([v, cls, word, why]) => `<li class="${cls}"><b>${word}</b><span>at most ${v.toFixed(2)} W: ${escape(why)}</span></li>`).join("")}</ul></div></div>`,
+<p class="micro vd-h">NIST board, heat-rate requirement</p>${scale}<ul class="vd-out">${limits.map(([v, cls, word, why]) => `<li class="${cls}"><b>${word}</b><span>at most ${v.toFixed(2)} W: ${escape(why)}</span></li>`).join("")}<li class="hold"><b>Holds</b><span>at most ${verdictDrill.limit.toFixed(2)} W, each face free to drift ${verdictDrill.drift} K: the NIST card covers exactly ${verdictDrill.difference} K, so one term is unmeasured</span></li></ul></div></div>`,
   });
 };
 
@@ -114,6 +114,8 @@ const DRILL_WORDS: Record<string, string> = {
   srm_bad_lx: "Make the board thicker than its certificate",
   bob_ood_n: "Press a block harder than its friction card was measured",
   pf_supercritical_re: "Blow the fin's air past laminar flow",
+  fp_ood_temp: "Start the fuel pin colder than its reactivity data",
+  rb_low_re: "Spin the rotor too slowly for its blade data",
 };
 const refusalsFigure = () => {
   const rows = drills

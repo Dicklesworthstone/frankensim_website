@@ -12,9 +12,9 @@ Two builds of the crate, from the same commit:
 - **The shipped module** (`dist/`, published under `/engine/`): with fs-runtime's aero slice alone, which
   the live rotor lowers through. Every live figure's first view and the brake are computed with it at
   build, and the reader's tab runs it, so "same bits as the build" compares one module with itself.
-- **The build-only module** (`dist-build/`, never published): with the aero, nuclear and conduction
-  slices, for the gallery devices no live figure runs (`src/aeronuc.ts`: the glider, the rotor's gallery
-  tile, the two fuel pins, the gears). Its receipt is recorded in the site's `/build.json`.
+- **The build-only module** (`dist-build/`, never published): with the aero, nuclear, conduction
+  and machine slices, for the gallery devices no live figure runs (`src/aeronuc.ts`: the glider, the rotor's gallery
+  tile, the two fuel pins, the gears, the four-bar linkage). Its receipt is recorded in the site's `/build.json`.
 
 | File | What it is |
 | --- | --- |
@@ -34,7 +34,7 @@ engine/build.sh                      # FRANKENSIM_DIR, FRANKENSIM_REV, FEATURES,
 # The two modules at one commit, one cargo build at a time (they can share TARGET_DIR):
 FRANKENSIM_REV=<sha> NODE_OUT=<dir> engine/build.sh          # shipped: FEATURES defaults to fs-runtime/aero-slices
 FRANKENSIM_REV=<sha> NODE_OUT=<dir> DIST_DIR=engine/dist-build \
-  FEATURES=fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices engine/build.sh
+  FEATURES=fs-runtime/aero-slices,fs-runtime/nuclear-slices,fs-runtime/conduction-slices,fs-runtime/machine-slices engine/build.sh
 bun engine/devices.ts                # demo devices -> engine/dist/devices/
 bun engine/devices.ts --all --out <dir>   # every gallery device
 ```
@@ -50,7 +50,7 @@ site's). `FEATURES` is passed to cargo as `--features`: fs-runtime-wasm turns on
 owner slices, and without them the glider and rotor (flight bodies, rotors), the fuel pin (point-reactor
 fuel) and the 3-D fuel pin (point-reactor fuel on a finite-element thermal body) are refused at load.
 `BUILD.json` records both (`source.requested`, `build.cargo_features`). The site's build stops unless the
-shipped module carries exactly `fs-runtime/aero-slices` and the build-only one all three, each with a
+shipped module carries exactly `fs-runtime/aero-slices` and the build-only one all four, each with a
 passing `runtime.test.mjs` in its receipt; `src/check.ts` holds the served module to the same and to the
 hash the live figures were computed with, and finds the build-only module nowhere in the output.
 
@@ -62,15 +62,20 @@ costs (the module after `wasm-opt -O3`; raw / brotli 11):
 | --- | --- | --- |
 | `c2470a9676`, no slices (the module before) | 5.86 MB | 1.479 MB |
 | `a38e829d54`, no slices | 6.28 MB | 1.581 MB |
-| `a38e829d54`, aero only (`dist/`, shipped) | 6.62 MB | 1.667 MB |
+| `a38e829d54`, aero only | 6.62 MB | 1.667 MB |
 | `a38e829d54`, nuclear only | 6.52 MB | 1.639 MB |
 | `a38e829d54`, conduction only | 7.29 MB | 1.840 MB |
-| `a38e829d54`, all three (`dist-build/`, build only) | 7.82 MB | 1.979 MB |
+| `a38e829d54`, those three | 7.82 MB | 1.979 MB |
+| `417cd3c5e7`, aero only (`dist/`, shipped) | 7.80 MB | 1.945 MB |
+| `417cd3c5e7`, all four (`dist-build/`, build only) | 9.11 MB | 2.278 MB |
 
-So the module a reader downloads grew 0.19 MB brotli (1.479 to 1.667 MB): 0.10 MB is FrankenSim's own
-growth between the two commits, 0.09 MB the aero slice the live rotor needs. The nuclear (0.06 MB) and
-conduction (0.26 MB) slices stay in the build-only module. FrankenSim's `runtime.test.mjs` passes 5 of 5 on
-each build tested (no slices, aero only, all three). The glue (`fs_runtime_wasm.js`) is byte-identical
+From `c2470a9676` to `a38e829d54` the module a reader downloads grew 0.19 MB brotli (1.479 to 1.667 MB):
+0.10 MB was FrankenSim's own growth, 0.09 MB the aero slice the live rotor needs. The nuclear (0.06 MB) and
+conduction (0.26 MB) slices stay in the build-only module, as the machine slice does. From there to
+`417cd3c5e7` (2026-12-21) it grew another 0.28 MB with the same slice: FrankenSim's own growth. That build
+took 25 minutes for the build-only module and under 3 more for the shipped one, at `-j 2` on a Mac at load
+average 140 to 180. FrankenSim's `runtime.test.mjs` passes 5 of 5 on each `a38e829d54` build tested (no
+slices, aero only, those three) and 6 of 6 on both at `417cd3c5e7`. The glue (`fs_runtime_wasm.js`) is byte-identical
 across them, and every live figure gives the same digests on the shipped module as on the old one.
 
 `build.sh` never writes to either checkout. It copies the FrankenSim commit (the runtime's path-dependency
@@ -143,17 +148,15 @@ lists in its row, because header identities alone are ambiguous (two packs are `
 `aluminum-pure-nbs-c447`). Every pack's header identity must be a `:material`, `:card` or `:fluid` the
 description names, and every name must be some pack's identity, or the bundle is not written.
 
-Bundles at `a38e829d54` (raw / brotli): drum_strike 312 / 59 KB (its N2 card is 154 KB),
+Bundles at `417cd3c5e7` (raw / brotli): drum_strike 312 / 59 KB (its N2 card is 154 KB),
 pocket_watch_escapement 73 / 17 KB, elevator 60 / 13 KB, block_on_belt 47 / 12 KB, forced_oscillator,
 servo_mass 39 / 8 KB, thermostat_pair 20 / 8 KB; the build-time devices glider_phugoid 620 / 59 KB and
-rotor_spinup_bearing 635 / 63 KB (both carry the 415 KB NACA 0012 polar card), each fuel pin 188 / 38 KB,
-involute_gear_pair 43 / 9 KB.
+rotor_spinup_bearing 634 / 63 KB (both carry the 415 KB NACA 0012 polar card), each fuel pin 188 / 38 KB,
+involute_gear_pair 43 / 9 KB, planar_four_bar_linkage 62 / 16 KB.
 
-At `a38e829d54`, of the 35 gallery devices, 31 load and run their whole gallery plan in the build-only module (the
-glider's 800 steps take the longest, 9 to 21 s under Bun on a loaded machine). Two are refused at load
-with `lowering-refused` (`pires_fonseca_laminar_fin_cht`, `turek_hron_fsi`: lattice-Boltzmann parts need
-fs-runtime's `cht-slices`, which `build.sh` does not turn on). Two have no bundle: `articulated_arm_7dof`
-and `double_pendulum` have no README row and no test in fs-runtime that loads their files with packs.
+At `417cd3c5e7`, of the 36 gallery devices, 34 load and run their whole gallery plan in the build-only module.
+Two are refused at load with `lowering-refused` (`pires_fonseca_laminar_fin_cht`, `turek_hron_fsi`:
+lattice-Boltzmann parts need fs-runtime's `cht-slices`, which `build.sh` does not turn on).
 
 A device with no row in the gallery README takes the packs its own test in fs-runtime
 (`crates/fs-runtime/tests/<device>.rs`) loads, when that test names the committed file; the bundle's
@@ -198,12 +201,12 @@ at `c2470a9676`.
   Petroff's oil drag and the blades' own torque; every torque stays within the rotor test's 1% of its own
   balance, and more torque gives more spin and thrust.
 
-## Build-time runs: the gallery's aerodynamics, nuclear and gear devices
+## Build-time runs: the gallery's aerodynamics, nuclear, gear and linkage devices
 
-`src/aeronuc.ts` runs five gallery devices through `first.ts`'s build-only module (`buildEngine()`), each as its
+`src/aeronuc.ts` runs six gallery devices through `first.ts`'s build-only module (`buildEngine()`), each as its
 committed file is written and for its file's whole horizon, and holds what emerges to a closed form within
-the band its own test in fs-runtime uses (read from that test). Numbers at `a38e829d54`; times under Bun on a
-machine at load average 110 to 150.
+the band its own test in fs-runtime uses (read from that test). Numbers at `417cd3c5e7`; at `a38e829d54` the two
+pins and the gears gave the same bits, the glider and the rotor the same 14 digits. Times are under Bun on a machine at load average 110 to 180.
 
 - **The glider** (`glider_phugoid`): `run {steps: 800, dt: 0.04, probes: "all", digest: true}` (9 to 21 s).
   The speed |v| from the `vx` and `vz` probes swings with a 9.35 s period; Lanchester's π√2·V/g at the run's
@@ -229,3 +232,6 @@ machine at load average 110 to 150.
 - **The gears** (`involute_gear_pair`): 500 steps of 2 µs. (z₂/z₁)·I₁ω₁ − I₂ω₂ holds its start value to
   1.6×10⁻¹⁵ (I₂/I₁ from the lowering's gear inertia, the same steel), while the teeth ring; the wheel turns
   −0.534× the pinion, inside the test's ±0.05 of −z₁/z₂.
+- **The four-bar linkage** (`planar_four_bar_linkage`): 100 steps of 2 ms. The crank turns 2.166 rad and carries
+  the rocker 0.7135 rad; closing the loop of the four link lengths gives 0.7139 rad, and the compliant coupler's
+  twist allows 0.0088 rad of difference. Energy balances to 2.8×10⁻¹³ of the launch energy (the test allows 10⁻¹¹).

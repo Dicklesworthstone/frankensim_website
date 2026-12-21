@@ -247,7 +247,7 @@ const TERMS: [term: string, words: string][] = [
   ["Emergent quantity", "A result that was never an input: not in the description, a card or the code. The [emergence checklist](/docs/emergence-checklist/) asks for a test of one in every device."],
   ["Comparison with a published experiment", "A receipt that sets FrankenSim's prediction against a published measurement, inside the experiment's own error envelope."],
   ["Measured modelling bias", "How far a model's simplifications move its answer, measured and carried as evidence rather than assumed to be zero."],
-  ["Held-out note", `A graded instrument note never used to tune the model: ${instruments.heldOut.notes} of the ${instruments.notes} notes in the committed grade ledger.`],
+  ["Held-out note", `A graded instrument note whose ledger row says \`held_out\`: ${instruments.heldOut.notes} of ${instruments.notes}. The project's record shows ${instruments.histories.tuned + instruments.histories.picked} of them were tuned on earlier or had their render picked by its grade, so they are not a blind test.`],
   ["Spread between recordings", `The distance between two real recordings of the same instrument. A measure of a render is inside when it is no farther from the recording than that; the grade ledger counts ${grouped(instruments.measures.ruled)} such measures across ${instruments.families} families.`],
   ["Browser runtime", "fs-runtime-wasm: the same runtime compiled to WebAssembly. It loads a description, steps it, reads its probes and renders audio in a web page."],
   ["Evidence package", "A content-addressed bundle of a result's claims and their provenance, re-checked by fs-checker without the solver."],

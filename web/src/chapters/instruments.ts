@@ -1,13 +1,13 @@
 /**
  * Instruments, as acoustics checked against reality (chapter 06): every graded note of the committed grade ledger as
- * one matrix, held-out notes against tuned ones, and three notes to hear, computed beside recorded.
+ * one matrix, what is recorded of the notes it names held out, and three notes to hear, computed beside recorded.
  */
 import { clips, clipsMeta } from "../assets";
-import { GRADE_FILE, instruments, type GradedNote } from "../data";
+import { GRADE_FILE, HELD_FILE, instruments, type GradedNote, type HeldHistory } from "../data";
 import { blob, escape } from "../layout";
 import { figure, grouped, icon, pct, section, share as shareData, tabList, tabPanel } from "../parts";
 
-const { heldOut, tuned } = instruments;
+const { heldOut, tuned, histories } = instruments;
 const ruledFamilies = instruments.byFamily.filter((f) => !Number.isNaN(f.rate));
 const best = ruledFamilies.slice(0, 3);
 /** A family's name as a reader writes it: "double-bass" → "Double bass". */
@@ -19,14 +19,17 @@ const specImg = (c: (typeof clips)[number], side: "ours" | "real", sizes: string
   return `<img src="${f.url}" width="${f.width}" height="${f.height}" sizes="${sizes}" alt="${escape(alt)}" loading="lazy" decoding="async">`;
 };
 /** The numbers chapter 06's opener quotes. */
-export const graded = { notes: instruments.notes, families: instruments.families, heldOut, tuned };
-// The chapter says notes never used for tuning grade as well as the tuned ones: "just as well" when they grade at least
-// as high, "within a point" when they trail by less than one percentage point. Any wider gap stops the build.
-const heldGap = (tuned.rate - heldOut.rate) * 100;
-if (!(heldGap < 1)) throw Error(`Held-out notes grade ${heldOut.rate}, tuned notes ${tuned.rate}: chapter 06 says the held-out notes grade as well`);
-const heldTitle = heldGap <= 0 ? "Notes it never saw *grade just as well*." : "Notes it never saw grade *within a point* of the tuned ones.";
-/** Chapter 06's thesis says the same, in the same two ways. */
-export const heldSentence = heldGap <= 0 ? "Instruments graded against real recordings score as well on notes they never saw." : "On notes they never saw, instruments graded against real recordings score within a point of the tuned ones.";
+export const graded = { notes: instruments.notes, families: instruments.families, all: instruments.all };
+// The ledger's "held_out" is a name, not a history: HELD_FILE records that most of those notes were tuned on earlier or
+// had their render picked by its grade. The section says so; if that stops being true of most, the build stops.
+const mixed = histories.tuned + histories.picked;
+if (!(mixed * 2 > heldOut.notes)) throw Error(`${mixed} of ${heldOut.notes} held-out notes were tuned on or picked by grade: chapter 06 says most were`);
+/** The end of chapter 06's thesis. */
+export const gradedSentence = "Instruments are graded against real recordings, measure by measure; no note there counts as a blind test yet.";
+/** A note's group as its readout names it; src/figures/matrix.ts has the same words by the same codes. */
+const HISTORIES: HeldHistory[] = ["tuned", "picked", "unclear", "none"];
+const GROUPS = ["Used in tuning", "Held out · tuned earlier", "Held out · picked by grade", "Held out · history unclear", "Held out · no record"];
+const groupOf = (n: GradedNote) => (n.history ? HISTORIES.indexOf(n.history) + 1 : 0);
 
 /* ---------- The grade matrix ---------- */
 /** One drawing of the matrix: how many cells a row holds, and the drawing's measurements in its own units. */
@@ -114,7 +117,7 @@ const readout = (i: number) => {
   return {
     fam: familyName(n.family),
     note: n.note,
-    split: n.heldOut ? "Never used for tuning" : "Used in tuning",
+    split: GROUPS[groupOf(n)]!,
     held: n.heldOut ? "1" : "0",
     big: ruled ? `${n.inside} of ${ruled}` : `${n.noRuler} measured`,
     what: ruled ? "measures inside the spread between real recordings" : "against one recording, with no second take to set a spread",
@@ -129,14 +132,14 @@ const matrixFigure = () => {
     const { at, height } = placed(L);
     return { pitch: L.pitch, cell: L.cell, label: L.label, rowY: Array.from({ length: height }, (_, r) => L.top + r * L.pitch), at: at.map((p) => [p.row, p.col]) };
   };
-  const legend = `<ul class="gm-key" aria-hidden="true"><li><span class="gm-ramp">${BUCKETS.map((_, b) => `<i class="gm-b${b}"></i>`).join("")}</span>0–100% of a note's measures inside</li><li><i class="gm-k-ring"></i>never used for tuning</li><li><i class="gm-k-none"></i>measured against one recording</li></ul>`;
+  const legend = `<ul class="gm-key" aria-hidden="true"><li><span class="gm-ramp">${BUCKETS.map((_, b) => `<i class="gm-b${b}"></i>`).join("")}</span>0–100% of a note's measures inside</li><li><i class="gm-k-ring"></i>named held out</li><li><i class="gm-k-none"></i>measured against one recording</li></ul>`;
   const tabs = tabList({
     id: "gm",
     label: "Which notes to light",
     className: "gm-tabs",
     tabs: [
       ["all", `All ${instruments.notes} notes`],
-      ["held", `${heldOut.notes} never used for tuning`],
+      ["held", `${heldOut.notes} named held out`],
       ["tuned", `${tuned.notes} used in tuning`],
     ],
     panel: () => "gm-panel-plot",
@@ -148,13 +151,13 @@ const matrixFigure = () => {
     hint: "Pick a note to read its grade; arrow keys move between notes.",
     kind: "data",
     source: ["ledger"],
-    caption: "Brighter: more measures inside the spread. Rings: notes never used for tuning.",
+    caption: "Brighter: more measures inside the spread. Rings: notes named held out.",
     chips: [`${grouped(instruments.measures.ruled)} measures with a spread`, "strict ruler", `${grouped(instruments.superseded)} earlier renders superseded`],
-    how: `Every kept row of ${"`"}${GRADE_FILE}${"`"} at this commit, one cell per note. Each note's render is compared with a real recording of the same instrument on up to ${Math.max(...allNotes.map((n) => n.inside + n.outside + n.noRuler))} measures (spectrum, envelope, partials, pitch, attack, brightness and more). A measure counts as inside when the render's distance from the recording is within the spread between that recording and another real recording (the strict ruler). Families are sorted by the share of their measures inside; those with no such spread yet are last, in grey. A ring marks a held-out note: never used to tune the model. Superseded rows (earlier renders of the same notes) stay in the ledger and are not counted.`,
+    how: `Every kept row of ${"`"}${GRADE_FILE}${"`"} at this commit, one cell per note. Each note's render is compared with a real recording of the same instrument on up to ${Math.max(...allNotes.map((n) => n.inside + n.outside + n.noRuler))} measures (spectrum, envelope, partials, pitch, attack, brightness and more). A measure counts as inside when the render's distance from the recording is within the spread between that recording and another real recording (the strict ruler). Families are sorted by the share of their measures inside; those with no such spread yet are last, in grey. A ring marks a note whose row says ${"`"}held_out${"`"}; its readout adds what ${"`"}${HELD_FILE}${"`"} records of it. Superseded rows (earlier renders of the same notes) stay in the ledger and are not counted.`,
     body: `${tabs}<div class="gm" data-view="all" ${tabPanel("gm", "plot", "all", false)}><div class="gm-plot" tabindex="0" role="group" aria-label="The grade matrix: ${instruments.notes} notes in ${instruments.families} families. Arrow keys move between notes; the grade is read out beside it." aria-describedby="gm-ro">${matrixSvg(WIDE)}${matrixSvg(NARROW)}</div>
 <div class="gm-side"><div class="gm-ro" id="gm-ro" aria-live="polite"><p class="gm-who"><b data-k="fam">${escape(r.fam)}</b> <span data-k="note">${escape(r.note)}</span></p><p class="gm-split" data-held="${r.held}" data-k-held><span data-k="split">${r.split}</span></p><p class="gm-big" data-k="big">${r.big}</p><p class="gm-what" data-k="what">${r.what}</p><p class="gm-bar"><i data-k-w style="--w:${r.w}"></i></p><p class="gm-foot" data-k="foot">${escape(r.foot)}</p></div>${legend}</div></div>${shareData("matrix", {
-      // Compact: [family, note, held out, inside, outside, no spread, graded, render]; src/figures/matrix.ts words it as readout() does.
-      notes: allNotes.map((n) => [familyName(n.family), n.note, n.heldOut ? 1 : 0, n.inside, n.outside, n.noRuler, n.graded, n.commit.slice(0, 10)]),
+      // Compact: [family, note, group, inside, outside, no spread, graded, render]; src/figures/matrix.ts words it as readout() does.
+      notes: allNotes.map((n) => [familyName(n.family), n.note, groupOf(n), n.inside, n.outside, n.noRuler, n.graded, n.commit.slice(0, 10)]),
       start: START,
       w: place(WIDE),
       n: place(NARROW),
@@ -162,21 +165,21 @@ const matrixFigure = () => {
   });
 };
 
-/* ---------- Held out against tuned ---------- */
+/* ---------- What is recorded of the notes named held out ---------- */
 const heldOutFigure = () => {
-  const bar = (label: string, s: typeof heldOut, cls: string) =>
-    `<li class="ho-row ${cls}"><p class="ho-l"><b>${label}</b><span>${s.notes} notes · ${grouped(s.inside)} of ${grouped(s.measured)} measures</span></p><p class="ho-track" role="img" aria-label="${label}: ${pct(s.rate, 1)} of measures inside"><i style="--w:${pct(s.rate, 2)}"></i><b>${pct(s.rate, 1)}</b></p></li>`;
+  const bar = (label: string, n: number, cls: string) =>
+    `<li class="ho-row ${cls}"><p class="ho-l"><b>${label}</b></p><p class="ho-track" role="img" aria-label="${label}: ${n} of ${heldOut.notes} notes"><i style="--w:${pct(n / heldOut.notes, 2)}"></i><b>${n}</b></p></li>`;
   const top = ruledFamilies.slice(0, 5);
   return figure({
     name: "heldout",
-    result: `Notes never used for tuning: *${pct(heldOut.rate, 1)}* inside. Tuned notes: *${pct(tuned.rate, 1)}*`,
-    hint: heldGap <= 0 ? "If the models were fitted to their notes, the held-out bar would be shorter." : "If the models were fitted to their notes, the held-out bar would be far shorter.",
+    result: `Of *${heldOut.notes} notes* named held out, *${mixed}* were tuned on or picked by grade`,
+    hint: "Each bar counts notes by what the project recorded of them.",
     kind: "data",
     source: ["ledger"],
-    caption: "Same instruments, same grader: one bar tuned on, one never seen.",
-    chips: [`${heldOut.notes} held-out notes`, `${tuned.notes} tuned notes`, "strict ruler"],
-    how: `The split is each kept row's ${"`"}split${"`"} field in ${"`"}${GRADE_FILE}${"`"}: ${"`"}held_out${"`"} notes were never used to choose a model's parameters. The share is all inside measures over all measures with a spread, pooled across the notes in each group. The best families are ranked by the same share over all their notes.`,
-    body: `<div class="ho"><ul class="ho-bars">${bar("Never used for tuning", heldOut, "held")}${bar("Used in tuning", tuned, "tuned")}</ul>
+    caption: "A blind test needs notes set aside before any tuning.",
+    chips: [`${heldOut.notes} named held out`, `${tuned.notes} used in tuning`],
+    how: `The split is each kept row's ${"`"}split${"`"} field in ${"`"}${GRADE_FILE}${"`"}: it names ${heldOut.notes} notes ${"`"}held_out${"`"}. The histories are the ${"`"}development_history${"`"} entries of ${"`"}${HELD_FILE}${"`"}, whose policy says such notes cannot establish independence. Notes named held out have ${pct(heldOut.rate, 1)} of their measures inside and notes used in tuning ${pct(tuned.rate, 1)}; with ${mixed} of the ${heldOut.notes} tuned on or picked by grade, that comparison cannot rule out overfitting. The best families are ranked by the share of measures inside over all their notes.`,
+    body: `<div class="ho"><ul class="ho-bars">${bar("Tuned on earlier", histories.tuned, "held")}${bar("Render picked by its grade", histories.picked, "held")}${bar("History unclear", histories.unclear, "tuned")}${bar("Nothing recorded", histories.none, "tuned")}</ul>
 <div class="ho-best"><p class="micro">Best families</p><ol>${top
       .map((f) => `<li><span class="hb-n">${escape(familyName(f.family))}</span><span class="hb-t"><i style="--w:${pct(f.rate, 1)}"></i></span><b>${Math.round(f.rate * 100)}%</b><small>${f.notes} notes</small></li>`)
       .join("")}</ol></div></div>`,
@@ -186,11 +189,10 @@ const heldOutFigure = () => {
 /* ---------- Hear it ---------- */
 const KIND: Record<string, string> = { xylophone: "Struck", violin: "Bowed", trombone: "Blown" };
 // media/clips/clips.json was written once by `bun run clips`; the ledger at HEAD may have moved on since. Each card
-// says its note was never used for tuning and quotes its tally and render: all three must still be the ledger's.
+// quotes its note's tally and render: both must still be the ledger's.
 for (const c of clips) {
   const n = allNotes.find((x) => x.family === c.family && x.note === c.note);
   if (!n) throw Error(`The listening pair ${c.family} ${c.note} is no longer a kept note of ${GRADE_FILE}: run \`bun run clips\``);
-  if (!n.heldOut) throw Error(`${c.family} ${c.note} is no longer held out in ${GRADE_FILE}, yet its card says it was never used for tuning`);
   if (n.inside !== c.tally.inside || n.outside !== c.tally.outside || !(n.commit.startsWith(c.render.commit.slice(0, 9)) || c.render.commit.startsWith(n.commit.slice(0, 9))))
     throw Error(`${c.family} ${c.note}: the ledger now grades ${n.inside} of ${n.inside + n.outside} at render ${n.commit}; the clip is ${c.tally.inside} of ${c.tally.inside + c.tally.outside} at ${c.render.commit}: run \`bun run clips\``);
 }
@@ -203,7 +205,7 @@ const hearFigure = () => {
         return `<button type="button" class="hr-play" data-src="${f.url}" aria-label="Play the ${label.toLowerCase()} ${c.title.toLowerCase()} ${c.note}" aria-pressed="false"><span class="hr-i">${icon("play")}</span><span class="hr-ii" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg></span>${label}</button>`;
       };
       const ruled = c.tally.inside + c.tally.outside;
-      return `<li class="hr-card"><p class="hr-kind">${KIND[c.family] ?? ""}</p><h4 class="hr-name">${escape(c.title)} <span>${escape(c.note)}</span></h4><p class="hr-grade"><b>${c.tally.inside} of ${ruled}</b> measures inside · never used for tuning</p>
+      return `<li class="hr-card"><p class="hr-kind">${KIND[c.family] ?? ""}</p><h4 class="hr-name">${escape(c.title)} <span>${escape(c.note)}</span></h4><p class="hr-grade"><b>${c.tally.inside} of ${ruled}</b> measures inside the spread</p>
 <div class="hr-pair"><div class="hr-side"><span class="hr-pic">${specImg(c, "ours", "(min-width: 1100px) 28vw, (min-width: 700px) 44vw, 90vw", `Spectrogram of the computed ${c.title.toLowerCase()} ${c.note}.`)}</span>${play("ours", "Computed")}</div><div class="hr-side"><span class="hr-pic">${specImg(c, "real", "(min-width: 1100px) 28vw, (min-width: 700px) 44vw, 90vw", `Spectrogram of the recorded ${c.title.toLowerCase()} ${c.note}.`)}</span>${play("real", "Recorded")}</div></div>
 <p class="hr-foot">${c.duration_s.toFixed(1)} s · render <code>${escape(c.render.commit.slice(0, 10))}</code> · recording: Univ. of Iowa MIS</p></li>`;
     })
@@ -212,7 +214,7 @@ const hearFigure = () => {
   return figure({
     name: "hear",
     live: true,
-    result: `*${clips.length} notes* never used for tuning: computed by FrankenSim, *beside their recordings*`,
+    result: `*${clips.length} notes* computed by FrankenSim, *beside their recordings*`,
     hint: "Play one, then the other. Sound starts when you press.",
     kind: "data",
     source: ["ledger", "apps"],
@@ -222,8 +224,8 @@ const hearFigure = () => {
     body: `<ul class="hr">${cards}</ul>`,
   });
 };
-/** Chapter 06's instrument sections: the grade matrix (once its own chapter, #instruments and #grades), held out
- * against tuned, and the listening pairs. */
+/** Chapter 06's instrument sections: the grade matrix (once its own chapter, #instruments and #grades), what
+ * is recorded of the notes named held out, and the listening pairs. */
 export function renderInstruments() {
   return (
     section({
@@ -237,16 +239,16 @@ export function renderInstruments() {
     }) +
     section({
       id: "heldout",
-      eyebrow: "No overfitting",
-      title: heldTitle,
-      kicker: `Held-out notes were kept away from every tuning decision. Best families: ${best.map((f) => `${familyName(f.family).toLowerCase()} ${Math.round(f.rate * 100)}%`).join(", ")}.`,
+      eyebrow: "Not yet a blind test",
+      title: "Most held-out notes *were not kept apart*.",
+      kicker: `The grade ledger names ${heldOut.notes} notes held out. The project's own record shows ${histories.tuned} were tuned on earlier and ${histories.picked} had their render picked by its grade, so their grades do not rule out overfitting. Best families: ${best.map((f) => `${familyName(f.family).toLowerCase()} ${Math.round(f.rate * 100)}%`).join(", ")}.`,
       body: heldOutFigure(),
     }) +
     section({
       id: "hear",
       eyebrow: "Hear it",
       title: "Computed, *beside the recording*.",
-      kicker: `${clips.length === 3 ? "Three" : clips.length} ways to make a sound: ${KINDS_SHOWN.join(", ").replace(/, ([^,]*)$/, " and $1")}. Each pair is one note the models were never tuned on.`,
+      kicker: `${clips.length === 3 ? "Three" : clips.length} ways to make a sound: ${KINDS_SHOWN.join(", ").replace(/, ([^,]*)$/, " and $1")}. Each pair is one graded note.`,
       more: ["Play the instruments", "#studios"],
       body: hearFigure(),
     })

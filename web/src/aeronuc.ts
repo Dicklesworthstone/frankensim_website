@@ -1,7 +1,7 @@
 /**
- * The gallery's aerodynamics, nuclear and gear devices (the glider, the rotor, the two fuel pins, the spur gears), run
+ * The gallery's aerodynamics, nuclear, gear and linkage devices (the glider, the rotor, the two fuel pins, the spur gears, the four-bar), run
  * when the site is built by FrankenSim's own browser runtime (crates/fs-runtime-wasm, built by engine/build.sh with
- * fs-runtime's aero, nuclear and conduction slices into engine/dist-build/, a module that is never published), much as
+ * fs-runtime's aero, nuclear, conduction and machine slices into engine/dist-build/, a module that is never published), much as
  * the eddy-current brake is by the page's own module (src/physics.ts): each
  * committed description loads with the card packs its own test loads, steps through its own whole time plan, and what
  * emerges is read from its probes and the kernel's energy ledger.
@@ -30,11 +30,11 @@ import { buildDist, buildEngine } from "../engine/first";
 
 /**
  * These runs use the build-only module (engine/dist-build/: the same crate at the same commit, built with fs-runtime's
- * aero, nuclear and conduction slices). The page's own module carries the aero slice alone; it is never asked here.
+ * aero, nuclear, conduction and machine slices). The page's own module carries the aero slice alone; it is never asked here.
  */
 const ask: ReturnType<typeof buildEngine>["ask"] = (msg) => buildEngine().ask(msg);
-/** The slices these five devices lower through: the build-only module must carry every one. */
-const SLICES = ["fs-runtime/aero-slices", "fs-runtime/nuclear-slices", "fs-runtime/conduction-slices"];
+/** The slices these six devices lower through: the build-only module must carry every one. */
+const SLICES = ["fs-runtime/aero-slices", "fs-runtime/nuclear-slices", "fs-runtime/conduction-slices", "fs-runtime/machine-slices"];
 
 const root = resolve(import.meta.dir, "..");
 const sha = (b: string | Uint8Array) => createHash("sha256").update(b).digest("hex");
@@ -112,6 +112,8 @@ const STATES_NONE: Record<string, RegExp> = {
   fuel_pin_reactivity_step: /No equilibrium power or temperature is stated\./,
   fuel_pin_fe_centreline: /Neither the radial centreline rise nor steady-state power is stated in this file\./,
   involute_gear_pair: /no speed ratio, mesh\s*;\s*frequency, or angular-momentum invariant is prescribed in this file\./,
+  // This file carries no such sentence: it launches the crank alone, and of the rocker's motion states only a limit.
+  planar_four_bar_linkage: /\(part "rocker"[^"]*"steel-music-wire-ligo-p1400229"[^"]*:angular-velocity \(0rad\/s 0rad\/s 0rad\/s\)\)\)/,
 };
 function load(device: string) {
   const b = bundle(device);
@@ -301,7 +303,12 @@ function rotor() {
   const Ru = num(gas, /pub const R_USSA_1976: f64 = ([\d.]+);/, "the gas constant");
   const Md = num(gas, /pub const fn dry_air_ussa1976\(\) -> GasSpec \{\s*GasSpec \{\s*molar_mass: ([\d.e-]+),/, "dry air's molar mass");
   const Mw = num(gas, /pub const fn water_vapor_nist\(\) -> GasSpec \{\s*GasSpec \{\s*molar_mass: ([\d.e-]+),/, "water vapour's molar mass");
-  const buck = find(gas, /let t = temperature - ([\d.]+);\s*Ok\(([\d.]+) \* det::exp\(\(([\d.]+) - t \/ ([\d.]+)\) \* t \/ \(([\d.]+) \+ t\)\)\)/, "Buck's saturation pressure").slice(1).map(Number);
+  const psy = show("crates/fs-thermochem/src/psychrometrics.rs");
+  find(gas, /pub fn saturation_pressure_water_pa\(temperature: f64\)[^{]*\{\s*fs_thermochem::psychrometrics::buck_liquid_pressure\(temperature\)/, "gas.rs's saturation pressure, fs-thermochem's");
+  const buck = [
+    num(psy, /const FREEZING_K: f64 = ([\d._]+);/, "the freezing point"),
+    ...find(psy, /pub fn buck_liquid_pressure[\s\S]*?let t = t_k - FREEZING_K;\s*Ok\(([\d.]+) \* det::exp\(\(([\d.]+) - t \/ ([\d.]+)\) \* t \/ \(([\d.]+) \+ t\)\)\)/, "Buck's saturation pressure").slice(1).map(Number),
+  ];
   const scen = show("crates/fs-scenario/src/scenario.rs");
   const Ta = num(scen, /pub fn earth_lab\(\) -> Self \{[\s\S]*?ambient_temperature: QtyAny::new\(([\d._]+), TEMP_DIMS\)/, "earth_lab()'s temperature");
   const pa = num(scen, /pub fn earth_lab\(\) -> Self \{[\s\S]*?ambient_pressure: QtyAny::new\(([\d._]+), PRESSURE_DIMS\)/, "earth_lab()'s pressure");
@@ -339,6 +346,7 @@ function rotor() {
  * The fuel pins: point kinetics with Doppler feedback, read back from the heat
  * ===================================================================================================================*/
 const SPERT = "point-reactor-spert3-ecore-u235-thermal";
+const WIRE = "steel-music-wire-string-heptonstall-ligo-p1400229";
 /** The kinetics and decay-heat data the pins' description cites, from the card's source table. */
 function reactorCard() {
   const c = card(SPERT);
@@ -647,20 +655,75 @@ function gears() {
   };
 }
 
+/* =====================================================================================================================
+ * The four-bar linkage: the rocker's swing the closed loop gives
+ * ===================================================================================================================*/
+function fourBar() {
+  const id = "planar_four_bar_linkage";
+  const test = show(`crates/fs-runtime/tests/${id}.rs`);
+  const band = num(test, /assert!\(\s*imbalance < ([\d.e_-]+),/, "the four-bar test's energy band");
+  const r = runAll(id);
+  const links = find(r.fsim, /l1_ground ([\d.]+)m l2_crank ([\d.]+)m l3_coupler ([\d.]+)m l4_rocker ([\d.]+)m\s+initial_crank_angle ([\d.]+) branch_sign 1 min_transmission_sin [\d.]+\s+coupler_stiffness ([\d.]+)N\*m\/rad/, "the four-bar's links").slice(1).map(Number) as [number, number, number, number, number, number];
+  const [ground, crank, coupler, rocker, first, k] = links;
+  const w0 = num(r.fsim, /\(part "crank"[\s\S]*?:angular-velocity \(0rad\/s 0rad\/s ([\d.]+)rad\/s\)\)\)/, "the crank's launch");
+  const drag = num(r.fsim, /\(joint "rocker_pivot" [^()]*\s*:axis \(0 0 1\) :damping ([\d.]+)N\*m\*s\/rad\)/, "the rocker pivot's drag");
+  // The two moving parts are the same steel plate, turning about its thickness: I = ρ·V·(a² + b²)/12.
+  const plate = (part: string) => {
+    const [a, b, c] = find(r.fsim, new RegExp(`\\(part "${part}" :kind rigid-body\\s*:geometry \\(box ([\\d.]+)m ([\\d.]+)m ([\\d.]+)m\\)\\s*:material "steel-music-wire-ligo-p1400229"`), `the ${part}'s plate`).slice(1).map(Number) as [number, number, number];
+    return (card(WIRE).scalar("density") * a * b * c * (a * a + b * b)) / 12;
+  };
+  const inertia = plate("crank");
+  if (plate("rocker") !== inertia) throw Error(`${id}: the crank and the rocker are no longer the same plate`);
+  // The loop l2·e^(iθ2) + l3·e^(iθ3) = l1 + l4·e^(iθ4), closed by the law of cosines, and the spin ratio it gives.
+  const close = (a: number): [number, number] => {
+    const [ax, ay] = [crank * Math.cos(a), crank * Math.sin(a)];
+    const d = Math.hypot(ground - ax, ay);
+    const c = Math.atan2(-ay, ground - ax) + Math.acos((coupler * coupler + d * d - rocker * rocker) / (2 * coupler * d));
+    return [c, Math.atan2(ay + coupler * Math.sin(c), ax + coupler * Math.cos(c) - ground)];
+  };
+  const ratio = (a: number) => {
+    const [c, q] = close(a);
+    return (crank * Math.sin(a - c)) / (rocker * Math.sin(q - c));
+  };
+  const turn = [0, ...r.trace.crank_angle!];
+  const w2 = [w0, ...r.trace.crank_spin!];
+  const w4 = [0, ...r.trace.rocker_spin!];
+  const dt = r.plan.dt_s;
+  const launch = 0.5 * inertia * w0 * w0;
+  let [twist, swing, heat, worst] = [0, 0, 0, 0];
+  for (let i = 1; i < turn.length; i++) {
+    const [m2, m4] = [0.5 * (w2[i]! + w2[i - 1]!), 0.5 * (w4[i]! + w4[i - 1]!)];
+    twist += dt * (ratio(first + 0.5 * (turn[i]! + turn[i - 1]!)) * m2 - m4);
+    swing += dt * m4;
+    heat += dt * drag * m4 * m4;
+    worst = Math.max(worst, Math.abs(0.5 * inertia * (w2[i]! ** 2 + w4[i]! ** 2) + 0.5 * k * twist * twist + heat - launch) / launch);
+  }
+  // Spin, coupler twist and pivot heat add up to the launch energy at every step, to the band of the device's own test.
+  if (!(worst < band)) throw Error(`${id}: the launch energy is out by ${worst} of itself, outside the test's ${band}`);
+  // The compliant coupler lets the rocker stray from the loop by no more than the twist the launch energy could store.
+  const turned = turn[turn.length - 1]!;
+  const law = close(first + turned)[1] - close(first)[1];
+  const slack = w0 * Math.sqrt(inertia / k);
+  if (!(Math.abs(swing - law) < slack)) throw Error(`${id}: the rocker swings ${swing} rad; the closed loop gives ${law}, more than the coupler's ${slack} rad apart`);
+  return { id, swing, law, slack, turned, worst, band, heat, launch, residual: r.ledger.totals.energy_residual_j, digest: r.digest, ms: r.ms, steps: r.steps, horizon: r.plan.horizon_s };
+}
+
 /* ---------- Run once per build input, kept in .cache ---------- */
-const DEVICES = ["glider_phugoid", "rotor_spinup_bearing", "fuel_pin_reactivity_step", "fuel_pin_fe_centreline", "involute_gear_pair"] as const;
+const DEVICES = ["glider_phugoid", "rotor_spinup_bearing", "fuel_pin_reactivity_step", "fuel_pin_fe_centreline", "involute_gear_pair", "planar_four_bar_linkage"] as const;
 const SOURCES = [
   "crates/fs-scenario/src/scenario.rs",
   "crates/fs-scenario/src/assembly/draft.rs",
   "crates/fs-material/src/gas.rs",
+  "crates/fs-thermochem/src/psychrometrics.rs",
   "crates/fs-system/src/lowering.rs",
   ...DEVICES.map((d) => `crates/fs-runtime/tests/${d}.rs`),
   `data/matdb/seed-v1/${SPERT}/properties.tsv`,
+  `data/matdb/seed-v1/${WIRE}/properties.tsv`,
   "data/matdb/seed-v1/uo2-solid-fink2000-iaea1496/properties.tsv",
   "data/matdb/seed-v1/pwr-uo2-pin-to-coolant-vera-dittus-boelter-interface/interface.tsv",
   "data/matdb/seed-v1/shell-heat-transfer-oil-s2-2011/properties.tsv",
 ];
-/** The build-only module, checked to be this commit's and to carry the slices the five devices need. */
+/** The build-only module, checked to be this commit's and to carry the slices the six devices need. */
 function engineOf() {
   const m = buildEngine();
   const commit = m.receipt.source?.commit as string;
@@ -673,7 +736,7 @@ function engineOf() {
 function compute() {
   const t0 = performance.now();
   const engine = engineOf();
-  return { engine, glider: glider(), rotor: rotor(), pin: fuelPin(), fe: fePin(), gears: gears(), seconds: (performance.now() - t0) / 1000 };
+  return { engine, glider: glider(), rotor: rotor(), pin: fuelPin(), fe: fePin(), gears: gears(), bar: fourBar(), seconds: (performance.now() - t0) / 1000 };
 }
 let memo: ReturnType<typeof compute> | undefined;
 /** Every run, computed on first use (so FRANKENSIM_REV is settled by then) and cached by its inputs. */

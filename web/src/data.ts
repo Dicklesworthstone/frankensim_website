@@ -169,8 +169,18 @@ interface Manifest {
   target?: Record<string, { dependencies?: Record<string, unknown> }>;
   workspace?: unknown;
 }
+/** A path dependency inside the crate's own folder (fs-diaphragm-live's fma-shim) is part of the crate, not another one. */
+const ownPart = (dep: unknown) => typeof dep === "object" && dep !== null && "path" in dep && !String(dep.path).startsWith("..");
 /** Its run-time dependencies: [dependencies] and every target's. */
-const runtimeDeps = (toml: Manifest) => [...new Set([toml.dependencies, ...Object.values(toml.target ?? {}).map((t) => t.dependencies)].flatMap((t) => Object.keys(t ?? {})))];
+const runtimeDeps = (toml: Manifest) => [
+  ...new Set(
+    [toml.dependencies, ...Object.values(toml.target ?? {}).map((t) => t.dependencies)].flatMap((t) =>
+      Object.entries(t ?? {})
+        .filter(([, dep]) => !ownPart(dep))
+        .map(([name]) => name),
+    ),
+  ),
+];
 /** The layers a crate's manifest may name: the README's layer inventory. */
 const LAYER_IDS = new Set(Object.keys(layers));
 /** Each crate's layer, description and run-time dependencies, from its Cargo.toml at HEAD. */
@@ -386,6 +396,14 @@ export const residuals = (() => {
   }
   return out.sort((a, b) => b.j - a.j);
 })();
+/** The largest of them, with what it is a residual of: the heat that run gives off, from the receipt's own ratio. */
+export const worstResidual = (() => {
+  const w = residuals[0]!;
+  const rel = (R[w.id]?.errors as Record<string, unknown> | undefined)?.[w.key.replace(/_j$/, "_rel")];
+  if (typeof rel !== "number" || !(rel > 0)) throw Error(`${RECEIPT_FILE}: ${w.id} has the largest energy residual and no relative one: the page cannot say what it is a residual of`);
+  const heat = w.j / rel;
+  return { ...w, rel, heat: heat >= 1000 ? `${Math.round(heat / 1000)} kJ` : `${heat.toPrecision(2)} J` };
+})();
 
 /* The six assemblies whose results a later commit's message records (no receipt carries them yet). */
 const GALLERY_COMMIT = "12c894febc";
@@ -439,7 +457,11 @@ const RESULTS: Record<string, () => Result> = {
   two_body_conduction: () => ({ value: sci(e("two_body_conduction", "hot_temp_k")) + " K", label: "hot block vs closed form", note: `energy closes to ${sci(e("two_body_conduction", "energy_residual_j"))} J`, origin: "receipt" }),
   thermo_mech_slider: () => ({ value: sci(e("thermo_mech_slider", "energy_residual_j")) + " J", label: "energy residual", note: "friction heat routed into the thermal account", origin: "receipt" }),
   shear_film_pair: () => ({ value: sci(e("shear_film_pair", "ledger_accounts_rel")), label: "ledger accounts, relative", note: "viscous film heats the aluminium it shears", origin: "receipt" }),
-  srm1453_slab: () => ({ value: "pass", label: "requirement verdict", note: `heat rate within ${sci(e("srm1453_slab", "heat_rate_rel"))} of the NIST card`, origin: "receipt" }),
+  srm1453_slab: () => {
+    const v = (R.srm1453_slab as { verdict?: { outcome: string; unmeasured_terms: string[] } } | undefined)?.verdict;
+    if (v?.outcome !== "indeterminate" || v.unmeasured_terms.length !== 1) throw Error(`${RECEIPT_FILE}: srm1453_slab's verdict has changed: say what it is now`);
+    return { value: "holds", label: "requirement verdict", note: `heat rate within ${sci(e("srm1453_slab", "heat_rate_rel"))} of the NIST card, but one error term is unmeasured`, origin: "receipt" };
+  },
   two_mass_chain: () => {
     const r = R.two_mass_chain?.errors?.half_step_error_ratio;
     if (!Array.isArray(r)) throw Error("two_mass_chain.half_step_error_ratio");
@@ -564,7 +586,7 @@ const RESULTS: Record<string, () => Result> = {
     find(show("crates/fs-fsim/src/codec.rs"), /expect\("double_pendulum\.fsim admits"\)/, "fs-fsim's admission of the pendulum's file");
     return { value: "0 bits", label: "apart after a snapshot and resume", note: `joint angles and speeds, ${m[2]} steps on from a seal at step ${m[1]}`, origin: "test", run: "twin" };
   },
-  // The aerodynamics, nuclear and gear devices: run when this site is built by FrankenSim's own browser runtime, from
+  // The aerodynamics, nuclear, gear and linkage devices: run when this site is built by FrankenSim's own browser runtime, from
   // their committed files, and each held there to its closed form (src/aeronuc.ts, which stops the build if one strays).
   // A tile gives what emerged.
   glider_phugoid: () => {
@@ -586,6 +608,11 @@ const RESULTS: Record<string, () => Result> = {
   involute_gear_pair: () => {
     const g = aeronuc().gears;
     return { value: sci(g.drift), label: "relative change in the gear-ratio momentum", note: `(z₂/z₁)·I₁ω₁ − I₂ω₂, over ${g.steps} steps of ringing teeth`, origin: "engine" };
+  },
+  planar_four_bar_linkage: () => {
+    const b = aeronuc().bar;
+    const deg = (x: number) => fx(Math.abs(x) * (180 / Math.PI), 1);
+    return { value: `${deg(b.swing)}°`, label: `rocker swing as the crank turns ${deg(b.turned)}°`, note: `its closed loop of links gives ${deg(b.law)}°`, origin: "engine" };
   },
   turek_hron_fsi: () => {
     const m = find(readmeRow("turek_hron_fsi.fsim"), /flag tip deflection \(`([\d.e-]+) m` vs centered symmetry ablation `([\d.e-]+) m`\)/, "Turek-Hron deflection");
@@ -630,6 +657,7 @@ const TITLES: Record<string, string> = {
   fuel_pin_reactivity_step: "Fuel pin, step and scram",
   fuel_pin_fe_centreline: "Fuel pin in 3-D",
   involute_gear_pair: "Spur gear pair",
+  planar_four_bar_linkage: "Four-bar linkage",
 };
 const PHYSICS = ["mechanics", "thermal", "fluid", "electromagnetics", "acoustics"] as const;
 export type Physics = (typeof PHYSICS)[number];
@@ -697,6 +725,21 @@ interface Grade {
   tally: { measures: number; strict: { inside: number; outside: number; no_ruler: number } };
 }
 export const GRADE_FILE = "data/instruments/grade-ledger.jsonl";
+/** What is recorded of each note the ledger names held out, by family; its policy says such notes cannot establish independence. */
+export const HELD_FILE = "data/instruments/held-out-notes.json";
+/** That record in four words: tuned on earlier, render picked by comparing grades, history unclear, nothing recorded. */
+export type HeldHistory = "tuned" | "picked" | "unclear" | "none";
+const heldHistory = (() => {
+  const file = json<{ families: Record<string, { held_out: string[]; development_history?: Record<string, string> }> }>(HELD_FILE);
+  const read = (id: string, text?: string): HeldHistory => {
+    if (text === undefined) return "none";
+    if (/^Tuned in /.test(text)) return "tuned";
+    if (/\b(grades?|graded|scoring)\b/.test(text)) return "picked";
+    if (/^(No prior assignment|Absent from) /.test(text)) return "unclear";
+    throw Error(`${HELD_FILE}: ${id}'s history "${text}" is none of the kinds the page names`);
+  };
+  return new Map(Object.entries(file.families).flatMap(([fam, f]) => f.held_out.map((n) => [`${fam}/${n}`, read(`${fam}/${n}`, f.development_history?.[n])] as const)));
+})();
 /** A note's pitch as a MIDI number, from the start of its id ("Bb4-stop" → 70); null for "crash", "s1-11-s-rig". */
 const midi = (note: string) => {
   const m = /^([A-G])(b|#)?(-?\d)(?![\d])/.exec(note);
@@ -709,6 +752,8 @@ export interface GradedNote {
   family: string;
   note: string;
   heldOut: boolean;
+  /** For a note named held out, what HELD_FILE records of it. */
+  history?: HeldHistory;
   inside: number;
   outside: number;
   /** Measures with no strict spread to grade against (an empty strict ruler in the ledger). */
@@ -737,6 +782,7 @@ export const instruments = (() => {
     family: g.family,
     note: g.note_id,
     heldOut: g.split === "held_out",
+    history: g.split === "held_out" ? heldHistory.get(`${g.family}/${g.note_id}`) : undefined,
     inside: g.tally.strict.inside,
     outside: g.tally.strict.outside,
     noRuler: g.tally.strict.no_ruler,
@@ -745,6 +791,7 @@ export const instruments = (() => {
     reference: g.reference_id ?? "",
   }));
   if (kept.some((g) => g.split !== "held_out" && g.split !== "tuned")) throw Error(`${GRADE_FILE}: a kept row is neither held_out nor tuned`);
+  if (notes.filter((n) => n.heldOut).length !== heldHistory.size || notes.some((n) => n.heldOut && !n.history)) throw Error(`${HELD_FILE} and ${GRADE_FILE} no longer name the same held-out notes`);
   const families = [...new Set(kept.map((g) => g.family))].sort();
   const byPitch = (a: GradedNote, b: GradedNote) => {
     const x = midi(a.note);
@@ -760,6 +807,9 @@ export const instruments = (() => {
     families: families.length,
     heldOut: { notes: kept.filter((g) => g.split === "held_out").length, ...share(kept.filter((g) => g.split === "held_out")) },
     tuned: { notes: kept.filter((g) => g.split === "tuned").length, ...share(kept.filter((g) => g.split === "tuned")) },
+    all: share(kept),
+    /** The notes named held out, counted by what is recorded of them. */
+    histories: Object.fromEntries((["tuned", "picked", "unclear", "none"] as const).map((k) => [k, notes.filter((n) => n.history === k).length])) as Record<HeldHistory, number>,
     byFamily,
     /** Every measure graded, and how many of them had a spread to be graded against. */
     measures: { all: kept.reduce((n, g) => n + g.tally.measures, 0), ruled: kept.reduce((n, g) => n + g.tally.strict.inside + g.tally.strict.outside, 0) },
@@ -991,17 +1041,29 @@ export const drillsSinceReceipt = (() => {
   if (old.length) throw Error(`scripts/e2e/assemblies.sh already held the refusal drills ${old.map((d) => d.tag).join(", ")} when ${RECEIPT_FILE} was retained (${retained.slice(0, 10)}), which does not record them: the page says each was added since`);
   return extra.length;
 })();
-/** The NIST board's requirement at three limits, as the gallery run drills it: pass, fail and "won't say yet". */
+/**
+ * The NIST board's requirement as the gallery run drills it. With both faces held at exactly their set temperatures:
+ * three limits, giving pass, fail and "won't say yet". As filed, each face may drift by its declared tolerance; the card
+ * covers one temperature difference only, so the model-form term is unmeasured and the verdict is held back.
+ */
 export const verdictDrill = (() => {
   const slab = show("examples/assemblies/srm1453_slab.fsim");
   const limit = find(slab, /\(requirement "slab_heat_limit" [^)]*:limit ([\d.]+)W\)/, "srm1453 requirement")[1]!;
-  const fail = find(assembliesScript, new RegExp(`SRM_FAIL=.*\\n.*sed 's/${limit.replace(".", "\\.")}W/([\\d.]+)W/'`), "srm1453 fail drill")[1]!;
-  const ind = find(assembliesScript, new RegExp(`SRM_IND=.*\\n.*sed 's/${limit.replace(".", "\\.")}W/([\\d.]+)W/'`), "srm1453 indeterminate drill")[1]!;
-  const v = (R.srm1453_slab as { verdict?: { outcome: string; fail_drill: string; indeterminate_drill: string; unmeasured_terms: string[] } } | undefined)?.verdict;
-  if (!v || v.outcome !== "pass" || v.fail_drill !== "fail" || v.indeterminate_drill !== "indeterminate" || v.unmeasured_terms.length)
+  find(assembliesScript, /^sed -e '\/envelope boundary-conditions\.\*"cold_face"\/d' .* "\$ASM_DIR\/srm1453_slab\.fsim" > "\$SRM_FIXED"$/m, "srm1453 fixed-face drill");
+  const drill = (name: string) =>
+    find(assembliesScript, new RegExp(`${name}=.*\\n.*sed 's/${limit.replace(".", "\\.")}W/([\\d.]+)W/' "\\$SRM_FIXED"`), `srm1453 ${name} drill`)[1]!;
+  const fail = drill("SRM_FAIL");
+  const ind = drill("SRM_IND");
+  type Fixed = { pass_drill: string; fail_drill: string; indeterminate_drill: string };
+  const v = (R.srm1453_slab as { verdict?: { outcome: string; unmeasured_terms: string[]; fixed_faces?: Fixed } } | undefined)?.verdict;
+  const fixed = v?.fixed_faces;
+  if (v?.outcome !== "indeterminate" || v.unmeasured_terms.join() !== "model-form" || fixed?.pass_drill !== "pass" || fixed.fail_drill !== "fail" || fixed.indeterminate_drill !== "indeterminate")
     throw Error(`${RECEIPT_FILE}: srm1453_slab's verdict drills have changed`);
+  const drift = [...slab.matchAll(/\(envelope boundary-conditions :target "(?:hot|cold)_face" :half-width ([\d.]+)K /g)].map((m) => m[1]!);
+  if (drift.length !== 2 || drift[0] !== drift[1]) throw Error("srm1453_slab.fsim: its two faces no longer declare one tolerance");
+  const difference = find(slab, /temperature-difference (\d+)K/, "srm1453 temperature difference")[1]!;
   const declared = [...slab.matchAll(/\(envelope ([\w-]+) /g)].map((m) => m[1]!);
-  return { limit: Number(limit), fail: Number(fail), indeterminate: Number(ind), declared: [...new Set(declared)] };
+  return { limit: Number(limit), fail: Number(fail), indeterminate: Number(ind), declared: [...new Set(declared)], drift: drift[0]!, difference };
 })();
 /** How many of the receipt's requirement verdicts are a determinate pass, and how many wait on unmeasured terms. */
 export const verdictCounts = (() => {

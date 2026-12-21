@@ -3,7 +3,7 @@
  * from. Run it by hand when the pairs should change; the build only copies its output (media/clips/clips.json says
  * what is there, and the build stops if a file is not the one recorded).
  *
- * Each pair is one note never used for tuning (a held-out note of the committed grade ledger): FrankenSim's offline
+ * Each pair is one note the committed grade ledger names held out (a name, not a blind test: see chapter 06): FrankenSim's offline
  * render of it, and the real recording it is graded against, as the /instrument-tests/ app plays them, with the
  * app's spectrogram of each. The files are read from that app's built data in the FrankenSim checkout
  * (apps/instrument-explorer/dist-cf/instrument-tests/data), which the app builds from its own pipeline; the
@@ -23,7 +23,7 @@ const data = join(fsim, app);
 const dest = join(root, "media/clips");
 mkdirSync(dest, { recursive: true });
 
-/** The pairs: three ways of making a sound (struck, bowed, blown), each a note never used for tuning. */
+/** The pairs: three ways of making a sound (struck, bowed, blown), each a note the grade ledger names held out. */
 const PAIRS: [family: string, note: string][] = [
   ["xylophone", "B4"],
   ["violin", "D4"],

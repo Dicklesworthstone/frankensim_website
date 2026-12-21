@@ -8,7 +8,7 @@
  * fs-tribo), where the gallery's contact and friction pairs end. Pointing at a sector or a chord, tapping it or
  * stepping with the arrow keys reads it out (src/figures/wheel.ts); the readout's box is written at its final size.
  */
-import { contractVersion, residuals } from "./data";
+import { contractVersion, residuals, worstResidual } from "./data";
 import { escape, repo } from "./layout";
 import { icon, powers, share, title } from "./parts";
 import { componentTotals, corpus, coupledWords, domains, DOMAIN_IDS, devices, domainsOnKernel, domainsWithCode, GWORDS, impls, pairs, possiblePairs, coupledDevices, type DomainId, type G } from "./physics";
@@ -198,14 +198,14 @@ const proofs = (): { ic: Parameters<typeof icon>[0]; phrase: string; value: stri
   // result yet (src/data.ts `run`).
   const coupled = devices.filter((d) => d.doms.length >= 2);
   const ran = coupled.filter((d) => !d.result.run).length;
-  const worst = residuals[0]!;
+  const worst = worstResidual;
   const [m, e] = worst.j.toExponential(1).split("e") as [string, string];
   return [
     { ic: "globe", phrase: "Physics domains on one kernel", value: `${domainsOnKernel}`, detail: `of ${domainsWithCode} with code in the repository`, to: "#physics", colour: "#22d3ee" },
     { ic: "cube", phrase: "Physics Components, one contract", value: `${componentTotals.physics}`, detail: `in ${componentTotals.crates} crates, behind contract v${contractVersion}`, to: "#kernel", colour: "#818cf8" },
     { ic: "nodes", phrase: "Domain pairs coupled", value: `${pairs.length}`, detail: ran === coupled.length ? `in ${coupledDevices} devices, each run from its file` : `in ${coupledDevices} devices, ${ran} run from their files`, to: "#coupling", colour: "#f472b6" },
     { ic: "file", phrase: "Cited material and interface cards", value: corpus.cards.toLocaleString("en-US"), detail: `${corpus.properties} properties, ${corpus.interface} interface cards`, to: "#substrate", colour: "#34d399" },
-    { ic: "shield", phrase: "Worst energy residual", value: `${m}×10^${Number(e) < 0 ? "−" : ""}${Math.abs(Number(e))} J`, detail: `across ${residuals.length} receipted runs`, to: "#ledger", colour: "#818cf8" },
+    { ic: "shield", phrase: "Worst energy residual", value: `${m}×10^${Number(e) < 0 ? "−" : ""}${Math.abs(Number(e))} J`, detail: `of ${worst.heat} of heat, across ${residuals.length} receipted runs`, to: "#ledger", colour: "#818cf8" },
   ];
 };
 

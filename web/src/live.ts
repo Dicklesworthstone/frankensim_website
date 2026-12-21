@@ -364,7 +364,7 @@ export const engineFiles = {
  */
 export const engineRecord = {
   shipped: { ...record(module), url: engineFiles.wasm.url, receipt: engineFiles.receipt.url, ran: "every live figure's first view (edit, catch, drum, rotor, parity) and the brake; the module in your tab" },
-  build_only: { ...record(buildOnly), published: false, ran: "the gallery's glider, rotor, fuel pin, 3-D fuel pin and spur gears (src/aeronuc.ts)" },
+  build_only: { ...record(buildOnly), published: false, ran: "the gallery's glider, rotor, fuel pin, 3-D fuel pin, spur gears and four-bar linkage (src/aeronuc.ts)" },
 };
 /** What the page's scripts are told (src/build.ts defines it as FS_ENGINE): where the engine and each device live. */
 export const engineManifest = {
