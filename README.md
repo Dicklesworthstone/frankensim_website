@@ -4,15 +4,35 @@
 # FrankenSim Website
 
 [![Live](https://img.shields.io/badge/live-frankensim.org-06b6d4)](https://frankensim.org)
-[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19-149ECA)](https://react.dev/)
-[![Bun](https://img.shields.io/badge/Bun-1.3-F9F1E1)](https://bun.sh/)
-[![WASM](https://img.shields.io/badge/lab-40%20live%20Rust%20kernels-654FF0)](https://frankensim.org/lab)
+[![Bun](https://img.shields.io/badge/Bun-1.3%2B-F9F1E1)](https://bun.sh/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](#license)
 
-**The marketing and documentation site for [FrankenSim](https://github.com/Dicklesworthstone/frankensim), a certified simulation and design kernel for Rust. Live at [frankensim.org](https://frankensim.org).**
+**Source of [frankensim.org](https://frankensim.org), the site of [FrankenSim](https://github.com/Dicklesworthstone/frankensim): one simulator for all of physics, in Rust.**
 
 </div>
+
+## The site
+
+The live site is in [`web/`](web/): a static build in TypeScript, made with Bun and served by a Cloudflare Worker.
+
+- **One page, nine chapters:** the physics that share one system, what they share, how a device is described, and the checks behind every answer.
+- **FrankenSim in the page:** five figures run its own runtime, compiled to WebAssembly, in the reader's browser. The engine's commit, toolchain and test results are published at [`/engine/BUILD.json`](https://frankensim.org/engine/BUILD.json).
+- **Numbers from the source:** crate counts, gallery results and test totals are read from one named FrankenSim commit. The build stops when a fact it states has moved.
+- **Docs:** [frankensim.org/docs](https://frankensim.org/docs/).
+
+```sh
+git clone https://github.com/Dicklesworthstone/frankensim_website.git
+cd frankensim_website/web
+bun install --frozen-lockfile
+bun run build      # needs a FrankenSim checkout and an engine built from the same commit
+bun run serve      # http://localhost:4410
+```
+
+[`web/README.md`](web/README.md) covers the build, the share cards, the sub-sites and deployment. [`web/engine/README.md`](web/engine/README.md) covers building the engine.
+
+# The earlier site
+
+The repository root still holds the first version, a Next.js app. The site in `web/` replaced it in December 2026, and it is no longer deployed; its `/lab`, `/flagships` and `/e2e` pages now redirect to the current site. The rest of this file describes that version as it was. Its commands still apply to the root folder.
 
 ```bash
 git clone https://github.com/Dicklesworthstone/frankensim_website.git && cd frankensim_website && bun install && bun dev
