@@ -835,7 +835,7 @@
 
     <!-- Fixed Bottom Navigation for Mobile (premium, thumb-friendly) -->
     <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 glass border-t border-gray-200/50 dark:border-gray-700/50 safe-area-bottom"
-         x-show="view !== 'graph'"
+         x-show="!loading && !error && view !== 'graph'"
          x-transition:enter="transition ease-out duration-200"
          x-transition:enter-start="translate-y-full"
          x-transition:enter-end="translate-y-0"
@@ -4430,6 +4430,7 @@
 
     <!-- Database source indicator (positioned above bottom nav on mobile) -->
     <div class="fixed right-4 px-3 py-1 bg-gray-800/80 text-gray-200 text-xs rounded-full z-30 db-indicator"
+         x-show="!loading && !error"
          :class="view === 'graph' ? 'bottom-4' : ''">
       <span x-text="'DB: ' + dbSource"></span>
       <span x-show="meta.issue_count" x-text="' | ' + meta.issue_count + ' issues'"></span>
