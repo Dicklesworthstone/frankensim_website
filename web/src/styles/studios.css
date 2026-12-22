@@ -1,11 +1,11 @@
-/* 08 Built on it, the instruments: each studio's own share card, whole. Two wide cards, then nine in threes from
-   1100 px; two columns below that, with the first card across both (eleven cards: no empty cell). */
+/* Each instrument keeps its whole share card. The opening and closing cards frame the two-column list. */
 .studios {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem;
 }
-.studio:first-child {
+.studio:first-child,
+.studio:last-child {
   grid-column: 1 / -1;
 }
 @media (min-width: 700px) {
@@ -23,6 +23,14 @@
   .studio:first-child,
   .studio:nth-child(2) {
     grid-column: span 3;
+  }
+  .studio:last-child {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+  .studio:last-child .studio-body {
+    padding: 2rem;
   }
 }
 .studio {
@@ -135,17 +143,17 @@
 }
 /* On a phone the two-column cards keep the picture, the name and the piece. */
 @media (max-width: 699px) {
-  .studio:not(:first-child) .studio-line {
+  .studio:not(:first-child, :last-child) .studio-line {
     display: none;
   }
-  .studio:not(:first-child) .studio-body {
+  .studio:not(:first-child, :last-child) .studio-body {
     padding: 0.7rem 0.75rem 0.8rem;
   }
   .studio-piece {
     margin-bottom: 0.6rem;
     font-size: 0.78rem;
   }
-  .studio:first-child .studio-piece {
+  .studio:is(:first-child, :last-child) .studio-piece {
     margin-bottom: 0;
   }
 }

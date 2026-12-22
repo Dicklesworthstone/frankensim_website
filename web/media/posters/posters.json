@@ -459,5 +459,31 @@
         "bytes": 16310
       }
     }
+  },
+  "drum-kit": {
+    "from": "frankensim@b6306755db:apps/instrument-lab/share/drum-kit/opengraph-image.png",
+    "alt": "A stick above a red rack tom. Four milliseconds after an off-centre strike, orange and teal show where the simulated head is moving up and down.",
+    "sha256": "e39363e28eb3b858689224bc4248864cf774521eb9c20703ec0694faebd27e4b",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "drum-kit.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 39538
+      },
+      "-sm": {
+        "file": "drum-kit-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 14582
+      }
+    }
   }
 }

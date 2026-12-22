@@ -1,6 +1,6 @@
 /**
- * The instrument studios: each a site of its own at frankensim.org/<id>/, with a performance to follow in 3D and an
- * instrument to play by hand. The first two take the wide cards (chapter 08, src/chapters/studios.ts).
+ * Each studio has its own site at frankensim.org/<id>/ and an instrument to play by hand.
+ * Most also have a performance to follow in 3D.
  *
  * `line` is what the instrument's own page says you can see there. The pictures are the pages' own share cards, and
  * each picture's alt text is the page's too (`bun run posters`, src/posters.ts).
@@ -28,4 +28,5 @@ export const STUDIOS: Studio[] = [
   { id: "organ", name: "Pipe organ", piece: "Bach, Trio Sonata in E-flat, BWV 525", line: "Follow the air from key to pipe and watch standing waves form in 164 simulated pipes.", play: "/organ/play/", accent: "#d9b45a" },
   { id: "harpsichord", name: "Harpsichord", piece: "Scarlatti, Sonata in A major, K. 208", line: "Follow both banks of strings, hear two soundboards and inspect each pluck.", accent: "#7fc6a4" },
   { id: "classical-guitar", name: "Classical guitar", piece: "Scarlatti, Sonata K. 146", line: "Ten strings. Catch a nail release and see a braced top breathe.", accent: "#e7a552" },
+  { id: "drum-kit", name: "Drum kit", piece: "Four drums, hi-hat, crash and ride", line: "Strike the red tom in the centre, then near the rim. Watch the waves cross the head in slow motion and replay what you heard.", accent: "#f28d68" },
 ];
