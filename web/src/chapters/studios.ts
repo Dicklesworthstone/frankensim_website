@@ -26,7 +26,7 @@ export const renderStudios = () =>
     eyebrow: "The instruments",
     title: "Eleven instruments, *played by physics*.",
     // FrankenSim's rule for demos: say where the behaviour comes from.
-    kicker: "FrankenSim computed each performance offline from the instrument's own physics: strings, reeds, air and wood. Then play it yourself with touch, your keyboard or MIDI, while the physics runs in your browser.",
+    kicker: "FrankenSim computes performances from the physics of strings, reeds, air and wood. The guitar runs in your browser from instrument states saved once a second. Play the instruments yourself with touch, a keyboard or MIDI.",
     body: `<ul class="studios">${STUDIOS.map(card).join("")}</ul>`,
   });
 if (STUDIOS.length !== 11) throw Error(`The studios' title says eleven; src/studios.ts lists ${STUDIOS.length}`);
