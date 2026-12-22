@@ -28,6 +28,8 @@ import {
   LEVEL_NAMES,
   levelDefs,
   MATURITY_FILE,
+  PAGE_GRADE_FILE,
+  pageGrades,
   shownCapabilities,
   stages,
   trackedPaths,
@@ -37,6 +39,7 @@ import { highlight } from "./fsim";
 import { blob, commitUrl, escape, tree } from "./layout";
 import { grouped, icon } from "./parts";
 import { coupledWords } from "./physics";
+import { STUDIOS } from "./studios";
 
 /** GitHub's anchor for a heading's text (inline code's backticks already removed). */
 export const anchor = (text: string) =>
@@ -265,9 +268,52 @@ const glossaryPage: DocPage = {
     .join("")}</dl>`,
 };
 
+/* ---------- The instruments' grades ---------- */
+/** Why an instrument on the front page has no grade yet. */
+const UNGRADED: Record<string, string> = {
+  organ: "The usable recordings are three notes set aside for a later check and one rank of 16-foot pipes.",
+  duduk: "None of the recorded notes is clean enough to measure.",
+  harpsichord: "The reference set has no recording of one.",
+};
+const graded = [...pageGrades]
+  .map(([id, g]) => {
+    const s = STUDIOS.find((x) => x.id === id);
+    if (!s && id !== "music") throw Error(`${PAGE_GRADE_FILE} grades /${id}/, which src/studios.ts does not list`);
+    return { id, name: s?.name ?? "Struck, the piano and drums page", ...g };
+  })
+  .sort((a, b) => b.inside / b.judged - a.inside / a.judged);
+const ungraded = STUDIOS.filter((s) => !pageGrades.has(s.id));
+for (const s of ungraded) if (!UNGRADED[s.id]) throw Error(`/${s.id}/ has no grade in ${PAGE_GRADE_FILE} and no reason in src/docs.ts`);
+const mostMeasures = Math.max(...graded.flatMap((g) => g.notes.map((n) => n.summary.judged)));
+const byNeighbours = graded.filter((g) => g.notes.some((n) => n.summary.against === "neighbouring notes")).map((g) => g.name.toLowerCase());
+const gradesPage: DocPage = {
+  slug: "instrument-grades",
+  url: "/docs/instrument-grades/",
+  title: "Instrument grades",
+  deck: "How close each instrument sounds to a recording of a real one, and where it falls short",
+  group: "Reference",
+  toc: [...graded.map((g) => ({ id: g.id, text: g.name })), ...(ungraded.length ? [{ id: "not-graded", text: "Not graded yet" }] : []), { id: "reading", text: "Reading the tables" }],
+  html: `<p>The instruments on frankensim.org can be played live in the browser. For these grades a program played single notes on each page, saved the sound and compared it with recordings of a real instrument playing the same note. Each comparison has up to ${mostMeasures} measures, among them pitch, brightness, resonances and the speed of the attack.</p>
+<p>Two recordings of the same note on real instruments also differ. A measure counts as <b>within the spread</b> when the page is no farther from a recording than another recording of that note is. With only two or three recordings the spread is a rough guide, and a large multiple can mean that the recordings happened to agree.${byNeighbours.length ? ` For the ${byNeighbours.join(" and ")} there is one recording per note, so neighbouring notes set the spread.` : ""}</p>
+<p>The recital on each page is computed ahead of time and is not graded here.</p>
+${graded
+  .map(
+    (g) => `<h2 id="${escape(g.id)}">${escape(g.name)} <span class="lvl-tag">${g.inside} of ${g.judged}</span></h2><div class="table" tabindex="0" role="region" aria-label="${escape(`${g.name}: note, measures within the spread, recordings, furthest from a recording, pitch`)}"><table><thead><tr><th>Note</th><th>Within the spread</th><th>Recordings</th><th>Furthest from a recording</th><th>Pitch: page, recording</th></tr></thead><tbody>${g.notes
+      .map(
+        ({ note, summary: s, pitch_hz: p }) =>
+          `<tr><td>${escape(note.replace("b", "♭"))}</td><td>${s.inside} of ${s.judged}</td><td>${s.recordings}</td><td>${s.furthest_out.map((m) => `${escape(m.measure)} (${m.times_the_spread.toFixed(1)}×)`).join(", ") || "all within"}</td><td>${p.page.toFixed(1)}, ${p.recording.toFixed(1)} Hz</td></tr>`,
+      )
+      .join("")}</tbody></table></div><p><a class="txt" href="/${escape(g.id)}/">Hear it and play it</a></p>`,
+  )
+  .join("\n")}
+${ungraded.length ? `<h2 id="not-graded">Not graded yet</h2><ul>${ungraded.map((s) => `<li><b>${escape(s.name)}.</b> ${escape(UNGRADED[s.id]!)}</li>`).join("")}</ul>` : ""}
+<h2 id="reading">Reading the tables</h2>
+<p>A number such as 2.0× says how many times the spread the page is from the recording. The totals differ because some measures fit only some notes: a bowed note has no decay, for example. Pitch counts as a measure but has its own column, since a real instrument is often recorded sharp or flat. The recordings are the University of Iowa's Musical Instrument Samples and, for the tin whistle, notes that cernoel published on Freesound. Every measure, with the digest of the engine and of the sound it was taken from, is in <a class="txt" href="${blob(PAGE_GRADE_FILE)}"><code>${PAGE_GRADE_FILE}</code></a>.</p>`,
+};
+
 /* ---------- The book ---------- */
 const GROUPS = ["Start here", "Write a device", "Reference"];
-export const docPages: DocPage[] = [gettingStarted, glossaryPage, ...fromRepo, capabilitiesPage, cratesPage].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
+export const docPages: DocPage[] = [gettingStarted, glossaryPage, ...fromRepo, capabilitiesPage, gradesPage, cratesPage].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
 const slugs = new Set<string>();
 for (const p of docPages) {
   if (slugs.has(p.slug)) throw Error(`Two docs pages share /docs/${p.slug}/`);

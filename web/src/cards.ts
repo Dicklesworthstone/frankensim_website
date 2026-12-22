@@ -14,7 +14,7 @@ import { join, resolve } from "node:path";
 import { hash } from "./assets";
 import { slotGroup } from "./chapters/kernel";
 import { spell } from "./chapters/physics";
-import { catalogue, contractVersion, crates, crateTests, fins, layerInfo, LEVEL_NAMES, parity, shownCapabilities, worstResidual } from "./data";
+import { catalogue, contractVersion, crates, crateTests, fins, layerInfo, LEVEL_NAMES, pageGrades, parity, shownCapabilities, worstResidual } from "./data";
 import { docPages } from "./docs";
 import { highlight } from "./fsim";
 import { COUPLED_LIST, wheelSvg } from "./hero";
@@ -740,6 +740,11 @@ function docsCards(): Card[] {
       stat: { value: `${shown}`, label: "Capabilities", caption: "each at a public level, raised only by evidence" },
       panel: { label: "Levels reached", source: "capability-maturity.json", body: ladder },
       alt: `FrankenSim's docs card: “Capabilities.” ${shown} capabilities at public maturity levels, highest first: ${levels.map((l) => `${LEVEL_NAMES[l]} ${shownCapabilities.filter((c) => c.level === l).length}`).join(", ")}.`,
+    }),
+    docs("instrument-grades", "#e8b56a", {
+      stat: { value: `${pageGrades.size}`, label: "Pages graded", caption: "single notes played live, against recordings of real instruments" },
+      panel: { label: "On this page", source: "page-grades.jsonl", body: () => sectionList("instrument-grades", false, 7) },
+      alt: `FrankenSim's docs card: “Instrument grades.” ${pageGrades.size} live instrument pages graded against recordings of real instruments, among them ${listed(toc("instrument-grades", 7).map((n) => n.toLowerCase()))}.`,
     }),
     docs("crates", "#fb923c", {
       stat: { value: `${withContract}/${crates.length}`, label: "Crates with a contract", caption: "by layer, each with its tests and dependencies" },

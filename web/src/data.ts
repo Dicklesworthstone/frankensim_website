@@ -747,6 +747,32 @@ const midi = (note: string) => {
   const step = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1] as "C"]!;
   return 12 * (Number(m[3]) + 1) + step + (m[2] === "b" ? -1 : m[2] === "#" ? 1 : 0);
 };
+/** Single notes recorded from the instruments' own live pages and graded (apps/instrument-lab/tools/page_grades.py). */
+export const PAGE_GRADE_FILE = "data/instruments/page-grades.jsonl";
+export interface PageGrade {
+  note: string;
+  variant_status: string;
+  page: { url: string };
+  pitch_hz: { page: number; recording: number };
+  summary: { inside: number; judged: number; against: "same note" | "neighbouring notes"; recordings: number; furthest_out: { measure: string; times_the_spread: number }[] };
+}
+/** The current grades by the first part of the page's address (`id` in src/studios.ts), and each instrument's total. */
+export const pageGrades = (() => {
+  const by = new Map<string, { notes: PageGrade[]; inside: number; judged: number }>();
+  for (const g of jsonl<PageGrade>(PAGE_GRADE_FILE)) {
+    if (g.variant_status !== "kept") continue;
+    const id = new URL(g.page.url).pathname.split("/")[1]!;
+    const s = g.summary;
+    if (!(s.judged > 0 && s.inside <= s.judged && s.recordings > 1)) throw Error(`${PAGE_GRADE_FILE}: the summary of ${id} ${g.note} has changed shape`);
+    const e = by.get(id) ?? { notes: [], inside: 0, judged: 0 };
+    e.notes.push(g);
+    e.inside += s.inside;
+    e.judged += s.judged;
+    by.set(id, e);
+  }
+  return by;
+})();
+
 /** One graded note: the share of its measures inside the spread between two real recordings (the strict ruler). */
 export interface GradedNote {
   family: string;

@@ -1,4 +1,5 @@
 import { poster } from "../assets";
+import { pageGrades } from "../data";
 import { escape } from "../layout";
 import { icon, section } from "../parts";
 import { STUDIOS, type Studio } from "../studios";
@@ -10,8 +11,12 @@ const card = (s: Studio, i: number) => {
   const { sm, lg, alt } = poster(s.id);
   if (!alt) throw Error(`The picture of ${s.id} carries no alt text: run \`bun run posters ${s.id}\``);
   const play = `<a class="studio-play" href="${s.play ?? `/${s.id}/`}" aria-label="Play it yourself: ${escape(s.name)}">${icon("play")}Play it yourself</a>`;
+  const g = pageGrades.get(s.id);
+  const grade = g
+    ? `<a class="studio-grade" href="/docs/instrument-grades/#${s.id}" aria-label="${escape(s.name)}: ${g.inside} of ${g.judged} sound measures within the spread of real recordings">${g.inside} of ${g.judged} measures match real recordings</a>`
+    : `<a class="studio-grade" href="/docs/instrument-grades/#not-graded" aria-label="${escape(s.name)}: not graded against real recordings yet">Not graded yet</a>`;
   return `<li class="studio" style="--mc:${s.accent}"><div class="studio-pic"><img src="${sm.url}" srcset="${sm.url} ${sm.width}w, ${lg.url} ${lg.width}w" sizes="${SIZES[Math.min(i, 2)]}" width="${sm.width}" height="${sm.height}" alt="${escape(alt)}" loading="lazy" decoding="async"></div>
-<div class="studio-body"><h4 class="studio-name"><a href="/${s.id}/">${escape(s.name)}</a></h4><p class="studio-piece">${escape(s.piece)}</p><p class="studio-line">${escape(s.line)}</p>${play}</div></li>`;
+<div class="studio-body"><h4 class="studio-name"><a href="/${s.id}/">${escape(s.name)}</a></h4><p class="studio-piece">${escape(s.piece)}</p><p class="studio-line">${escape(s.line)}</p>${grade}${play}</div></li>`;
 };
 
 /** Chapter 08's second section: the instruments, each on a site of its own. */

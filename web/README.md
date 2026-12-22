@@ -48,6 +48,7 @@ Nothing on the page is typed in by hand. `src/data.ts` reads every number from t
 | `docs/MATURITY_LEVELS.md`, `capability-maturity.json` | The levels and their bars; capabilities, their levels, crates, evidence and notes; the first Validated promotion |
 | `data/vv-corpus/level-c/receipts-v1.jsonl` | The three comparisons with published experiments |
 | `data/instruments/grade-ledger.jsonl` | Every graded note: the grade matrix, the best families |
+| `data/instruments/page-grades.jsonl` | Single notes graded from the live instrument pages: `/docs/instrument-grades/` and the line on each instrument card |
 | `data/instruments/held-out-notes.json` | What is recorded of the notes the ledger names held out |
 | `golden-couplings.json`, `trust-root-determinism-matrix.jsonl`, `crates/fs-runtime-wasm/tests/runtime.test.mjs` | Frozen goldens and their pins, determinism cells, the bits the WebAssembly runtime is held to |
 | `.beads/issues.jsonl`, `git log`, `git rev-list` | Issues and closed issues (in all and per week), commits per week since the first |
