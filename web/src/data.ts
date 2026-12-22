@@ -489,6 +489,26 @@ const RESULTS: Record<string, () => Result> = {
   },
   servo_mass: () => ({ value: `${fx(e("servo_mass", "final_offset_m") * 1000, 3)} mm`, label: "PID settling offset", note: `position matches the loop written out to ${sci(e("servo_mass", "pos_m"))} m`, origin: "receipt" }),
   thermostat_pair: () => ({ value: `${fx(e("thermostat_pair", "final_offset_k"), 3)} K`, label: "thermostat's final offset", note: `${f("thermostat_pair", "clamped_samples")} samples at the heater's limit`, origin: "receipt" }),
+  diaphragm_pressure_step: () => {
+    const row = readmeRow("diaphragm_pressure_step.fsim");
+    const m = find(row, /rang at `(\d+) Hz`.*frames `(\d+)` and `(\d+)`/, "open diaphragm pitch and arrivals");
+    return { value: `${m[1]} Hz`, label: "taut film after a pressure step", note: `sound reaches the two microphones at frames ${m[2]} and ${m[3]}`, origin: "readme" };
+  },
+  diaphragm_pickups: () => {
+    const row = readmeRow("diaphragm_pickups.fsim");
+    const m = find(row, /errors were below `([\d.e-]+) Pa` across `(\d+) frames`/, "opposing microphone errors");
+    return { value: `< ${sci(Number(m[1]), 0)} Pa`, label: `peak error over ${Number(m[2]).toLocaleString("en-US")} frames`, note: "add the signals to recover pressure, subtract them for a figure-eight pickup", origin: "readme" };
+  },
+  diaphragm_gas_spring: () => {
+    const row = readmeRow("diaphragm_gas_spring.fsim");
+    const m = find(row, /raised the frequency to `(\d+) Hz`.*pressure change was `([\d.]+) Pa`/, "sealed diaphragm pitch and pressure");
+    return { value: `${m[1]} Hz`, label: "film backed by sealed nitrogen", note: `the gas acts as a spring with a peak pressure change of ${m[2]} Pa`, origin: "readme" };
+  },
+  pneumatic_coupling: () => {
+    const row = readmeRow("pneumatic_coupling.fsim");
+    const m = find(row, /drives gave `(\d+) Hz`.*Reversing one drive gave `(\d+) Hz`/, "coupled diaphragm pitches");
+    return { value: `${m[2]} Hz`, label: "two films moving apart and back", note: `the films move together at ${m[1]} Hz without compressing the gas`, origin: "readme" };
+  },
   drum_strike: () => {
     const a = R.drum_strike?.arrival_samples as Record<string, number> | undefined;
     if (!a || typeof a.batter !== "number" || typeof a.expected_tof !== "number") throw Error("drum_strike.arrival_samples");
@@ -635,6 +655,10 @@ const TITLES: Record<string, string> = {
   rubber_mount_creep_298k: "Rubber mount, 298 K",
   servo_mass: "Servo-held mass",
   thermostat_pair: "Thermostat",
+  diaphragm_pressure_step: "Diaphragm in a baffle",
+  diaphragm_pickups: "Opposing microphones",
+  diaphragm_gas_spring: "Diaphragm over nitrogen",
+  pneumatic_coupling: "Two diaphragms coupled by gas",
   drum_strike: "Two-headed drum",
   steel316_heated_bar: "Heated steel bar",
   nonmatching_thermal_pair: "Mismatched meshes",
