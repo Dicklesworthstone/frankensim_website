@@ -615,7 +615,7 @@
        it again through x-init races database caching and graph startup. -->
   <div x-data="beadsApp()" x-cloak>
     <!-- Navigation header -->
-    <header class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
+    <header x-show="!loading" class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between items-center h-16">
           <!-- Logo and title -->
@@ -917,7 +917,14 @@
     </div>
 
     <!-- Loading state - Premium branded experience -->
-    <div x-show="loading" class="flex flex-col items-center justify-center min-h-[70vh]">
+    <section x-show="startDownload !== null" class="min-h-[70vh] flex flex-col items-center justify-center px-6 text-center">
+      <h1 class="text-2xl font-semibold">Explore the project graph</h1>
+      <p class="mt-3 max-w-xs text-gray-600 dark:text-gray-300">Search issues and follow dependencies in your browser.</p>
+      <p class="mt-5 text-sm font-mono" x-text="loadingMessage"></p>
+      <button type="button" @click="startDownload?.()"
+              class="mt-3 px-6 py-3 rounded-xl font-semibold bg-beads-700 hover:bg-beads-800 text-white">Load project graph</button>
+    </section>
+    <div x-show="loading && !startDownload" role="status" class="flex flex-col items-center justify-center min-h-[70vh]">
       <div class="relative">
         <div class="spinner mb-6"></div>
         <div class="absolute inset-0 flex items-center justify-center">
@@ -4440,8 +4447,7 @@
   <!-- Marked.js for markdown - vendored for offline use -->
   <script src="vendor/marked.min.js"></script>
 
-  <!-- Mermaid.js for dependency graphs - vendored for offline use -->
-  <script src="vendor/mermaid.min.js"></script>
+  <!-- Mermaid loads on demand when an issue's dependency diagram opens. -->
   <script>
     // Initialize Mermaid with theme based on dark mode state
     // Uses Dracula-inspired colors for dark mode, GitHub-inspired for light mode
@@ -4487,12 +4493,6 @@
         }
       };
     }
-    mermaid.initialize(getMermaidConfig());
-
-    // Expose for theme toggle re-initialization
-    window.reinitializeMermaid = function() {
-      mermaid.initialize(getMermaidConfig());
-    };
   </script>
 
   <!-- Force-Graph dependencies (Graph view) - vendored for offline use -->
@@ -4512,6 +4512,6 @@
   <script src="hybrid_scorer.js?v=1783999445"></script>
 
   <!-- Viewer application -->
-  <script src="viewer.js?v=1783999445"></script>
+  <script src="viewer.js?v=mobile-load"></script>
 </body>
 </html>

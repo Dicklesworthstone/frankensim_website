@@ -524,9 +524,7 @@ async function loadChunks(config) {
 /**
  * Load database with caching strategy
  */
-async function loadDatabase(updateStatus) {
-  const SQL = await initSqlJs();
-
+async function loadDatabase(updateStatus, beforeDownload) {
   updateStatus?.('Checking cache...');
 
   // Load config to get cache key
@@ -542,17 +540,17 @@ async function loadDatabase(updateStatus) {
     // Config file may not exist for small DBs
   }
 
-  // Try OPFS cache first
-  if (DB_STATE.cacheKey) {
-    const cached = await loadFromOPFS(DB_STATE.cacheKey);
-    if (cached) {
-      DB_STATE.db = new SQL.Database(cached);
-      DB_STATE.source = 'cache';
-      DIAGNOSTICS.dbSource = 'cache';
-      // Clean up stale cache entries in the background
-      cleanStaleOPFS(DB_STATE.cacheKey).catch(() => {});
-      return DB_STATE.db;
-    }
+  // Ask only on a cache miss, including the single-file fallback.
+  const cached = DB_STATE.cacheKey && await loadFromOPFS(DB_STATE.cacheKey);
+  if (!cached) await beforeDownload?.(config?.total_size);
+  updateStatus?.('Loading sql.js WebAssembly...');
+  const SQL = await initSqlJs();
+  if (cached) {
+    DB_STATE.db = new SQL.Database(cached);
+    DB_STATE.source = 'cache';
+    DIAGNOSTICS.dbSource = 'cache';
+    cleanStaleOPFS(DB_STATE.cacheKey).catch(() => {});
+    return DB_STATE.db;
   }
 
   updateStatus?.('Loading database...');
@@ -2252,6 +2250,7 @@ function beadsApp() {
     // State
     loading: true,
     loadingMessage: 'Initializing...',
+    startDownload: null,
     error: null,
     globalError: null,       // Modal error from ERROR_STATE
     showDiagnostics: false,  // Toggle for diagnostics panel (press 'd')
@@ -2530,9 +2529,20 @@ function beadsApp() {
       });
 
       try {
-        this.loadingMessage = 'Loading sql.js WebAssembly...';
         await loadDatabase((msg) => {
           this.loadingMessage = msg;
+        }, (bytes) => {
+          if (!navigator.connection?.saveData &&
+              !matchMedia('(pointer: coarse), (max-width: 680px)').matches) return;
+          this.loadingMessage = Number.isFinite(bytes) && bytes > 0
+            ? `The issue database is ${(bytes / 1e6).toFixed(1)} MB.`
+            : 'The issue database may be a large download.';
+          return new Promise(resolve => {
+            this.startDownload = () => {
+              this.startDownload = null;
+              resolve();
+            };
+          });
         });
 
         // Check for global errors that may have occurred during loading
@@ -3223,9 +3233,12 @@ function beadsApp() {
       }
 
       try {
-        // Render the diagram
+        // The full diagram library is only needed for this disclosure.
+        await import('./vendor/mermaid.min.js');
+        if (this.selectedIssue !== issue || !this.showDepGraph) return;
+        mermaid.initialize(getMermaidConfig());
         const { svg } = await mermaid.render('dep-graph-' + Date.now(), diagram);
-        this.$refs.depGraph.innerHTML = svg;
+        if (this.selectedIssue === issue) this.$refs.depGraph.innerHTML = svg;
       } catch (err) {
         console.warn('Mermaid render failed:', err);
         this.$refs.depGraph.innerHTML = '<p class="text-red-500 text-center text-sm">Failed to render graph</p>';
@@ -3239,11 +3252,6 @@ function beadsApp() {
       this.darkMode = !this.darkMode;
       localStorage.setItem('darkMode', this.darkMode);
       document.documentElement.classList.toggle('dark', this.darkMode);
-
-      // Re-initialize Mermaid with new theme
-      if (window.reinitializeMermaid) {
-        window.reinitializeMermaid();
-      }
 
       // Re-render visible Mermaid graph if any
       if (this.showDepGraph && this.selectedIssue) {
