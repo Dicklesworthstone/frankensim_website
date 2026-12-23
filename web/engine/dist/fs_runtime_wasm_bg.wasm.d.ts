@@ -1,0 +1,34 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const __wbg_wasmcheckpoint_free: (a: number, b: number) => void;
+export const __wbg_wasmruntime_free: (a: number, b: number) => void;
+export const build_attestation: () => [number, number];
+export const wasmcheckpoint_is_halted: (a: number) => number;
+export const wasmcheckpoint_steps: (a: number) => bigint;
+export const wasmcheckpoint_time_s: (a: number) => number;
+export const wasmruntime_checkpoint: (a: number) => [number, number, number];
+export const wasmruntime_chosenRungs: (a: number) => [number, number];
+export const wasmruntime_inputs: (a: number) => [number, number];
+export const wasmruntime_is_halted: (a: number) => number;
+export const wasmruntime_ledger: (a: number) => [number, number];
+export const wasmruntime_load: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: bigint) => [number, number, number];
+export const wasmruntime_loadWithConfig: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: bigint, i: number, j: number, k: number) => [number, number, number];
+export const wasmruntime_precision: (a: number) => [number, number];
+export const wasmruntime_probes: (a: number) => [number, number];
+export const wasmruntime_read_probes: (a: number, b: number, c: number, d: any) => [number, number, number];
+export const wasmruntime_render_f32: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => number;
+export const wasmruntime_restore: (a: number, b: number) => [number, number];
+export const wasmruntime_set_input: (a: number, b: number, c: number) => [number, number];
+export const wasmruntime_set_input_by_name: (a: number, b: number, c: number, d: number) => [number, number];
+export const wasmruntime_snapshot_len: (a: number) => number;
+export const wasmruntime_step: (a: number, b: number) => [bigint, number, number];
+export const wasmruntime_steps: (a: number) => bigint;
+export const wasmruntime_take_refusal: (a: number) => [number, number];
+export const wasmruntime_time_s: (a: number) => number;
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
+export const __externref_table_dealloc: (a: number) => void;
+export const __wbindgen_malloc: (a: number, b: number) => number;
+export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+export const __wbindgen_start: () => void;

@@ -1,0 +1,119 @@
+{
+  "schema": "frankensim-website-engine-build-v1",
+  "source": {
+    "repo": "https://github.com/Dicklesworthstone/frankensim",
+    "commit": "417cd3c5e7b9b7a7121ffd559a566b4a8d31b956",
+    "crate": "crates/fs-runtime-wasm",
+    "requested": "417cd3c5e7b9b7a7121ffd559a566b4a8d31b956",
+    "copy": "git archive of the commit: the crate's path-dependency closure (83 crates, optional dependencies included), the 53 files outside them that their sources name in include_str!/include_bytes!, Cargo.toml, Cargo.lock, constellation.lock, rust-toolchain.toml, .cargo/config.toml and examples/. Uncommitted work in the checkout is not in the build.",
+    "asupersync": {
+      "repo": "https://github.com/Dicklesworthstone/asupersync",
+      "commit": "525786bf12cc2e71ecc39dc942f19f1c5596d6be",
+      "copy": "git archive of HEAD, whole tree, at ../asupersync beside the FrankenSim copy (the runtime's path dependency ../../../asupersync)"
+    }
+  },
+  "build": {
+    "toolchain": "1.99.0-nightly (3659db0d3 2026-07-05), from FrankenSim's rust-toolchain.toml",
+    "cargo": "cargo 1.99.0-nightly (2f0e7011e 2026-07-05)",
+    "host": "Darwin arm64",
+    "command": "cargo lbuild --manifest-path crates/fs-runtime-wasm/Cargo.toml --locked --offline --lib --release --target wasm32-unknown-unknown -j 2 --features fs-runtime/aero-slices",
+    "cargo_features": [
+      "fs-runtime/aero-slices"
+    ],
+    "cargo_features_note": "build.sh's FEATURES, passed to cargo as --features: opt-in features of the crate's dependencies that fs-runtime-wasm does not turn on itself (fs-runtime's aero-slices lowers flight bodies and rotors, nuclear-slices point-reactor fuel, conduction-slices finite-element thermal bodies). Empty: the crate as it declares itself.",
+    "rustflags": "-Z threads=4 and --remap-path-prefix for the source copy, the cargo registry, the target directory and the toolchain's rust-src (module paths read /target/src/fs-417cd3c5e7b9_as-525786bf12cc/{frankensim,asupersync}/..., /cargo-registry/... and /rustc/<commit>/...). FrankenSim's .cargo/config.toml sets build.rustflags = '-Z threads=4'; RUSTFLAGS replaces it, so it is repeated.",
+    "env": {
+      "CARGO_INCREMENTAL": "0",
+      "CARGO_BUILD_JOBS": "2",
+      "FRANKENSIM_DEPGRAPH_SALT": "from FrankenSim's .cargo/config.toml [env]"
+    },
+    "profile": "release as the crate's own workspace declares it (no [profile] section: opt-level 3, codegen-units 16, no LTO)",
+    "cargo_seconds": 52,
+    "build_sh_seconds_before_receipt": 145,
+    "lockfile": {
+      "committed_sha256": "85abbfc393a257025275a2844504906c4a6d19baeb1829a474a5963ae457616e",
+      "used_sha256": "85abbfc393a257025275a2844504906c4a6d19baeb1829a474a5963ae457616e",
+      "used_equals_committed": true,
+      "used_equals_checkout_working_tree": true,
+      "refreshed": [],
+      "note": "The build ran with --locked --offline against the lock named used_sha256 (dist/Cargo.lock). When FrankenSim's committed lock refuses --locked against the sibling checkouts, `cargo metadata --offline` refreshes the copy's lock once and `refreshed` lists what moved; the checkout's lock is never written."
+    },
+    "bindgen": "wasm-bindgen 0.2.128 --target web --out-name fs_runtime_wasm (CLI version equals the lock's wasm-bindgen)",
+    "wasm_opt": "wasm-opt version 125: -O3 --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int --enable-mutable-globals --enable-reference-types --enable-multivalue",
+    "raw_wasm": {
+      "bytes": 11110499,
+      "sha256": "5df1e130cbf8a58baf2a2aead22df21d3f55bf5b2bb55c0fb523b569a3930ae8"
+    }
+  },
+  "artifacts": {
+    "fs_runtime_wasm_bg.wasm": {
+      "bytes": 7796767,
+      "gzip_9": 2716030,
+      "brotli_11": 1945457,
+      "sha256": "e5c8a14ba69c0df805959c8247ad581f50ff241e164326181a5497780d8e151e"
+    },
+    "fs_runtime_wasm.js": {
+      "bytes": 21461,
+      "gzip_9": 4657,
+      "brotli_11": 4082,
+      "sha256": "75f59f8459409661f78b0e56f1f551710289feccb58cf904a568dbee38aec72a"
+    },
+    "fs_runtime_wasm.d.ts": {
+      "bytes": 7362,
+      "gzip_9": 2094,
+      "brotli_11": 1746,
+      "sha256": "e935a0f183b185a508cba7d27d69a5fbbf38025c4e679256a641814dc9019904"
+    },
+    "fs_runtime_wasm_bg.wasm.d.ts": {
+      "bytes": 2501,
+      "gzip_9": 505,
+      "brotli_11": 430,
+      "sha256": "87f16855f82cc68a4c1ba96363f46749b5a15ba211af3caee6bba0c67c88241f"
+    },
+    "Cargo.lock": {
+      "bytes": 49069,
+      "gzip_9": 10965,
+      "brotli_11": 9255,
+      "sha256": "85abbfc393a257025275a2844504906c4a6d19baeb1829a474a5963ae457616e"
+    }
+  },
+  "tests": {
+    "file": "crates/fs-runtime-wasm/tests/runtime.test.mjs at the source commit (the copy's), unchanged",
+    "runner": "node v26.8.1 --test, FS_RUNTIME_WASM_PKG = a --target nodejs binding of this same module (byte-identical .wasm)",
+    "passed": 6,
+    "failed": 0,
+    "results": [
+      {
+        "test": "G1: gravity drives 3D networks and projects onto a declared piston guide",
+        "result": "pass",
+        "ms": 589.9
+      },
+      {
+        "test": "checkpoint restores staged inputs, render history and refusal state",
+        "result": "pass",
+        "ms": 9.6
+      },
+      {
+        "test": "forced_oscillator.fsim wasm matches native Rust bit-for-bit",
+        "result": "pass",
+        "ms": 5.5
+      },
+      {
+        "test": "bad pack framing refuses with canonical JSON",
+        "result": "pass",
+        "ms": 0.5
+      },
+      {
+        "test": "drum_strike.fsim wasm matches native Rust (f32 bit-for-bit, f64 <= 1e-10 Pa)",
+        "result": "pass",
+        "ms": 708.7
+      },
+      {
+        "test": "elevator.fsim wasm arrests falling platform from pawl-rack contact and free-falls when leaf spring is edited out (.13.1)",
+        "result": "pass",
+        "ms": 1740.5
+      }
+    ]
+  },
+  "built_at": "2026-12-21T22:46:08Z"
+}
