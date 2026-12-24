@@ -485,5 +485,31 @@
         "bytes": 14582
       }
     }
+  },
+  "trumpet": {
+    "from": "https://frankensim.org/trumpet/trumpet.jpg (fetched 2026-12-24)",
+    "alt": "A silver B-flat trumpet cut open to show the pressure wave inside its tube",
+    "sha256": "78749e40e01bb64d39fb84f7e0896666d8f3aede6adfb0f90857dfbcf148010f",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "trumpet.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 91048
+      },
+      "-sm": {
+        "file": "trumpet-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 30894
+      }
+    }
   }
 }
