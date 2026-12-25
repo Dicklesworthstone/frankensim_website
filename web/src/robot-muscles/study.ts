@@ -47,12 +47,12 @@ export const pads = [
   { name: "19 kPa", volume: 17.982013491005624, layers: 141, young: material },
   { name: "46.65 kPa fit", volume: 33.71627529563555, layers: 274, young: modulusFit },
 ].map(s => ({...s, capacity:padCapacity(s.young, s.layers, s.volume)}));
-export function grip(mass: number, offset: number, mu: number, cap: number) {
-  const far = mass*g/2 * (1+offset/halfSpan), near = mass*g-far;
+export function grip(mass: number, offset: number, mu: number, cap: number, span=halfSpan*2) {
+  const far = mass*g/2 * (1+2*offset/span), near = mass*g-far;
   const peak = Math.max(Math.abs(far),Math.abs(near))/(2*mu);
   return {
     far, near, peak, total: (Math.abs(far)+Math.abs(near))/mu, fits: peak<=cap,
-    allowance: halfSpan*(cap*4*mu/(mass*g)-1),
+    allowance: span/2*(cap*4*mu/(mass*g)-1),
   };
 }
 export function elbow(mass: number, reach: number, radius: number) {
@@ -67,4 +67,4 @@ export const mismatch = (offsetPct: number, share: number) =>
   8 * Math.abs(1-2*share) * Math.abs(Math.sin(Math.PI*offsetPct/100));
 export const peakVoltage = (stressKPa: number, sign: -1 | 1) => 25 + sign*.125*stressKPa;
 export const titre = "Robot muscles, without motors.";
-export const summary = "A guitar string needs a fingertip that lets go. A vacuum cleaner needs a grip that holds. Can one electric muscle do both?";
+export const summary = "Can the same hand pluck a guitar string and carry a vacuum cleaner? Design the muscle, change the load and run FrankenSim’s Rust engine in your browser.";

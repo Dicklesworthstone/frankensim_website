@@ -33,11 +33,11 @@ export function faces(run:Run,i:number) {
     ${label(260,105,text,color)}
     ${label(13,105,fmt(run.lines.charge![i]!,2)+" µC","#a2b8c4","start")}`);
 }
-export function handle(mass:number,offset:number,mu:number,index:number,bearing:boolean) {
-  const pad=pads[index]!, q=grip(mass,offset,mu,pad.capacity), ok=bearing?q.near>=-1e-8:q.fits;
-  const x = 260+offset*4;
+export function handle(mass:number,offset:number,mu:number,index:number,bearing:boolean,span=60,acceleration=0,capacity=pads[index]!.capacity) {
+  const effective=offset+150*acceleration/g, q=grip(mass,effective,mu,capacity,span), ok=bearing?Math.min(q.near,q.far)>=-1e-8:q.fits;
+  const x=260+offset*3.5, left=260-1.75*span, right=260+1.75*span;
   const station = (force:number, pos:number)=>{
-    const per=Math.abs(force)/(2*mu), overload=bearing?force<0:per>pad.capacity;
+    const per=Math.abs(force)/(2*mu), overload=bearing?force<0:per>capacity;
     const c=overload?danger:cool;
     return `<g transform="translate(${pos} 0)">
       ${bearing?`<path d="M-29 139v34l9 9h40l9-9v-34Z" fill="url(#grSteel)" stroke="#7994a2"/>
@@ -49,23 +49,24 @@ export function handle(mass:number,offset:number,mu:number,index:number,bearing:
         ${label(0,28,bearing?fmt(force)+" N":fmt(per,3)+" N",c)}
       </g>`;
   };
-  const picture=svg("Handle with two stations 60 mm apart. The gold arrow locates the load.",269,`<defs>${chrome("grSteel")}</defs>
+  const picture=svg(`Handle with two stations ${span} mm apart. The gold arrow locates the load.`,260,`<defs>${chrome("grSteel")}</defs>
     <path d="M260 45v188" stroke="#8ba4b0" stroke-dasharray="3 5"/>
     <rect x="30" y="106" width="460" height="29" rx="14.5" fill="url(#grSteel)" stroke="#8a9aa5"/>
     ${lines(49,i=>`<path d="M${66+i*8} 108l-6 25" stroke="#02070a" opacity=".35" stroke-width="2"/>`)}
     <path d="M48 120H472" stroke="white" opacity=".19"/>
-    <path d="M140 212v16m0-8h240m0-8v16" stroke="#6a8394"/>
-    ${label(260,245,"60 mm span")}
-    ${station(q.near,140)}${station(q.far,380)}
+    <path d="M${left} 212v16m0-8H${right}m0-8v16" stroke="#6a8394"/>
+    ${label(260,245,span+" mm span")}
+    ${station(q.near,left)}${station(q.far,right)}
+    ${acceleration?`<path d="M${260+3.5*effective} 95v65" stroke="#ffd596" stroke-width="3" stroke-dasharray="4 3"/>`:""}
     <g transform="translate(${x},0)"><circle cy="121" r="6" fill="${warm}" stroke="#14212b" stroke-width="2"/>
     ${forceArrow(0,125,68,warm)}
     <rect x="-42" y="183" width="84" height="29" rx="9" fill="#39281d" stroke="#9f7443"/>
     ${label(0,202,fmt(mass,1)+" kg",warm)}</g>`);
-  const result=bearing?(q.near<0?"The near support would need to pull down. Add retention or widen the span.":q.near<1e-6?"The near support is unloaded. There is no tipping margin.":"Both stations push upward. Friction is unnecessary for this vertical load."):
-    q.fits?"The more heavily loaded pair stays within its modeled limit.":q.total<=4*pad.capacity?"Total squeeze looks sufficient. The forward pair is overloaded.":"Even the combined capacity falls short of the required squeeze.";
+  const result=bearing?(q.near<0?"The near end lifts. Widen the span to bring the load back over the support.":q.near<1e-6?"The near support just loses contact.":acceleration?"Both contacts carry load. The dashed line shows where the combined reaction acts.":"Both stations push upward. The weight rests directly on the ledge."):
+    q.fits?"Both pairs stay within their force limits.":q.total<=4*capacity?"The hand has enough squeeze overall. The forward pair needs more than it can supply.":"Try support from below to carry this load directly.";
   return `<p class="micro read-label">${bearing?"Vertical reaction at each seat":"Squeeze per pad · two pads per station"}</p>${picture}
-    <div class="stats">${bearing?stat("Weight",fmt(mass*g),"N")+stat("Tipping margin",fmt(30-offset,1),"mm"):
-      stat("Total required",fmt(q.total),"N")+stat("Per pad limit",fmt(pad.capacity),"N")+stat("Most loaded",fmt(q.peak,3),"N")}</div>
+    <div class="stats">${bearing?stat("Weight",fmt(mass*g),"N")+stat("Effective offset",fmt(effective),"mm")+stat("Tipping margin",fmt(span/2-Math.abs(effective),1),"mm"):
+      stat("Total required",fmt(q.total),"N")+stat("Per pad limit",fmt(capacity),"N")+stat("Most loaded",fmt(q.peak,3),"N")}</div>
     <p class="verdict ${ok?"":"fail"}">${result}</p>`;
 }
 export function reach(mass:number,mm:number,radius:number) {

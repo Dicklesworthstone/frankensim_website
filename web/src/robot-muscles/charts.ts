@@ -20,6 +20,7 @@ export const download = (id:string) => `<a href="${reveal(id)}" download>${icon(
 type Plot = { id:string; line:string; label:string; unit:string; max:number; min:number; digits:number; marks:string[];
   compare?: [string,string,string]; guide?: number; stop?:number; factor?:number; start?:number; end?:number; cursor?:number };
 const cyan = "#4ee7f2", amber="#ffc07c";
+export const peakIndex=(v:number[])=>v.reduce((best,y,j)=>Math.abs(y)>Math.abs(v[best]!)?j:best,0);
 // The same scale is kept when swapping cases. The axes are HTML so that the type stays legible at phone widths.
 export function plot(runs:Runs, opt:Plot) {
   const { id, line, label, unit, max, min, digits, compare, marks, guide, stop, factor=1, start=0 } = opt;
@@ -29,7 +30,7 @@ export function plot(runs:Runs, opt:Plot) {
   const y = (v:number)=>100*(max-v)/(max-min);
   const points = (xs:number[])=>xs.map((v,i)=>`${(i*600/(xs.length-1)).toFixed(2)},${y(v).toFixed(3)}`).join(" ");
   const path = points(one);
-  const i = opt.cursor ?? one.reduce((best,v,j)=>Math.abs(v)>Math.abs(one[best]!) ? j : best,0);
+  const i = opt.cursor ?? peakIndex(one);
   const ms = (i+start)*run.stepMs;
   const t = (one.length-1)*run.stepMs>1000;
   const tick = t ? fmt(ms/1000,2)+" s" : fmt(ms,ms%1?2:0)+" ms";

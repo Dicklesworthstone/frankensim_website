@@ -1,5 +1,5 @@
 /** After the mechanism review, several of the original force and speed estimates were withdrawn. */
-const materials = [
+export const materials = [
   ["A polarized latch", "Let residual polarization hold two surfaces together. Check whether screening removes adhesion after the terminals are shorted."],
   ["A taut relaxor film", "Release a prestretched film electrically. Measure how much useful travel remains after elastic return."],
   ["Auxetic PTFE", "Squeeze the thickness of an unusual porous sheet to shorten its length. Check the sign of the capacitance slope under tension first."],
@@ -14,7 +14,7 @@ const materials = [
   ["A responsive sheath", "Limit a change in local chemistry to a thin interface. Check the charge and delay required for a complete reset."],
   ["A change of molecular shape", "Test whether electrical bias could shift a helical segment. Rotation of an intact segment is a simpler explanation for the same motion."],
 ];
-const mechanisms = [
+export const mechanisms = [
   ["Torso support", "A yoke brings the load closer to the body. Measure what steering freedom it costs and how the arm picks up the load."],
   ["A spring charged between gestures", "Meter stored work into short bursts. Refilling 20 J in 10 s at an assumed 1% efficiency would take 200 W."],
   ["A wrap with an electrical clamp", "Trade tail force for friction around a stationary guide. Check the release force after dust or moisture changes the friction."],
@@ -26,7 +26,7 @@ const mechanisms = [
   ["A film inside a braid", "Turn radial growth into axial pull. The braid must first cancel the film’s own lengthening."],
   ["An expanding film and yoke", "Reverse the direction of an expanding column. Check loaded work per layer before multiplying the layer count."],
 ];
-const alternatives = [
+export const alternatives = [
   ["A separate pad", "Compare one stack and a broad mechanical stop with a larger bank pulling the whole finger."],
   ["A supporting strap", "Carry the handle on curled fingers and route load through the palm and arm. Test off-center release."],
   ["Slow posture adjustment", "Use thin shape memory strands only for adjustments. Measure cooldown inside a bundle."],
@@ -38,12 +38,6 @@ const alternatives = [
   ["A release edge", "Use the small bending element only to free a loaded contact. Measure lateral force, timing scatter and sound."],
   ["A crimped web", "Let three strands engage at different extensions. Compare creep, release and residual stretch against ordinary webbing."],
 ];
-export const concepts = materials.length + mechanisms.length;
-export const controls = alternatives.length;
-export function ideaBook() {
-  return [[materials, "material concepts"], [mechanisms, "joint and transmission concepts"], [alternatives, "bench comparisons"]].map(pair=>{
-    const rows=pair[0] as string[][];
-    return `<details class="book"><summary>${rows.length} ${pair[1]}</summary>
-    <dl>${rows.map(([term,text])=>`<div><dt>${term}</dt><dd>${text}</dd></div>`).join("")}</dl></details>`;
-  }).join("");
-}
+export const conceptIds = ["CCM5","CCM4","CCM2","AGYM2","CCM1","CODM2","CCM3","CODM1","AGYM3","AGYM4","CODM3","AGYM5","AGYM1",
+  "COD3","AGY5","COD5","AGY3","AGY4","COD1","COD4","AGY2","COD2","AGY1","A1","A2","A3","A4","A5","M1","M2","M3","M4","M5"];
+export const ideas = Object.fromEntries([...materials, ...mechanisms, ...alternatives].map((row, i) => [conceptIds[i]!, row]));

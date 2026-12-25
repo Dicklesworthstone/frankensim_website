@@ -5,6 +5,13 @@ import type { Run, Runs } from "./study";
 import { fmt, heroPlot, heroStats, icon, notes } from "./charts";
 import { faces, handle, material, overlap, reach } from "./diagrams";
 import { labs, type Lab, result, swing } from "./panels";
+import { instruments, playback } from "./instruments";
+import { position } from "./apparatus";
+import { connectBook } from "./investigation";
+import { connectDelay } from "./delay";
+import { connectBridge } from "./bridge";
+import { solve, type Solver } from "./grasp";
+import { pads } from "./study";
 
 const runs: Runs = Object.fromEntries((data.runs as unknown as Run[]).map(r => [r.id, r]));
 const $ = <T extends HTMLElement = HTMLElement>(selector:string,scope:ParentNode=document) => scope.querySelector<T>(selector)!;
@@ -12,6 +19,9 @@ const value = (id:string) => $<HTMLInputElement>("#"+id).valueAsNumber;
 const selected = (group:string) => $(`[data-select="${group}"] [aria-pressed="true"]`).dataset.option!;
 const deck = $("#pulses");
 const play = $<HTMLButtonElement>(".play",deck);
+instruments();
+connectBook();
+connectDelay();
 
 function read(input:HTMLInputElement) {
   const plot=input.closest<HTMLElement>(".plot")!, d=plot.dataset;
@@ -26,7 +36,22 @@ function read(input:HTMLInputElement) {
   const second=d.compare ? d.name+" "+fmt(run.lines[d.compare]![sample]!*Number(d.factor),Number(d.digits))+" "+d.unit:"";
   if(second) $("[data-secondary]",plot).textContent=second;
   if(d.line==="force") $("[data-faces]").innerHTML=faces(run,sample);
+  const station=input.closest<HTMLElement>("[data-station]");
+  if(station) position(station,run,d.line!,sample);
   input.setAttribute("aria-valuetext",label+" "+second);
+}
+
+const stopMotion=new Map<HTMLElement,(at:number)=>void>();
+for(const root of document.querySelectorAll<HTMLElement>("[data-station]")) {
+  const btn=$<HTMLButtonElement>("[data-animate]",root);
+  const name=$(".options",root).getAttribute("aria-label")!.toLowerCase();
+  stopMotion.set(root,playback(root,btn,name,p=>{
+    const range=$<HTMLInputElement>("[data-scrub]",root);
+    const index=Math.round(Number(range.max)*p);
+    if(index===range.valueAsNumber) return;
+    range.valueAsNumber=index;
+    read(range);
+  }));
 }
 
 let frame=0, pausedAt=0;
@@ -58,30 +83,76 @@ document.addEventListener("visibilitychange",()=>{ if(document.hidden && frame) 
 new IntersectionObserver(entries=>{ if(!entries.at(-1)!.isIntersecting && frame) stop(); }).observe(deck);
 window.addEventListener("scroll",()=>{if(frame)stop();},{passive:true});
 
+let solver:Solver | undefined;
+let selectedLimit:number|undefined;
+let chosen="";
+function setOption(group:string,id:string){
+  document.querySelectorAll<HTMLButtonElement>(`[data-select="${group}"] button`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.option===id)));
+}
+function setValues(values:Record<string,number>){
+  for(const [id,n] of Object.entries(values)) {
+    const input=$<HTMLInputElement>("#"+id);
+    input.valueAsNumber=n;
+    adjust(input,false);
+  }
+}
+connectBridge((run,c,expand,center)=>{
+  solver=run;
+  if(c) {
+    selectedLimit=(expand?c.free:c.fixed).hold.minN;
+    chosen=(c.chem?c.id+"% PU":fmt(c.volumeCM3)+" cm³")+" · "+(expand?"expanding":"fixed");
+    setOption("support","pinch");setOption("pad","chosen");
+    if(center)setValues({mass:2,offset:0,friction:.6});
+  }
+  updateGrip();
+});
+$("[data-steer]").addEventListener("click",()=>{
+  setOption("support","ledge");
+  setValues({mass:2,offset:20,span:60,acceleration:1});
+  updateGrip();
+  $("#contact").scrollIntoView({block:"center"});
+});
 function updateGrip() {
   const ledge=selected("support")==="ledge";
+  const choice=selected("pad");
+  const pad=choice==="fit"?1:0;
+  const cap=choice==="chosen"&&selectedLimit!==undefined?selectedLimit:pads[pad]!.capacity;
+  const mass=value("mass"),offset=value("offset"),mu=ledge ? .6 : value("friction");
+  const span=ledge?value("span"):60, acceleration=ledge?value("acceleration"):0;
   $("#pad-controls").hidden=ledge;
-  $("#contact").innerHTML=handle(value("mass"),value("offset"),value("friction"),selected("pad")==="fit"?1:0,ledge);
+  $("#seat-controls").hidden=!ledge;
+  $("#contact").innerHTML=handle(mass,offset,mu,pad,ledge,span,acceleration,cap);
+  if(!solver) return;
+  const r=solve(solver,{grip:ledge?"shelf":"pinch",mass,offset:offset/1000,span:span/1000,mu,acceleration,limit:ledge?90:4*cap});
+  const material=ledge?"Support below · μ 0.6":choice==="chosen"?chosen:pads[pad]!.name+" · expanding";
+  $("[data-live-contact]").innerHTML=`<span class="micro">FrankenRobotics · Live</span>
+    <strong>${r.ok?fmt(r.torque,3)+" N·m at the wrist":ledge?"Move the supports apart":"Increase the grip or add support"}</strong>
+    <span>${material}</span>
+    <small>${r.ok?`${fmt(r.normal)} N total normal force. ${ledge?"Both support reactions are nonnegative.":"Check each pad against its own limit too."}`:
+        ledge?"This span needs another point of contact.":"The required squeeze exceeds the combined capacity of the pads."}</small>`;
 }
-function adjust(input:HTMLInputElement) {
+function adjust(input:HTMLInputElement,recalculate=true) {
   const v=input.valueAsNumber;
   input.style.setProperty("--set",100*(v-Number(input.min))/(Number(input.max)-Number(input.min))+"%");
   $<HTMLOutputElement>("output",input.parentElement!).value=fmt(v,Number(input.dataset.precision))+input.dataset.unit;
+  if(!recalculate) return;
   if(input.id==="stress") $("#response").innerHTML=material(v);
   else if(input.id==="registration") $("#lap").innerHTML=overlap(v);
-  else if(["mass","offset","friction"].includes(input.id)) updateGrip();
+  else if(["mass","offset","friction","acceleration","span"].includes(input.id)) updateGrip();
   else $("#moment").innerHTML=reach(value("payload"),value("reach"),value("radius"));
 }
 document.addEventListener("input",event=>{
   const input=event.target;
   if(!(input instanceof HTMLInputElement)) return;
   if(input.hasAttribute("data-scrub")) {
+    const station=input.closest<HTMLElement>("[data-station]");
+    if(station) stopMotion.get(station)!(input.valueAsNumber===Number(input.max)?0:input.valueAsNumber/Number(input.max));
     if(deck.contains(input)) {
       pausedAt=6000*input.valueAsNumber/Number(input.max);
       stop(pausedAt>=6000);
     }
     read(input);
-  } else if(input.closest(".dial")) adjust(input);
+  } else if(input.closest(".dial") && !input.closest(".rig")) adjust(input);
 });
 $("[data-center]").addEventListener("click",()=>{
   const offset=$<HTMLInputElement>("#offset");
@@ -101,6 +172,11 @@ document.querySelectorAll<HTMLElement>("[data-select]").forEach(group=>group.add
   } else if(key==="support"||key==="pad") updateGrip();
   else if(key==="motion") $("#pendulum").innerHTML=swing(runs,id);
   else if(key in labs) $("[data-results]",group.parentElement!).innerHTML=result(runs,key as Lab,id);
+  const station=group.closest<HTMLElement>("[data-station]");
+  if(station) {
+    stopMotion.get(station)!(0);
+    read($<HTMLInputElement>("[data-scrub]",station));
+  }
 }));
 
 const copy=$("[data-copy]");

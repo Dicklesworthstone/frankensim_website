@@ -43,7 +43,7 @@ export function result(runs:Runs,k:Lab,id:string) {
 }
 export function bench(runs:Runs,k:Lab) {
   const id=labs[k][0]!;
-  return `<figure class="bench" data-bench="${k}"><figcaption><strong>${names[k]}</strong><span class="source">Native replay</span></figcaption>
+  return `<figure class="bench" id="${k}" data-bench="${k}"><figcaption><strong>${names[k]}</strong><span class="source">Native replay</span></figcaption>
     ${control(k,names[k],labs[k],id,k==="release"?{light:"1 N·s/m",fixed:"2 N·s/m"}:titles)}
     <div data-results>${result(runs,k,id)}</div></figure>`;
 }
