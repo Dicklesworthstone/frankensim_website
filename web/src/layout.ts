@@ -115,6 +115,7 @@ const columns = (): [heading: string, links: [label: string, href: string][]][] 
       ["Chronometer", "/chronometer/"],
       ["Steam turbine", "/turbine/"],
       ["Kitchen Lab", "/kitchen-lab/"],
+      ["Robot muscles", "/robot-muscles/"],
       ["Music", "/music/"],
       ["Instrument tests", "/instrument-tests/"],
       ["Music plan", "/music-plan/"],
