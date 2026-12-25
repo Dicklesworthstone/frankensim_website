@@ -511,5 +511,31 @@
         "bytes": 30894
       }
     }
+  },
+  "drums": {
+    "from": "https://frankensim.org/drums/opengraph-image-507a2ce29ae9.png (fetched 2026-12-25)",
+    "alt": "A red sparkle drum kit with bronze cymbals, two hammered copper kettledrums and a pair of striped wooden bongos, seen from above the player’s seat in warm and blue light.",
+    "sha256": "507a2ce29ae9e8d7b3c127d72ccf57197870f69def22d23cfe7f2d8a561448c3",
+    "crop": [
+      0,
+      0,
+      1200,
+      630
+    ],
+    "scale": 1,
+    "files": {
+      "lg": {
+        "file": "drums.webp",
+        "width": 1200,
+        "height": 630,
+        "bytes": 69296
+      },
+      "-sm": {
+        "file": "drums-sm.webp",
+        "width": 640,
+        "height": 336,
+        "bytes": 23486
+      }
+    }
   }
 }

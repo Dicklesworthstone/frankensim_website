@@ -29,5 +29,5 @@ export const STUDIOS: Studio[] = [
   { id: "organ", name: "Pipe organ", piece: "Bach, Trio Sonata in E-flat, BWV 525", line: "Follow the air from key to pipe and watch standing waves form in 164 simulated pipes.", play: "/organ/play/", accent: "#d9b45a" },
   { id: "harpsichord", name: "Harpsichord", piece: "Scarlatti, Sonata in A major, K. 208", line: "Follow both banks of strings, hear two soundboards and inspect each pluck.", accent: "#7fc6a4" },
   { id: "classical-guitar", name: "Classical guitar", piece: "Scarlatti, Sonata K. 146", line: "Ten strings. Catch a nail release and see a braced top breathe.", accent: "#e7a552" },
-  { id: "drum-kit", name: "Drum kit", piece: "Four drums, hi-hat, crash and ride", line: "Strike the red tom in the centre, then near the rim. Watch the waves cross the head in slow motion and replay what you heard.", accent: "#f28d68" },
+  { id: "drums", name: "Drums and kettles", piece: "A half-time shuffle, Bach’s Christmas Oratorio and the martillo", line: "A session kit, two kettledrums and a pair of bongos. Stop any stroke and follow it from the stick to the listener.", accent: "#f28d68" },
 ];
