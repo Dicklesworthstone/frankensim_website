@@ -127,7 +127,16 @@ Published under `/engine/`: `fs_runtime_wasm_bg.<hash>.wasm`, the shipped module
 
 The [electric muscle study](https://frankensim.org/robot-muscles/) uses the main site’s header styles, fonts and icon. Build it independently with `bun run build:muscles`. It writes only `out-robot-muscles/robot-muscles/`. Its Worker uses `wrangler.robot-muscles.jsonc`. The wildcard includes shared links with a query on the bare address. Assets are served first and other paths with the same prefix go back to `frankensim-site`. To preview the deployment without publishing, run `bunx --no-install wrangler deploy --config wrangler.robot-muscles.jsonc --dry-run`.
 
-The plots use the saved measurements in `media/robot-muscles/runs.json`. Each record names its exact input in `inputs/`. With a compatible FrankenSim executable, run `FRANKENSIM=/path/to/frankensim bun src/robot-muscles/replay.ts .cache/new-readings.json` to replay the inputs and compare a fresh set of readings. Choose an unused output path. The controller trials replay recorded currents. The contact, elbow and material sliders compute their values in the browser.
+The build uses the site's shipped `engine/dist` module and receipt. It expects the sibling `frankensim` and `franken_robotics` projects, with the Robotics web dependencies installed. Set `FRANKENSIM_DIR` and `FRANKEN_ROBOTICS_DIR` to use other locations. Run `bun run test` for the TypeScript check. The standalone build also packages `lab.tar.gz` with the engine, inputs, article, fonts and research graph. Extract it and run `bun serve.ts` in the extracted folder to use the lab offline.
+
+| Experiment | What runs | Where the inputs live under `media/robot-muscles/` |
+| --- | --- | --- |
+| Finger, elbow and 25-case sweeps | The browser Worker runs FrankenSim in WebAssembly. The build compares all ten assemblies with the native reference peaks. | `rigs/*.fsim`, `rigs/wire.fsmcdpk` and `rigs/peaks.json` |
+| Polymer to grip | Eight FrankenChemistry network estimates and four film geometries feed 48 native FrankenSim replays. The build verifies the input hashes, energy balances and static grip results. | `rigs/stacks.json` and its named JSON scenes |
+| Handle | The browser runs the TypeScript `solveGraspWrench` from FrankenRobotics. The build checks the source digest and replays all 64 reference cases. | `rigs/handle.json` |
+| Transfer, control and hold | Nineteen native replays include fingertip and arm scenes. The drive scenes replay recorded currents. The 72-case comparison uses the separate controller calculation. | `inputs/`, `runs.json` and `rigs/control.json` |
+
+To compare fresh readings from a compatible native executable against those 19 traces, run `FRANKENSIM=/path/to/frankensim bun src/robot-muscles/replay.ts .cache/new-readings.json`. Choose an unused output path. The public research graph in `study-map.json` uses study references, proposal scores and claim outcomes. Captions link to individual records with `#ee-R-031` and similar anchors.
 
 ## Serving
 
