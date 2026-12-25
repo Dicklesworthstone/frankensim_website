@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "bun src/build.ts && bun src/check.ts",
+    "build:muscles": "bun src/robot-muscles/build.ts",
     "clips": "bun src/clips.ts",
     "check": "bun src/check.ts",
     "test": "tsc --noEmit -p .",

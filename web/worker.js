@@ -10,7 +10,7 @@
 import { STUDIOS } from "./src/studios.ts";
 
 /** The sub-sites, each served by its own Worker: the machines, and the instrument studios (src/studios.ts). */
-export const SUBSITES = ["chronometer", "turbine", "kitchen-lab", "instrument-tests", "music", "music-plan", "wright-flyer", ...STUDIOS.map((s) => s.id)];
+export const SUBSITES = ["chronometer", "turbine", "kitchen-lab", "robot-muscles", "instrument-tests", "music", "music-plan", "wright-flyer", ...STUDIOS.map((s) => s.id)];
 
 /**
  * The home page's chapters, each with its own address to share (/<id>/, written by the build: the home page with the

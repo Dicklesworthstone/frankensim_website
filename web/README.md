@@ -123,6 +123,12 @@ The build stops if a run strays from what the page says about it: the watch's kn
 
 Published under `/engine/`: `fs_runtime_wasm_bg.<hash>.wasm`, the shipped module (6.62 MB, about 1.67 MB with the brotli Cloudflare applies; the build-only one, 7.82 MB and 1.98 MB, is not published), `worker.<hash>.js` (`engine/worker.js` bundled with its glue and `protocol.js`), `devices/<name>.<hash>.json` (each device's description and card packs from `engine/devices.ts`) and `BUILD.json`, the engine's receipt. `worker.js` keeps the hashed names a year. Nothing engine-related loads before the page's first paint: `src/client/home.ts` starts the Worker when a live figure comes within 1.5 screens, or when the browser is idle after load, and the module is fetched and compiled inside the Worker. Each figure's first view is the build's; when it is first seen, the tab runs the same request and shows its time and whether its digest (FNV-1a 64 over every step's probe snapshot) is the build's.
 
+## Robot muscles
+
+The [electric muscle study](https://frankensim.org/robot-muscles/) uses the main site’s header styles, fonts and icon. Build it independently with `bun run build:muscles`. It writes only `out-robot-muscles/robot-muscles/`. Its Worker uses `wrangler.robot-muscles.jsonc`. The wildcard includes shared links with a query on the bare address. Assets are served first and other paths with the same prefix go back to `frankensim-site`. To preview the deployment without publishing, run `bunx --no-install wrangler deploy --config wrangler.robot-muscles.jsonc --dry-run`.
+
+The plots use the saved measurements in `media/robot-muscles/runs.json`. Each record names its exact input in `inputs/`. With a compatible FrankenSim executable, run `FRANKENSIM=/path/to/frankensim bun src/robot-muscles/replay.ts .cache/new-readings.json` to replay the inputs and compare a fresh set of readings. Choose an unused output path. The controller trials replay recorded currents. The contact, elbow and material sliders compute their values in the browser.
+
 ## Serving
 
 `wrangler.jsonc` puts the Worker `frankensim-site` on the zone route `frankensim.org/*`. Each sub-site is its own Worker on more specific routes (`frankensim.org/<path>` and `frankensim.org/<path>/*`), which Cloudflare prefers, so they keep working; this Worker never serves or redirects anything inside them. `worker.js` runs before the assets:
@@ -140,7 +146,7 @@ Published under `/engine/`: `fs_runtime_wasm_bg.<hash>.wasm`, the shipped module
 | `/kitchen`, `/kitchen-tests` | 302 to `/kitchen-lab/` |
 | `/instruments` | 302 to `/#studios` |
 | `/guitar`, `/whistle` | 302 to `/classical-guitar/`, `/tin-whistle/` |
-| `/chronometer?…`, the six other sub-site paths and the instruments' with a query | 301 to `/<path>/?…` |
+| `/chronometer?…`, `/robot-muscles?…` and the other sub-site paths with a query | 301 to `/<path>/?…` |
 | `/beads`, `/beads/issues`, `/beads/insights` | the issue viewer's page |
 | `/opengraph-image`, `/twitter-image`, `/icon`, `/beads/graph/*-image` | served as `image/png`: the home page's cards (1200 × 630 and 1200 × 600) and the mark at 32 px, as PNGs; the issue graph's old cards |
 | `*.wasm` | served as `application/wasm` |
