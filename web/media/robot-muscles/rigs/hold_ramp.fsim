@@ -1,0 +1,22 @@
+; Small-angle equivalent test rig. Elbow translates at its .30 m load radius.
+; A .8 kg uniform arm and a 2 kg point payload. A steel slug represents I/R².
+; A 40 mm tendon radius reflects a 200 kN/m catch. Assumed damping ratio .2.
+; Transfer of gravitational load over 0.3 s. No lift, grip or creep law.
+(assembly "hold_ramp"
+  (version 1) (units "SI") (seed 0x24)
+  (versions (constellation "2026-07") (workspace "quiet-muscles-v1"))
+  (budget (wall 45s) (mem 128MiB))
+  (capability :cores 1cores :mem 128MiB :wall 45s :ops (assembly.*))
+  (reference-state unloaded) (environment earth-lab-air)
+  (time-plan :horizon 60s :dt 0.002s :sample-rate 500Hz)
+  (part "load" :kind rigid-body :geometry (box 0.1m 0.1m 0.02905982905983m)
+    :material "steel-music-wire-ligo-p1400229" :query-temp 293.15K
+    :physics (mechanics) :fidelity lumped)
+  (joint "hold" :kind prismatic :parent root :child "load"
+    :axis (1.0 0.0 0.0) :damping 35.909350891954055N*s/m :stiffness 3555.5555555555557N/m)
+  (source "transfer" :part "load" :port "mechanics" :history (table (0s 0N) (0.3s 23.544N) (60s 23.544N)))
+  (probe "sag" :kind field-quantity :target "load" :quantity "position"
+    :dims (1 0 0 0 0 0) :sample-rate 500Hz)
+  (probe "speed" :kind field-quantity :target "load" :quantity "velocity"
+    :dims (1 0 -1 0 0 0) :sample-rate 500Hz)
+)

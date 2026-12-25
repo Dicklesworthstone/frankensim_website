@@ -1,0 +1,42 @@
+{
+  "finger": {
+    "peak": 1.7384517,
+    "run": "a4473b5e7f35fd133efcdcd7cb80c825ca23d8e36e7f542cceb1fd146a77abd9"
+  },
+  "finger_fine": {
+    "peak": 1.7384586,
+    "run": "9e8e93a24baf28baedfcadfc914620c0533f79c5ab1aa81be7fd98c7939e9dd9"
+  },
+  "finger_lag": {
+    "peak": 1.4047113,
+    "run": "44cd4de8c8bce9dddef07cfe25785a00dd44503ba631d9b34c17320b8971fb79"
+  },
+  "finger_weak": {
+    "peak": 0.5689212,
+    "run": "fa8a11302ebc3a007ac143d147760bfac865115fac66a2b632c0fa528a0c9a58"
+  },
+  "rods": {
+    "peak": 0.6367737,
+    "run": "cfaa52dd244f74965310c2726296b6c1a9c1424de65cb147a295458bb8e03e48"
+  },
+  "rods_triple": {
+    "peak": 1.4260111,
+    "run": "e33a035953ce190cbb2b68f84dc77b108130812ac7529bed60b8ca5d5a176ae9"
+  },
+  "mirror_proxy": {
+    "peak": 0.5967784,
+    "run": "4f378bb131b32d28da3749db2adff3b44f6324bf0e7ac199a18b481ae6bef1f2"
+  },
+  "mirror_strong": {
+    "peak": 1.7352125,
+    "run": "871c14151e9089d04426a4f07d34989ba8b15db3d853f4e8889ee2dd67c2a232"
+  },
+  "hold_step": {
+    "peak": 1.9307687,
+    "run": "025d3de11282ca34524a9544eccae6663e383403900dbee57e447983698a2fad"
+  },
+  "hold_ramp": {
+    "peak": 1.3360371,
+    "run": "a2a5e8ae1c63a12a6d1a068a0be13af7897c4be74e9396990c6ff440224dabc4"
+  }
+}

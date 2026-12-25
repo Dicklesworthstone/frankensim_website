@@ -1,0 +1,28 @@
+; Two electrically independent polar lanes. Electrical force linear in d at fixed c^2 + d^2.
+; Ionic loss, heating, timing and curvature are unmeasured. See analyses/new_hypotheses.md.
+; s=1.67939 mC/m^2 per strain, E=20 MV/m rms across lanes, kappa=120, relative permittivity 3.
+; Y=1 MPa. Input is the periodic differential command, with the common component compensated.
+; Linearized blocked-contact rig, one moving knuckle. Distal joints fixed.
+; 652 mm span at 70.20485 N, load 100 mm from the bridge. No release or sound.
+; Lumped box matches reflected index mass only, no claim about tissue composition.
+; Assumed active stress 33587.8 Pa, area 100 mm^2, length 50 mm, free strain 0.02051161451641151.
+; Activation lag 0 s. Harmonic is a force input, not a measured voltage response.
+(assembly "mirror_proxy"
+  (version 1) (units "SI") (seed 0x24)
+  (versions (constellation "2026-07") (workspace "quiet-muscles-v1"))
+  (budget (wall 45s) (mem 128MiB))
+  (capability :cores 1cores :mem 128MiB :wall 45s :ops (assembly.*))
+  (reference-state unloaded) (environment earth-lab-air)
+  (time-plan :horizon 0.5s :dt 0.00025s :sample-rate 4000Hz)
+  (part "index" :kind rigid-body :geometry (box 0.01m 0.01m 0.0115059090429m)
+    :material "steel-music-wire-ligo-p1400229" :query-temp 293.15K
+    :physics (mechanics) :fidelity lumped)
+  (joint "support" :kind prismatic :parent root :child "index"
+    :axis (1.0 0.0 0.0) :damping 0.617283950617284N*s/m :stiffness 980.6756407334473N/m)
+  (source "tissue" :part "index" :port "mechanics"
+    :history (harmonic :amplitude 0.28736228888888893N :frequency 10Hz :phase -1.5707963267948966 :offset 0.28736228888888893N))
+  (probe "travel" :kind field-quantity :target "index"
+    :quantity "position" :dims (1 0 0 0 0 0) :sample-rate 4000Hz)
+  (probe "speed" :kind field-quantity :target "index"
+    :quantity "velocity" :dims (1 0 -1 0 0 0) :sample-rate 4000Hz)
+)
