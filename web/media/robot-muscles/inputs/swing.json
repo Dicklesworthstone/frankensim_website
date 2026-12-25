@@ -1,0 +1,330 @@
+{
+  "schema": "frankensim.system.v1",
+  "duration": "3000 ms",
+  "step": "0.5 ms",
+  "sample_every": "0.5 ms",
+  "elements": [
+    {
+      "id": "short",
+      "kind": "inertia",
+      "inertia": "0.045 kg*m^2"
+    },
+    {
+      "id": "restore_short",
+      "kind": "torsion_spring",
+      "stiffness": "2.943 N*m"
+    },
+    {
+      "id": "drive_short",
+      "kind": "torque",
+      "torque": {
+        "table": [
+          [
+            "0 ms",
+            "0 N*m"
+          ],
+          [
+            "400 ms",
+            "0 N*m"
+          ],
+          [
+            "500 ms",
+            "0.3 N*m"
+          ],
+          [
+            "600 ms",
+            "0 N*m"
+          ],
+          [
+            "1400 ms",
+            "0 N*m"
+          ],
+          [
+            "1500 ms",
+            "-0.3 N*m"
+          ],
+          [
+            "1600 ms",
+            "0 N*m"
+          ],
+          [
+            "2000 ms",
+            "0 N*m"
+          ],
+          [
+            "3000 ms",
+            "0 N*m"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "wide",
+      "kind": "inertia",
+      "inertia": "0.045 kg*m^2"
+    },
+    {
+      "id": "restore_wide",
+      "kind": "torsion_spring",
+      "stiffness": "2.943 N*m"
+    },
+    {
+      "id": "drive_wide",
+      "kind": "torque",
+      "torque": {
+        "table": [
+          [
+            "0 ms",
+            "0 N*m"
+          ],
+          [
+            "500 ms",
+            "0.06 N*m"
+          ],
+          [
+            "1000 ms",
+            "0 N*m"
+          ],
+          [
+            "1500 ms",
+            "-0.06 N*m"
+          ],
+          [
+            "2000 ms",
+            "0 N*m"
+          ],
+          [
+            "3000 ms",
+            "0 N*m"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "zv",
+      "kind": "inertia",
+      "inertia": "0.045 kg*m^2"
+    },
+    {
+      "id": "restore_zv",
+      "kind": "torsion_spring",
+      "stiffness": "2.943 N*m"
+    },
+    {
+      "id": "drive_zv",
+      "kind": "torque",
+      "torque": {
+        "table": [
+          [
+            "0 ms",
+            "0 N*m"
+          ],
+          [
+            "206 ms",
+            "0 N*m"
+          ],
+          [
+            "306 ms",
+            "0.15 N*m"
+          ],
+          [
+            "406 ms",
+            "0 N*m"
+          ],
+          [
+            "594 ms",
+            "0 N*m"
+          ],
+          [
+            "694 ms",
+            "0.15 N*m"
+          ],
+          [
+            "794 ms",
+            "0 N*m"
+          ],
+          [
+            "1206 ms",
+            "0 N*m"
+          ],
+          [
+            "1306 ms",
+            "-0.15 N*m"
+          ],
+          [
+            "1406 ms",
+            "0 N*m"
+          ],
+          [
+            "1594 ms",
+            "0 N*m"
+          ],
+          [
+            "1694 ms",
+            "-0.15 N*m"
+          ],
+          [
+            "1794 ms",
+            "0 N*m"
+          ],
+          [
+            "2000 ms",
+            "0 N*m"
+          ],
+          [
+            "3000 ms",
+            "0 N*m"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "zvd",
+      "kind": "inertia",
+      "inertia": "0.045 kg*m^2"
+    },
+    {
+      "id": "restore_zvd",
+      "kind": "torsion_spring",
+      "stiffness": "2.943 N*m"
+    },
+    {
+      "id": "drive_zvd",
+      "kind": "torque",
+      "torque": {
+        "table": [
+          [
+            "0 ms",
+            "0 N*m"
+          ],
+          [
+            "12 ms",
+            "0 N*m"
+          ],
+          [
+            "112 ms",
+            "0.075 N*m"
+          ],
+          [
+            "212 ms",
+            "0 N*m"
+          ],
+          [
+            "400 ms",
+            "0 N*m"
+          ],
+          [
+            "500 ms",
+            "0.15 N*m"
+          ],
+          [
+            "600 ms",
+            "0 N*m"
+          ],
+          [
+            "788 ms",
+            "0 N*m"
+          ],
+          [
+            "888 ms",
+            "0.075 N*m"
+          ],
+          [
+            "988 ms",
+            "0 N*m"
+          ],
+          [
+            "1012 ms",
+            "0 N*m"
+          ],
+          [
+            "1112 ms",
+            "-0.075 N*m"
+          ],
+          [
+            "1212 ms",
+            "0 N*m"
+          ],
+          [
+            "1400 ms",
+            "0 N*m"
+          ],
+          [
+            "1500 ms",
+            "-0.15 N*m"
+          ],
+          [
+            "1600 ms",
+            "0 N*m"
+          ],
+          [
+            "1788 ms",
+            "0 N*m"
+          ],
+          [
+            "1888 ms",
+            "-0.075 N*m"
+          ],
+          [
+            "1988 ms",
+            "0 N*m"
+          ],
+          [
+            "2000 ms",
+            "0 N*m"
+          ],
+          [
+            "3000 ms",
+            "0 N*m"
+          ]
+        ]
+      }
+    }
+  ],
+  "connections": [
+    {
+      "join": [
+        "short.p",
+        "restore_short.a",
+        "drive_short.p"
+      ]
+    },
+    {
+      "prescribe": "restore_short.b",
+      "angular_velocity": "0 rad/s"
+    },
+    {
+      "join": [
+        "wide.p",
+        "restore_wide.a",
+        "drive_wide.p"
+      ]
+    },
+    {
+      "prescribe": "restore_wide.b",
+      "angular_velocity": "0 rad/s"
+    },
+    {
+      "join": [
+        "zv.p",
+        "restore_zv.a",
+        "drive_zv.p"
+      ]
+    },
+    {
+      "prescribe": "restore_zv.b",
+      "angular_velocity": "0 rad/s"
+    },
+    {
+      "join": [
+        "zvd.p",
+        "restore_zvd.a",
+        "drive_zvd.p"
+      ]
+    },
+    {
+      "prescribe": "restore_zvd.b",
+      "angular_velocity": "0 rad/s"
+    }
+  ]
+}

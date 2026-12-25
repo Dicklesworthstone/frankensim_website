@@ -1,0 +1,110 @@
+{
+  "schema": "frankensim.system.v1",
+  "duration": "500 ms",
+  "step": "0.25 ms",
+  "sample_every": "0.25 ms",
+  "elements": [
+    {
+      "id": "abrupt",
+      "kind": "inertia",
+      "inertia": "0.204 kg*m^2"
+    },
+    {
+      "id": "fast_path",
+      "kind": "torsion_spring",
+      "stiffness": "160 N*m"
+    },
+    {
+      "id": "fast_loss",
+      "kind": "rotary_damper",
+      "damping": "2.285257097133712 N*m*s"
+    },
+    {
+      "id": "step_load",
+      "kind": "torque",
+      "torque": "0.4 N*m"
+    },
+    {
+      "id": "gradual",
+      "kind": "inertia",
+      "inertia": "0.204 kg*m^2"
+    },
+    {
+      "id": "slow_path",
+      "kind": "torsion_spring",
+      "stiffness": "160 N*m"
+    },
+    {
+      "id": "slow_loss",
+      "kind": "rotary_damper",
+      "damping": "2.285257097133712 N*m*s"
+    },
+    {
+      "id": "ramp_load",
+      "kind": "torque",
+      "torque": {
+        "table": [
+          [
+            "0 ms",
+            "0 N*m"
+          ],
+          [
+            "150 ms",
+            "0.4 N*m"
+          ],
+          [
+            "500 ms",
+            "0.4 N*m"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "sink",
+      "kind": "heat_capacity",
+      "capacity": "1 J/K",
+      "temperature": "300 K"
+    }
+  ],
+  "connections": [
+    {
+      "join": [
+        "abrupt.p",
+        "fast_path.a",
+        "fast_loss.a",
+        "step_load.p"
+      ]
+    },
+    {
+      "join": [
+        "gradual.p",
+        "slow_path.a",
+        "slow_loss.a",
+        "ramp_load.p"
+      ]
+    },
+    {
+      "prescribe": "fast_path.b",
+      "angular_velocity": "0 rad/s"
+    },
+    {
+      "prescribe": "slow_path.b",
+      "angular_velocity": "0 rad/s"
+    },
+    {
+      "prescribe": "fast_loss.b",
+      "angular_velocity": "0 rad/s"
+    },
+    {
+      "prescribe": "slow_loss.b",
+      "angular_velocity": "0 rad/s"
+    },
+    {
+      "join": [
+        "sink.heat",
+        "fast_loss.heat",
+        "slow_loss.heat"
+      ]
+    }
+  ]
+}
