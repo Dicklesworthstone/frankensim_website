@@ -3,6 +3,7 @@ import {fmt, icon} from "./charts";
 import {bridgePoint, catalog, command, graph, original, outcome, peak, preset, probe, rigNames, runParams, sourceText, units,
         type Rig, type RigSet, type Trace} from "./rig";
 import {connectSurvey} from "./sweep";
+import {assembly, type Layout, type WindowLedger} from "./sizing";
 
 // A shared run contains only the controls. Each browser solves both assemblies locally.
 type Settings={id:Rig;lag:number;point:number};
@@ -64,23 +65,47 @@ export function playback(root:HTMLElement, button:HTMLButtonElement, label:strin
   new IntersectionObserver(e=>{if(!e.at(-1)?.isIntersecting)freeze();}).observe(root);
   return stop;
 }
-// The sweep and the two live graphs share one worker. Separate sessions keep the
-// displayed trace stable if the reader adjusts a slider while the grid is running.
-async function simulate(root:HTMLElement,session:string,id:Rig,lag:number,point:number) {
+// Each interactive owns a separate session in the same Worker.
+export async function runAssembly(session:string,fsim:string,req:{dt:number;steps:number;digest:boolean}) {
+  const root=document.getElementById("live-finger")!;
   engine??=new Engine({worker:root.dataset.worker!,wasm:new URL(root.dataset.wasm!,location.href).href});
   const thread=engine;
   pack??=fetchOK(root.dataset.pack!).then(async r=>new Uint8Array(await r.arrayBuffer()))
     .catch(e=>{pack=undefined;throw e;});
-  const [ready,bytes,text]=await Promise.all([thread.warm(),pack,texts.get(id)??fetchOK(original(id)).then(r=>r.text())]);
+  const [ready,bytes]=await Promise.all([thread.warm(),pack]);
   if(!ready.ok) throw Error(ready.refusal.message);
-  texts.set(id,text);
-  const fsim=command(id,text,lag,point), req=runParams(id,fsim);
   const loaded=await thread.load({session,fsim,packs:bytes});
   if(!loaded.ok) throw Error(loaded.refusal.message);
   const steps=await thread.run({session,...req});
   if(!steps.ok) throw Error(steps.refusal.message);
   if(steps.steps!==req.steps) throw Error("Truncated assembly");
+  return steps;
+}
+async function simulate(session:string,id:Rig,lag:number,point:number,layout?:Layout) {
+  const text=texts.get(id)??await (await fetchOK(original(id))).text();
+  if(!text)throw Error("Empty assembly "+id);
+  texts.set(id,text);
+  const fsim=layout?assembly(text,layout):command(id,text,lag,point);
+  const steps=await runAssembly(session,fsim,runParams(id,fsim));
   return {fsim,trace:probe(id,steps)};
+}
+async function solveDesign(x:Layout,session:string) {
+  const r=await simulate(session,"finger",x.lag,bridgePoint,x);
+  return {...r,ledger:await energy(session)};
+}
+export async function energy(session:string){
+  const ledger=await engine!.ledger(session);
+  if(!ledger.ok)throw Error(ledger.refusal.message);
+  return ledger.ledger as WindowLedger;
+}
+// Each load, run and ledger read must stay together when the user stops
+// and immediately restarts a search. Keep the manual controls independent.
+let sizing:Promise<void>=Promise.resolve();
+export function fit(x:Layout,search=false) {
+  if(!search)return solveDesign(x,"prototype");
+  const result=sizing.then(()=>solveDesign(x,"sizing"));
+  sizing=result.then(()=>{},()=>{});
+  return result;
 }
 function instrument(root:HTMLElement){
   const find=<T extends HTMLElement=HTMLElement>(selector:string)=>root.querySelector<T>(selector)!;
@@ -156,7 +181,7 @@ function instrument(root:HTMLElement){
   };
   if(distance){
     distance.addEventListener("input",()=>queue(65));
-    connectSurvey(async(id,ms,point)=>(await simulate(root,"search",id,ms,point)).trace.max,select);
+    connectSurvey(async(id,ms,point)=>(await simulate("search",id,ms,point)).trace.max,select);
   }
   choice.addEventListener("change",()=>select(choice.value as Rig));
   for(const b of presets)b.addEventListener("click",()=>select(b.dataset.preset as Rig));
@@ -187,12 +212,12 @@ function instrument(root:HTMLElement){
     busy=true;
     try{
       if(requested){
-        const spec=requested, other=await simulate(root,key,spec.id,spec.lag,spec.point);
+        const spec=requested, other=await simulate(key,spec.id,spec.lag,spec.point);
         if(ticket!==revision)return;
         pinned={...spec,trace:other.trace};
         requested=undefined;
       }
-      const {fsim,trace}=await simulate(root,key,id,lag,point);
+      const {fsim,trace}=await simulate(key,id,lag,point);
       if(ticket!==revision)return;
       data=trace;
       const reference=preset(id)===lag&&point===bridgePoint;

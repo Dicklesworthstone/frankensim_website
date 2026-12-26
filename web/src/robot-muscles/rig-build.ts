@@ -2,13 +2,16 @@ import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import assert from "node:assert/strict";
 import {ask,dist,receipt,shippedSha256} from "../../engine/first";
-import {command, family, peak, probe, rigs, runParams, type Live} from "./rig";
+import {command, family, peak, probe, rigs, runParams, type Live, type Rig} from "./rig";
 import {axes} from "./sweep";
 import {verifySolver} from "./grasp";
+import {measured,params,reference,rideSource} from "./ride";
+import type {Run} from "./study";
+import {account,assembly,key,readDesign,start,steady,tissues,type Layout} from "./sizing";
 import suite from "../../media/robot-muscles/rigs/stacks.json";
 
 // Use the site's existing WebAssembly worker, including its probe framing and refusal handling.
-export async function buildRigs(media:string,publish:(file:string,data:Uint8Array|string)=>string):Promise<Live>{
+export async function buildRigs(media:string,publish:(file:string,data:Uint8Array|string)=>string,swing:Run):Promise<Live>{
   const folder=resolve(media,"rigs");
   const worker=await Bun.build({
     entrypoints:[resolve(import.meta.dir,"../../engine/worker.js")],target:"browser",format:"esm",minify:true,
@@ -47,6 +50,42 @@ export async function buildRigs(media:string,publish:(file:string,data:Uint8Arra
   });
   assert(Math.abs(sweep[2]!-peak("finger"))<1e-6 && Math.abs(sweep[12]!-peak("finger_lag"))<1e-6);
   assert(sweep[12]!<1.5 && sweep[13]!>1.5,"Check the 20 mm comparison");
+  // Compare the new design controls with four unmodified campaign inputs.
+  const custom={...start,radius:15.7};
+  assert.deepEqual(readDesign("#fit-"+key(custom)),custom);
+  assert.equal(readDesign("#fit-soft-20-241-100"),undefined);
+  for(const [id,x] of [
+    ["finger_lag",start],["finger",{...start,lag:0}],
+    [tissues.weak.example,{...start,tissue:"weak",lag:0}],
+    [tissues.rods.example,{...start,tissue:"rods",area:300}],
+  ] as const satisfies readonly (readonly [Rig,Layout])[]) {
+    const fsim=assembly(first.finger.source,x);
+    const loaded=ask({op:"load",fsim,packs});
+    if(!loaded.ok) throw Error(loaded.refusal.message);
+    const ran=ask({op:"run",...runParams("finger",fsim)});
+    const ledger=ask({op:"ledger"});
+    assert(ran.ok&&ledger.ok);
+    const observed=probe("finger",ran).max;
+    assert(Math.abs(observed-peak(id))<1e-6&&Math.abs(observed-steady(x))<.0001,id+" sizing model");
+    assert(account(ledger.ledger).residual<1e-10);
+    ask({op:"free"});
+  }
+  // The native rotational fixture stores angles to five decimal places.
+  // Compare the translated assembly at every archived sample and at rest.
+  for(const mode of ["short","wide","zv","zvd"] as const){
+    const spec={...reference,mode};
+    const loaded=ask({op:"load",fsim:rideSource(spec),packs});
+    if(!loaded.ok)throw Error(loaded.refusal.message);
+    const ran=ask({op:"run",...params});
+    if(!ran.ok)throw Error(ran.refusal.message);
+    const ledger=ask({op:"ledger"});
+    assert(ledger.ok);
+    const r=measured(spec,ran,ledger.ledger),expected=swing.lines[mode]!;
+    assert.equal(r.lines[mode]!.length,expected.length);
+    assert(expected.every((y,i)=>Math.abs(y-r.lines[mode]![i]!)<.000006),mode+" swing angles");
+    assert(Math.abs(r.metrics.amplitude-swing.metrics[mode]!)<1e-7,mode+" residual swing");
+    ask({op:"free"});
+  }
   for(const file of ["contact.json","peaks.json","handle.json","stacks.json"]) publish("rigs/"+file,readFileSync(resolve(folder,file)));
   for(const candidate of suite.cases) for(const model of [candidate.fixed,candidate.free]){
     for(const run of [model.stroke,model.hold]){
@@ -59,6 +98,18 @@ export async function buildRigs(media:string,publish:(file:string,data:Uint8Arra
     assert(Math.abs(model.hold.minN-model.hold.staticN)<1e-6,model.hold.scene+" equilibrium");
   }
   const robotics=resolve(process.env.FRANKEN_ROBOTICS_DIR??resolve(media,"../../../../franken_robotics"));
+  // Reuse the same Three.js installation as the Robotics web project. Only
+  // import this bundle in the browser when the cutaway is on screen.
+  const three=resolve(robotics,"web/node_modules/three");
+  const drawing=await Bun.build({
+    entrypoints:[resolve(import.meta.dir,"finger-view.js")],target:"browser",format:"esm",minify:true,
+    plugins:[{name:"three",setup(b){
+      b.onResolve({filter:/^three(\/|$)/},({path})=>({path:resolve(three,path==="three"?"build/three.module.js":path.replace("three/addons/","examples/jsm/"))}));
+    }}]
+  });
+  if(!drawing.success) throw new AggregateError(drawing.logs);
+  assert.equal(drawing.outputs.length,1);
+  const model=publish("finger-view.js",await drawing.outputs[0]!.text());
   const wrench=resolve(robotics,"web/src/kitchen/pour_wrench.ts");
   assert.equal(new Bun.CryptoHasher("sha256").update(readFileSync(wrench)).digest("hex"),
     "056ad5bb98c7820d1865dcc0f9ee602e2c905ae07519892c70d2c8c78a88bf5a","Check the handle study against the new solver");
@@ -72,5 +123,5 @@ export async function buildRigs(media:string,publish:(file:string,data:Uint8Arra
   publish("notices.txt","FrankenRobotics\n"+notices[0]+"\nThree.js\n"+notices[1]);
   console.log(`${rigs.length} native peaks matched in WASM · ${revision.slice(0,10)} · ${shippedSha256.slice(0,12)}`);
   return {wasm:publish("physics.wasm",wasm), worker:publish("physics.js",await worker.outputs[0]!.text()),
-          pack:publish("rigs/wire.fsmcdpk",packs), solver, revision, first, sweep};
+          pack:publish("rigs/wire.fsmcdpk",packs), model, solver, revision, first, sweep};
 }

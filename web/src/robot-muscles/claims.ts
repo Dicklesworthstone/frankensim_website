@@ -66,6 +66,13 @@ const types:Record<string,[string,string,string]> = {
   VERIFIED:["Checked","#50e4c6","✓"], PARTIALLY_SUPPORTED:["Partial","#ffbd70","◐"],
   HYPOTHESIS:["Hypothesis","#b6a0fe","?"], REJECTED:["Corrected","#ff8e99","×"]
 };
+export function assessments() {
+  return entries.flatMap((items,r)=>items.map(([title,body],i)=>{
+    const [verdict,color]=types[book.rounds[r]![i]!]!;
+    return {hash:`claim-${r+1}-${i+1}`,kind:rounds[r]+" · "+verdict,id:"C"+String(i+1).padStart(3,"0"),
+      title:title!,detail:body!,color};
+  }));
+}
 function claim(round:number,i:number) {
   const [title,body]=entries[round]![i]!;
   const [label,color]=types[book.rounds[round]![i]!]!;

@@ -128,6 +128,10 @@
 .story .choose select { max-width:100%; text-overflow:ellipsis; width:100%; min-width:0; }
 .story .choose { min-width:0; }
 .memory { margin-top:1.55rem; }
+.read-actions { display:flex; align-items:baseline; flex-wrap:wrap; gap:.5rem 1rem; justify-content:space-between; }
+.read-actions button { color:#bfd5e6; font-weight:530; font-size:.82rem; padding:.35rem 0; }
+.read-actions button:hover { color:#fff; }
+.memory input { width:100%; font:500 .8rem var(--mono); margin-top:.55rem; border-radius:.44rem; background:#091620; padding:.65rem; border:1px solid var(--rim); }
 .memory-id { color:var(--tag); gap:.7rem; }
 .memory-id span { color:#bcceda; margin-left:auto; letter-spacing:.03em; }
 .memory-id i { width:3rem; height:1px; background:currentColor; opacity:.66; }

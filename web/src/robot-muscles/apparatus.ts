@@ -1,4 +1,5 @@
-import { control, fmt, icon, peakIndex } from "./charts";
+import { control, dial, fmt, icon, peakIndex } from "./charts";
+import {pulses,reference,type Shape} from "./ride";
 import { labs, result, swing } from "./panels";
 import { titles, type Run, type Runs } from "./study";
 
@@ -11,24 +12,22 @@ const setups={
 
 // Exact double integral of the triangular accelerations in the pendulum fixture.
 // Only the rail position is prescribed. The angular probe comes from the solver.
-export function rail(t:number, mode:string) {
-  const weights=mode==="zvd"?[.25,.5,.25]:mode==="zv"?[.5,.5]:[1];
-  const w=mode==="wide"?.5:.1;
+export function rail(t:number, mode:string,spacing=reference.spacing) {
   const cube=(v:number)=>Math.max(v,0)**3;
   let x=0;
-  for(const sign of [1,-1]) weights.forEach((weight,j)=>{
-    const u=t-(1-sign*.5+(j-(weights.length-1)/2)*.388);
-    x+=sign*weight*100/(6*w*w)*(cube(u+w)-2*cube(u)+cube(u-w));
-  });
+  for(const p of pulses({...reference,mode:mode as Shape,spacing})){
+    const w=p.width/1000,u=t-p.center/1000;
+    x+=1000*p.peak/(6*w)*(cube(u+w)-2*cube(u)+cube(u-w));
+  }
   return Math.max(0,Math.min(100,x));
 }
 const pairCharge=110.38415023719632; // µC, sum of the two initial charges in triangles and spline.
-function frame(station:Station,run:Run,line:string,i:number) {
+function frame(station:Station,run:Run,line:string,i:number,spacing=reference.spacing) {
   const read=(key:string)=>run.lines[key]![i]!;
   const s=i*run.stepMs/1000;
   if(station==="swing") {
-    const x=rail(s,line), phi=read(line);
-    return {station,a:fmt(x,1)+" mm",b:fmt(phi,3)+"°",s,x:184+1.28*x,phi} as const;
+    const x=rail(s,line,spacing), phi=read(line);
+    return {station,a:fmt(x,1)+" mm",b:fmt(phi,3)+"°",s,x:194+1.08*x,phi} as const;
   }
   if(station==="shape") {
     const q=read("charge"), v=read("hand")-50;
@@ -51,21 +50,30 @@ const slider=`<rect x="-43" y="-24" width="86" height="48" rx="9" fill="url(#rai
   <rect x="-31" y="-21" width="62" height="42" rx="6" fill="url(#rail-bob)" stroke="#8ba0a6"/>
   <path d="M-38-18v36M38-18v36" stroke="#52e8d6" stroke-width="3"/><use href="#rail-bearing"/>`;
 function model(station:Station,f:ReturnType<typeof frame>) {
-  if(f.station==="swing") return `<path d="M184 38V19h128v19m0-12H184" class="tick"/>
+  if(f.station==="swing") return `<path d="M194 38V19h108v19m0-12H194" class="tick"/>
     <text x="248" y="17">100 mm</text>
     <rect x="42" y="57" width="412" height="20" rx="5" fill="url(#rail-metal)"/>
     ${[35,441].map(x=>`<rect x="${x}" y="43" width="20" height="48" rx="5" fill="url(#rail-bob)" stroke="#5b7c88"/><circle cx="${x+10}" cy="67" r="5" fill="url(#rail-metal)"/>`).join("")}
-    <path d="M83 67v192m-7 0h15m-15-192h15" class="tick"/>
-    <text x="83" y="168" transform="rotate(-90 83 163)" class="knock">150 mm</text>
+    <path data-rule d="M83 67v162m-7 0h15m-15-162h15" class="tick"/>
+    <text x="83" y="5" data-length transform="translate(0 148) rotate(-90 83 0)" class="knock">150 mm</text>
+    <g data-before opacity="0" stroke="#ffbc71" stroke-dasharray="5 4" stroke-width="2.7" fill="none">
+      <path d="M0 0v162"/><circle r="35" cy="162" fill="#ffac5019"/>
+    </g>
     <g data-slide transform="${slide(f.x,67)}">
-      <path d="M-64 181 Q0 203 64 181 M0 34V232" class="tick" stroke-dasharray="4 5"/>
-      <path d="M-23.5 190.56 Q0 193.44 23.5 190.56" stroke="#67eed9" stroke-width="4" fill="none"/>
+      <g data-arc transform="scale(.84375)">
+        <path d="M-64 181 Q0 203 64 181 M0 34V232" class="tick" stroke-dasharray="4 5"/>
+        <path d="M-23.5 190.56 Q0 193.44 23.5 190.56" stroke="#67eed9" stroke-width="4" fill="none"/>
+      </g>
       <g data-bob transform="rotate(${f.phi})">
+        <g data-cord transform="scale(1 .84375)">
         <path d="M0 0v192" stroke="#163444" stroke-width="8"/><path d="M0 0v192" stroke="#77929a" stroke-width="4"/><path d="M-1 0v192" stroke="#e8fbff"/>
+        </g>
+        <g data-payload transform="translate(0 -30)">
         <rect x="-11" y="141" width="22" height="24" rx="5" fill="url(#rail-amber)"/>
         <circle cy="192" r="35" fill="url(#rail-bob)" stroke="url(#rail-amber)" stroke-width="5"/>
         <circle cy="192" r="28" fill="none" stroke="#a7d1ed" stroke-opacity=".25"/>
         <text x="0" y="198" class="bob-label">2 kg</text>
+        </g>
       </g>
       ${slider}
     </g>`;
@@ -101,6 +109,27 @@ function model(station:Station,f:ReturnType<typeof frame>) {
   </g>`;
 }
 
+const rideControls=`<div class="ride-settings">
+    ${dial("hang","Pivot to load",150,80,180,1," mm")}
+    ${dial("timing","Pulse spacing",388,200,450,1," ms")}
+    <div><button class="btn go sm" type="button" data-match>Match the swing ${icon("go")}</button>
+      <button type="button" data-ride-reset>Reset ${icon("reset")}</button></div>
+    <span data-match-hint>Half period · 388.47 ms</span>
+  </div>`;
+
+export function setDrop(root:HTMLElement,mm:number,showShort:boolean){
+  const px=mm*1.08, el=(id:string)=>root.querySelector(`[data-${id}]`)!;
+  el("rule").setAttribute("d",`M83 67v${px}m-7 0h15m-15-${px}h15`);
+  el("length").setAttribute("transform",`translate(0 ${67+px/2}) rotate(-90 83 0)`);
+  el("length").textContent=mm+" mm";
+  el("arc").setAttribute("transform",`scale(${px/192})`);
+  el("cord").setAttribute("transform",`scale(1 ${px/192})`);
+  el("payload").setAttribute("transform",slide(0,px-192));
+  el("before").setAttribute("opacity",showShort?".86":"0");
+  el("before").querySelector("circle")!.setAttribute("cy",String(px));
+  el("before").querySelector("path")!.setAttribute("d","M0 0v"+px);
+  root.querySelector(".instrument-view>p")!.textContent=`2 kg · ${mm} mm drop${showShort?" · Amber outline shows the short push":""}`;
+}
 export function apparatus(runs:Runs,k:Station){
   const [label,name,a,b,info]=setups[k];
   const id=k==="swing"?"short":labs[k][0]!,line=k==="swing"?id:k==="shape"?"voltage":"drift";
@@ -114,14 +143,14 @@ export function apparatus(runs:Runs,k:Station){
       <button class="play" type="button" data-animate aria-label="Replay ${label.toLowerCase()}">${icon("play")}</button>
       <span>${b}<b data-b>${f.b}</b></span>
     </div><svg viewBox="0 0 496 310" aria-hidden="true">${model(k,f)}</svg>
-    <p>${info}</p></div>
+    <p>${info}</p>${k==="swing"?rideControls:""}</div>
     <div class="readout">${buttons}<div ${k==="swing"?'id="pendulum"':"data-results"}>${k==="swing"?swing(runs,id):result(runs,k,id)}</div></div>
   </figure>`;
 }
 
 // Move a few SVG elements at the chart's current sample, never re-integrate a scene to animate it.
 export function position(root:HTMLElement,run:Run,line:string,i:number) {
-  const f=frame(root.dataset.station as Station,run,line,i);
+  const f=frame(root.dataset.station as Station,run,line,i,Number(root.dataset.spacing??reference.spacing));
   const node=(key:string)=>root.querySelector(`[data-${key}]`)!;
   const move=(key:string,x:number,y:number)=>node(key).setAttribute("transform",slide(x,y));
   node("a").textContent=f.a;
@@ -129,6 +158,11 @@ export function position(root:HTMLElement,run:Run,line:string,i:number) {
   if(f.station==="swing") {
     move("slide",f.x,67);
     node("bob").setAttribute("transform",`rotate(${f.phi})`);
+    if(run.lines.previous){
+      node("before").setAttribute("transform",`${slide(194+1.08*rail(f.s,"short"),67)} rotate(${run.lines.previous[i]})`);
+    }
+    const cursor=root.querySelector<HTMLElement>("[data-push-time]");
+    if(cursor)cursor.style.left=100*f.s/3+"%";
   } else if(f.station==="shape"){
     move("slide",f.x,124);
     root.querySelectorAll("[data-film]").forEach((film,j)=>{

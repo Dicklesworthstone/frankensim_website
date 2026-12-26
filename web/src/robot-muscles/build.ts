@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { article } from "./page";
+import { publicGraph } from "./notebook";
 import { kit } from "./kit";
 import { buildRigs } from "./rig-build";
 import { type Run, route, summary, titre, titles } from "./study";
@@ -34,15 +35,15 @@ for(const run of records) {
 }
 publish("runs.json",inputs);
 asset("inputs/target.csv");
-asset("study-map.json");
+publish("study-map.json",JSON.stringify(publicGraph())+"\n");
 asset("rigs/control.json");
 const art={hand:asset("hand.webp"),grip:asset("grip.webp"),anatomy:asset("anatomy.webp"),film:asset("film.webp"),elbow:asset("elbow.webp"),carriage:asset("carriage.webp")};
-const live=await buildRigs(media,publish);
+const live=await buildRigs(media,publish,runs.swing!);
 // Preserve existing preview URLs for links shared from the first edition.
 asset("share-630.jpg");
 asset("share-600.jpg");
 const share=(kind:"og"|"twitter")=>"https://frankensim.org"+asset(kind+"-muscles.jpg");
-const css=publish("study.css",[resolve(web,"static/site.css"),...["styles","experience","sweep","investigation","bridge","apparatus"].map(s=>resolve(import.meta.dir,s+".css"))].map(s=>readFileSync(s,"utf8")).join("\n"));
+const css=publish("study.css",[resolve(web,"static/site.css"),...["styles","experience","sweep","investigation","bridge","apparatus","workshop","find"].map(s=>resolve(import.meta.dir,s+".css"))].map(s=>readFileSync(s,"utf8")).join("\n"));
 const bundle=await Bun.build({entrypoints:[resolve(import.meta.dir,"client.ts")],target:"browser",minify:true,format:"esm"});
 if(!bundle.success) throw new AggregateError(bundle.logs);
 assert.equal(bundle.outputs.length,1);

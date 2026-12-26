@@ -94,6 +94,37 @@ main :is(.rig,.console,.apparatus,.bench,.story,.trial-window,#design,#contact-l
 .apparatus .legend { flex-wrap:wrap; }
 .apparatus .stat { min-width:0; }
 .apparatus .stat b { font-size:clamp(1.25rem,2vw,1.7rem); }
+.ride-settings { margin-top:.58rem; width:100%; max-width:33rem; padding-top:1.12rem; border-top:1px solid var(--line-2); }
+.ride-settings .dial { margin:0 0 .56rem; }
+.ride-settings>div,.ride-settings button,.push p,#pendulum .footline { display:flex; align-items:center; justify-content:space-between; gap:.65rem; flex-wrap:wrap; }
+.ride-settings .btn { background:var(--chapter); color:#07221d; }
+.ride-settings [data-ride-reset] { font-size:.84rem; color:var(--soft); min-height:2.4rem; }
+.ride-settings>span { display:block; margin-top:.72rem; color:#bdd0d2; font-size:.78rem; line-height:1.5; min-height:1.5em; }
+.push { margin:1.32rem 0 1.4rem; }
+.push p { color:#d9e9eb; font-size:.86rem; margin-bottom:.58rem; }
+.push b { color:#82f4d9; font:530 .84rem var(--mono); }
+.push>div { position:relative; margin-left:2rem; }
+.push svg { display:block; width:100%; height:4rem; }
+.push i { position:absolute; top:0; height:100%; width:1px; background:#d7ffff80; }
+#pendulum .footline { gap:.52rem 1rem; justify-content:flex-end; }
+#pendulum .footline span { margin-right:auto; }
+#pendulum .footline :is(a,button) { color:var(--chapter); font-size:.83rem; font-weight:590; }
+#swing[aria-busy] #pendulum { opacity:.64; }
+#swing .readout { min-height:30rem; }
+#swing .instrument-view>svg { max-width:27rem; }
+#swing [data-ride-address] { background:#07101b; border:0; padding:.72rem; width:100%; color:var(--chapter); font:500 .8rem var(--mono); }
+@media(max-width:650px){
+  #swing .instrument-view>svg { max-width:20rem; }
+  #swing .instrument-view { gap:.26rem; }
+  #swing .ride-settings .dial { grid-template-columns:1fr auto; gap:.28rem; font-size:.85rem; }
+  #swing .ride-settings .dial input { height:1.9rem; }
+  #swing .readout { min-height:0; }
+  #pendulum .stat b { font-size:clamp(1.08rem,5vw,1.42rem); }
+  .push b,.push p { font-size:.76rem; }
+  .push svg { height:3rem; }
+  #pendulum .footline span { flex-basis:100%; }
+  #pendulum .footline { justify-content:space-between; }
+}
 .reserve-story { grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(1rem,3.5vw,3.4rem); margin:2.6rem 0 2rem; }
 .reserve-story div { border-top:1px solid #b6dbff3b; padding-top:1.3rem; }
 .reserve-story span { font:500 .8rem var(--mono); color:var(--chapter); }

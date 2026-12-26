@@ -1,0 +1,65 @@
+/* A local index of the interactive figures and public research notebook. */
+.top .find { color:#deeff2; background:#04141b9e; border-color:#b5edff35; }
+.top .find:hover { color:#7cfff4; border-color:#7cfff4; }
+.top .find svg { stroke:currentColor; fill:none; stroke-width:2; }
+@media (min-width:1200px) and (max-width:1370px) {
+ .top .chapters a { padding-inline:.38rem; }
+ .top .chapters .joint { display:none; }
+}
+@media (max-width:1370px) {
+ .top .find { width:2.5rem; padding:0; justify-content:center; }
+ .top .find span,.top .find kbd { display:none; }
+}
+@media (max-width:380px) {
+ .tools > .btn.go.sm { display:none; }
+}
+html:has(.finder[open]) { overflow:hidden; }
+.finder { width:min(42rem,95vw); max-width:none; margin:max(3vh,calc((100dvh - 46rem)/2)) auto auto; max-height:92dvh; border-radius:1.5rem; background:#08181f; border:1px solid #96e3ea44; color:#effafa; padding:0; box-shadow:0 32px 90px #000a; }
+.finder[open] { display:flex; flex-direction:column; }
+.finder::backdrop { background:#01070cd4; backdrop-filter:blur(9px); }
+.finder .find-line,.find-help,.find-examples,#matches a,.find-line button { display:flex; align-items:center; gap:.88rem; }
+.finder .find-line { padding:.87rem 1.22rem; background:#10272d; color:#84eee9; border-bottom:1px solid var(--line); }
+.finder .find-line .i { width:1.35rem; height:1.35rem; }
+.find-line input { min-width:0; width:100%; font:530 1.08rem/1.55 var(--sans); border:0; border-radius:.25rem; background:transparent; outline-offset:.36rem; color:#fff; }
+.find-line input::placeholder { color:#9ab4bc; }
+.find-line input:focus-visible { outline:0; }
+.finder:has(input:focus-visible) .find-line { border-color:#80dcd9; }
+.find-line button { justify-content:center; color:#dbf0f2; border-radius:50%; background:#fff1; width:2.4rem; height:2.4rem; flex:none; }
+.finder .match-heading { margin:.98rem 1.36rem .4rem; font-size:.72rem; color:#82e3e4; }
+#matches { overflow:auto; overscroll-behavior:contain; max-height:min(57dvh,33rem); padding:.25rem .7rem; scrollbar-color:#35767d transparent; }
+#matches a { border:1px solid transparent; padding:.69rem .8rem; border-radius:.8rem; }
+#matches a img { width:6.5rem; height:4rem; border-radius:.55rem; object-fit:cover; object-position:80% center; }
+#matches a img[src*="/grip.webp"] { object-position:42% center; }
+#matches a img[src*="/anatomy.webp"] { object-position:74% 64%; }
+#matches a span { display:grid; flex:1; gap:.2rem; min-width:0; }
+#matches a b { font:650 1.01rem/1.22 var(--sans); letter-spacing:-.018em; color:#f3fcff; }
+#matches a small { color:var(--key); font:550 .65rem/1.12 var(--mono); text-transform:uppercase; letter-spacing:.105em; }
+#matches a em { font:450 .8rem/1.4 var(--sans); color:#b7d4df; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#matches a .i { color:var(--key); opacity:.5; }
+#matches a[aria-selected=true] { background:#0e343b; border-color:#56e5ef5c; }
+#matches a:hover { background:#163137; }
+#matches a:hover .i,#matches a[aria-selected=true] .i { opacity:1; }
+.find-help,.find-examples { padding:.76rem 1.45rem; color:#afc2d1; font-size:.83rem; flex-wrap:wrap; }
+.find-examples { gap:.57rem; }
+.find-examples button { color:#99ede4; border:1px solid #8cdbef33; border-radius:2rem; padding:.28rem .75rem; font-size:.78rem; }
+.find-examples button:hover,.find-line button:hover { background:#b8f0ff22; }
+.find-help { border-top:1px solid var(--line); justify-content:flex-end; gap:1.24rem; font-size:.75rem; }
+.find-help kbd { margin-right:.16rem; color:white; }
+@media (max-width:630px) {
+ .finder { margin-top:1.4dvh; max-height:91dvh; border-radius:1.12rem; }
+ .finder .find-line { padding:.69rem .7rem; gap:.52rem; }
+ .find-line input { font-size:1rem; }
+ .finder .match-heading { margin:.8rem .92rem .3rem; }
+ #matches { padding-inline:.32rem; max-height:calc(91dvh - 10.6rem); }
+ #matches a { padding:.65rem .56rem; gap:.6rem; }
+ #matches a b { font-size:.92rem; }
+ #matches a img { width:3.9rem; height:3.8rem; }
+ #matches a em { font-size:.75rem; }
+ #matches a small { font-size:.62rem; }
+ #matches a .i,.find-help { display:none; }
+ .find-examples { padding:.67rem .75rem; gap:.36rem; }
+ .find-examples button { padding:.38rem .52rem; font-size:.73rem; }
+}
+@media (max-height:500px) {
+ .find-help,.find-examples { display:none; }
+}

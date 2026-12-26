@@ -110,7 +110,7 @@ export function sourceText(s:string) {
     .split("\n").map(line=>line.includes(":history")||line.includes(":stiffness")?`<mark>${line}</mark>`:line).join("\n");
 }
 export type Live = {
-  wasm:string; worker:string; pack:string; solver:string; revision:string;
+  wasm:string; worker:string; pack:string; solver:string; revision:string; model:string;
   sweep:number[];
   first:Record<RigSet,{id:Rig; trace:Trace; source:string}>;
 };

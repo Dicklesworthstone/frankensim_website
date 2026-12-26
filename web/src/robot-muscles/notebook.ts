@@ -3,6 +3,7 @@ import snapshot from "../../media/robot-muscles/study-map.json";
 import { ideas } from "./ideas";
 import { icon } from "./charts";
 import { route } from "./study";
+import { notes } from "./notes";
 
 const links = snapshot.links.map(([a,b,s]):[string,string,boolean]=>{
   if(typeof a!=="string" || typeof b!=="string") throw Error("Missing study connection");
@@ -61,6 +62,7 @@ if(book.nodes.some(id=>!labels[id])) throw Error("Missing study label");
 
 const family = (id:string)=>series.find(s=>s[0]===(id[1]==="-"?id[0]:"I"))!;
 const featured:Record<string,[string,string,string]> = {
+  ...notes,
   "Q-001":["Build a low-cost humanoid hand with electric muscles, tendons and ligaments. It should play an instrument and hold a vacuum cleaner quietly, without motors or fluid power. We chose 1.5 mm at 10 Hz and a 2 kg hold for 60 seconds as the two design tests.","live-finger","Run the first experiment"],
   "H-000":["A hand holding still does no external mechanical work. Its muscle can still burn power. Could a joint restraint take the weight while the electric tissue handles fine motion?","live-elbow","Run the handoff"],
   "H-004":["Raised ribs get thinner when pulled. A material with a negative Poisson ratio can fill the valleys between them as it stretches. Try two strips out of phase to distribute the load.","arm","See the load path"],
@@ -85,6 +87,18 @@ const featured:Record<string,[string,string,string]> = {
 const stops = [["T-020","Polymer"],["R-031","Double tap"],["R-053","Grip"],["R-062","Hidden load"],["R-063","Hold"]];
 const lookup = (id:string)=>book.links.flatMap(([a,b,s])=>a===id?[{key:b,direction:s?"supports":"related"}]:b===id?[{key:a,direction:s?"supported by":"related"}]:[]);
 const ordered = series.flatMap(([familyKey])=>book.nodes.filter(id=>family(id)[0]===familyKey).sort());
+function reading(id:string) {
+  const [detail,target,action]=featured[id]??[ideas[id]?.[1],"idea-"+id,"Open the concept sketch"];
+  if(!detail||!target||!action)throw Error("Missing public note for "+id);
+  const href=target.startsWith("https://")?target:"#"+target;
+  return {title:labels[id]!,detail,href,action};
+}
+export function records(){
+  return ordered.map(id=>({hash:"ee-"+id,kind:"EE · "+family(id)[1],id,color:family(id)[2],...reading(id)}));
+}
+export function publicGraph(){
+  return {...snapshot,readings:Object.fromEntries(ordered.map(id=>[id,reading(id)]))};
+}
 function point(k:number,r:number) {
   const radians = 2*Math.PI*k/ordered.length - Math.PI/2;
   return [r*Math.cos(radians),r*Math.sin(radians)].map(x=>Number(x.toFixed(1))).join(",");
@@ -116,11 +130,14 @@ export function network(selected:string){
     ${lines}${tracks}${nodes}<circle class="orbit" r="221" fill="none" stroke="transparent" stroke-width="48"/></svg>`;
 }
 export function inspect(id:string) {
-  const entry=featured[id], links=lookup(id);
+  const {title,detail,href,action}=reading(id),links=lookup(id);
   return `<article class="memory" style="--tag:${family(id)[2]}">
     <div class="memory-id">${id} <i></i> ${family(id)[1]}${book.files[id]?`<span>${book.files[id]} file${book.files[id]===1?"":"s"}</span>`:""}</div>
-    <h4>${labels[id]}</h4>
-    ${entry?`<p>${entry[0]}</p><a class="inline" href="#${entry[1]}">${entry[2]} ${icon("go")}</a>`:ideas[id]?`<p>${ideas[id]![1]}</p>`:""}
+    <h4>${title}</h4>
+    <p>${detail}</p>
+    <div class="read-actions"><a class="inline" href="${href}">${action} ${icon(href.startsWith("#")?"go":"out")}</a>
+      <button type="button" data-copy-note>Copy note link</button></div>
+    <input hidden readonly aria-label="Link to this note" data-note-address>
     <div class="connections"><h5>${links.length} connection${links.length===1?"":"s"}</h5>
     ${links.map(n=>`<button type="button" data-memory="${n.key}"><b style="color:${family(n.key)[2]}">${n.key}</b> <span>${n.direction!=="related"?n.direction+" · ":""}${labels[n.key]}</span>${icon("go")}</button>`).join("")}</div>
   </article>`;
@@ -154,6 +171,16 @@ export function connectMap(root:HTMLElement) {
     root.querySelectorAll<HTMLButtonElement>(".tours button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.memory===id)));
   }
   list.addEventListener("change",()=>show(list.value));
+  panel.addEventListener("click",async e=>{
+    const b=(e.target as Element).closest<HTMLButtonElement>("[data-copy-note]");
+    if(!b)return;
+    const address=panel.querySelector<HTMLInputElement>("[data-note-address]")!;
+    address.value=new URL("#ee-"+list.value,document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href).href;
+    try{
+      await navigator.clipboard.writeText(address.value);
+      b.textContent="Link copied";setTimeout(()=>b.textContent="Copy note link",2000);
+    }catch{address.hidden=false;address.focus();address.select();}
+  });
   const locate=(e:MouseEvent)=>{
     const box=orbit.getBoundingClientRect(), x=e.clientX-box.left-box.width/2, y=e.clientY-box.top-box.height/2;
     const t=Math.atan2(x,-y)/(2*Math.PI);
