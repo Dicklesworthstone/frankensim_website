@@ -132,11 +132,17 @@ The build uses the site's shipped `engine/dist` module and receipt. It expects t
 | Experiment | What runs | Where the inputs live under `media/robot-muscles/` |
 | --- | --- | --- |
 | Finger, elbow and 25-case sweeps | The browser Worker runs FrankenSim in WebAssembly. The build compares all ten assemblies with the native reference peaks. | `rigs/*.fsim`, `rigs/wire.fsmcdpk` and `rigs/peaks.json` |
+| Design lab | `sizing.ts` changes the drive and reflected stiffness in the finger assembly. Rust checks the fifth peak and neighboring areas at 14 pulley radii. The Three.js cutaway and the SVG elevation read the same travel probe. | `rigs/finger.fsim` and the three muscle settings in `src/robot-muscles/sizing.ts` |
+| Pendulum | `ride.ts` converts the linear angle to travel using the drop. The browser solves the assembly at 0.5 ms intervals. The build compares all four original profiles to the native angular traces. | `inputs/swing.json` and `runs.json` |
 | Polymer to grip | Eight FrankenChemistry network estimates and four film geometries feed 48 native FrankenSim replays. The build verifies the input hashes, energy balances and static grip results. | `rigs/stacks.json` and its named JSON scenes |
 | Handle | The browser runs the TypeScript `solveGraspWrench` from FrankenRobotics. The build checks the source digest and replays all 64 reference cases. | `rigs/handle.json` |
 | Transfer, control and hold | Nineteen native replays include fingertip and arm scenes. The drive scenes replay recorded currents. The 72-case comparison uses the separate controller calculation. | `inputs/`, `runs.json` and `rigs/control.json` |
 
 To compare fresh readings from a compatible native executable against those 19 traces, run `FRANKENSIM=/path/to/frankensim bun src/robot-muscles/replay.ts .cache/new-readings.json`. Choose an unused output path. The public research graph in `study-map.json` uses study references, proposal scores and claim outcomes. Captions link to individual records with `#ee-R-031` and similar anchors.
+
+Open [the 4 cm³ design](https://frankensim.org/robot-muscles/#fit-soft-20-230-80) to inspect its dimensions, scrub the five strokes or download its input, energy ledger and result card. The link encodes the muscle, delay in ms, radius in tenths of a mm and area in mm². The film budget uses the selected volume and independent patch yields. [The shorter pendulum](https://frankensim.org/robot-muscles/#ride-zvd-120-388) encodes the three-part pulse, drop in mm and spacing in ms. Both links trigger new solves.
+
+Press `/` to search experiments, design proposals, review findings and all 187 public study records. The offline edition includes the same search, links between records and solver inputs. Links copied for sharing point at the public study.
 
 ## Serving
 
