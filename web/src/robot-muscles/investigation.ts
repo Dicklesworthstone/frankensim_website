@@ -2,7 +2,7 @@ import { conceptIds, ideas, materials, mechanisms } from "./ideas";
 import { atlas, book, connectMap } from "./notebook";
 import { audits, connectClaims } from "./claims";
 import { sketch } from "./sketches";
-import { icon } from "./charts";
+import { icon, openStudyLink } from "./charts";
 
 const reviewers=["Claude Opus 5.6","Gemini Neon","Codex"];
 const names=["Opus","Neon","Codex"];
@@ -141,7 +141,7 @@ export function connectBook() {
       select(ids[(ids.indexOf(current)+Number(k.move)+ids.length)%ids.length]!);
     }
     if(k.trail) {
-      view("memories"); show(k.trail);
+      view("memories"); show(k.trail,true);
       root.querySelector<HTMLButtonElement>('[data-view="memories"]')!.focus({preventScroll:true});
       root.scrollIntoView({block:"start"});
     }
@@ -174,13 +174,8 @@ export function connectBook() {
     else return;
     const dest=matchMedia("(max-width:760px)").matches&&target?target:root;
     dest.tabIndex=-1;dest.focus({preventScroll:true});
-    dest.scrollIntoView({block:"start"});
+    openStudyLink(dest);
   }
   window.addEventListener("hashchange",follow);
-  document.addEventListener("click",e=>{
-    if(e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)return;
-    const a=(e.target as Element).closest<HTMLAnchorElement>("a[href^='#']");
-    if(a && a.hash===location.hash && (a.closest("#investigation") || a.matches(".record-link")))follow();
-  });
   follow();
 }

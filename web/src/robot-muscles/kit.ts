@@ -44,13 +44,25 @@ Bun serves the lab on this computer only. No installation of dependencies or
 connection to the Internet is required once you have Bun. Ctrl+C stops it.
 Opening the HTML as a local file prevents the browser from loading the worker.
 
+Try three experiments
+  Design       Select Find smallest muscle, then Load best design and Measure.
+               Save the assembly, result image and mechanical energy ledger.
+  Carry        Choose Three parts, set 120 mm and select Match the swing.
+               The model reads a new 6,000-sample trace for each setting.
+  Research     Press / and enter T-020 to follow the material experiment
+               from a polymer network to a loaded fingertip.
+
+The 3D view uses WebGL 2. The side elevation uses the same probe without it.
+Copy link gives a public address. To replay a link offline, append its #
+fragment to the printed local address.
+
 Inside robot-muscles/
-  rigs/*.fsim and wire.fsmcdpk  Finger and elbow assemblies for physics.wasm
+  rigs/*.fsim and wire.fsmcdpk  Finger and elbow assemblies for WebAssembly
   inputs/ and runs.json          Native scenes, modeled traces and build digests
   rigs/stacks.json               Network estimates, stack inputs and results
   rigs/handle.json               Inputs for the live FrankenRobotics comparisons
   rigs/control.json              All 72 controller cases before and after retiming
-  study-map.json                 Public research graph, scores and claim outcomes
+  study-map.json                 187 public readings, sources, links, scores and outcomes
   notices.txt                    FrankenRobotics and Three.js licenses
 
 Choose any cell in the design search to open its inputs. The browser solves

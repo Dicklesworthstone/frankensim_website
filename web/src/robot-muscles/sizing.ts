@@ -22,10 +22,12 @@ export function readDesign(hash:string):Layout|undefined {
   return {tissue:tissue as Tissue,radius,area,lag};
 }
 const w=20*Math.PI;
+// Transverse stiffness of the two segments of the 652 mm string, in N/m.
+export const stringStiffness=(pointMM:number)=>70.20485265117246*(1000/pointMM+1000/(652-pointMM));
 export function parameters(x:Layout) {
   const {stress,strain}=tissues[x.tissue];
   const gain=90/x.radius,force=stress*x.area*1e-6,lag=w*x.lag/1000;
-  const spring=70.20485265117246*(1/.1+1/.552)+.45/.09**2+force/(.05*strain*gain**2);
+  const spring=stringStiffness(100)+.45/.09**2+force/(.05*strain*gain**2);
   const mean=force/(2*gain);
   return {stress,strain,spring,mean,amplitude:mean/Math.hypot(1,lag),phase:-Math.PI/2-Math.atan(lag)};
 }
@@ -70,7 +72,7 @@ export type WindowLedger={
   nodes:{name:string;stored_change_j:number;dissipated_j:number}[];
 };
 export function account(book:WindowLedger) {
-  if(book.schema!=="frankensim.window_ledger.v1"||book.steps!==2000||Math.abs(book.duration_s-.5)>1e-8)
+  if(book.schema!=="frankensim.window_ledger.v1"||book.steps!==2000||!(Math.abs(book.duration_s-.5)<=1e-8))
     throw Error("Incomplete energy ledger");
   const entry=(name:string)=>book.nodes.find(n=>n.name===name)!;
   const input=-entry("source.tissue").stored_change_j;
@@ -78,7 +80,8 @@ export function account(book:WindowLedger) {
   const motion=entry("index").stored_change_j;
   const heat=entry("joint.support.damper").dissipated_j;
   const difference=input-motion-spring-heat;
-  if(!Number.isFinite(difference)||Math.abs(difference)>1e-10||book.energy_color.color!=="verified")
+  const residual=Math.abs(book.totals.energy_residual_j);
+  if(!(input>0&&Math.abs(difference)<=1e-10&&residual<=1e-10)||book.energy_color.color!=="verified")
     throw Error("Check energy balance");
-  return {input,spring,motion,heat,residual:Math.abs(book.totals.energy_residual_j)};
+  return {input,spring,motion,heat,residual};
 }

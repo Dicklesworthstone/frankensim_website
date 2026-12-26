@@ -1,7 +1,7 @@
 /** Public study labels. The numbers retain their meaning within each series, including H-000. */
 import snapshot from "../../media/robot-muscles/study-map.json";
 import { ideas } from "./ideas";
-import { icon } from "./charts";
+import { icon, openStudyLink } from "./charts";
 import { route } from "./study";
 import { notes } from "./notes";
 
@@ -164,13 +164,15 @@ export function connectMap(root:HTMLElement) {
   const list=root.querySelector<HTMLSelectElement>("[data-record]")!;
   const orbit=root.querySelector<HTMLElement>("[data-orbit]")!;
   const panel=root.querySelector<HTMLElement>("[data-inspector]")!;
-  function show(id:string) {
+  function show(id:string,navigate=false) {
+    const hash="#ee-"+id;
+    if(navigate&&location.hash!==hash)history.pushState(history.state,"",hash);
     list.value=id;
     panel.innerHTML=inspect(id);
     orbit.innerHTML=network(id);
     root.querySelectorAll<HTMLButtonElement>(".tours button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.memory===id)));
   }
-  list.addEventListener("change",()=>show(list.value));
+  list.addEventListener("change",()=>show(list.value,true));
   panel.addEventListener("click",async e=>{
     const b=(e.target as Element).closest<HTMLButtonElement>("[data-copy-note]");
     if(!b)return;
@@ -197,8 +199,10 @@ export function connectMap(root:HTMLElement) {
     const id=el.matches(".orbit")?locate(e):item?.dataset.memory;
     if(!id) return;
     const restore=!!item&&panel.contains(item);
-    show(id);
+    show(id,true);
     if(restore) list.focus({preventScroll:true});
+    const top=panel.getBoundingClientRect().top;
+    if(top<80||top>innerHeight*.7)openStudyLink(list,"center");
   });
   return show;
 }

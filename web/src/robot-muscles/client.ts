@@ -2,13 +2,18 @@
 import "../../static/site.js";
 import data from "../../media/robot-muscles/runs.json";
 import type { Run, Runs } from "./study";
-import { fmt, heroPlot, heroStats, icon, notes } from "./charts";
+import { fmt, heroPlot, heroStats, notes } from "./charts";
 import { faces, handle, material, overlap, reach } from "./diagrams";
-import { labs, type Lab, result, swing } from "./panels";
+import { labs, type Lab, result } from "./panels";
+import {connectRide} from "./tuning";
+import type {Shape} from "./ride";
 import { instruments, playback } from "./instruments";
 import { position } from "./apparatus";
 import { connectBook } from "./investigation";
 import { connectDelay } from "./delay";
+import { connectWorkshop } from "./workshop";
+import { updateFilm } from "./laminate";
+import { connectFinder } from "./find";
 import { connectBridge } from "./bridge";
 import { solve, type Solver } from "./grasp";
 import { pads } from "./study";
@@ -20,7 +25,9 @@ const selected = (group:string) => $(`[data-select="${group}"] [aria-pressed="tr
 const deck = $("#pulses");
 const play = $<HTMLButtonElement>(".play",deck);
 instruments();
+connectWorkshop(updateFilm);
 connectBook();
+connectFinder();
 connectDelay();
 
 function read(input:HTMLInputElement) {
@@ -54,34 +61,12 @@ for(const root of document.querySelectorAll<HTMLElement>("[data-station]")) {
   }));
 }
 
-let frame=0, pausedAt=0;
-function stop(reset=false) {
-  cancelAnimationFrame(frame);
-  frame=0;
-  if(reset) pausedAt=0;
-  play.innerHTML=icon("play");
-  play.title=pausedAt ? "Resume slow replay" : "Play slow replay";
-  play.setAttribute("aria-label",play.title);
-}
-play.addEventListener("click",()=>{
-  if(frame) return stop();
+const tuneRide=connectRide(runs,()=>stopMotion.get($("#swing"))!(0),read);
+const stop=playback(deck,play,"fingertip contact in slow motion",position=>{
   const cursor=$<HTMLInputElement>("[data-scrub]",deck);
-  play.innerHTML=icon("pause");
-  play.title="Pause slow replay";
-  play.setAttribute("aria-label",play.title);
-  const t0=performance.now()-pausedAt;
-  const step=(now:number)=>{
-    pausedAt=Math.max(0, now-t0);
-    cursor.valueAsNumber=Math.round(Number(cursor.max)*Math.min(1,pausedAt/6000));
-    read(cursor);
-    if(pausedAt>=6000) stop(true);
-    else frame=requestAnimationFrame(step);
-  };
-  frame=requestAnimationFrame(step);
+  cursor.valueAsNumber=Math.round(Number(cursor.max)*position);
+  read(cursor);
 });
-document.addEventListener("visibilitychange",()=>{ if(document.hidden && frame) stop(); });
-new IntersectionObserver(entries=>{ if(!entries.at(-1)!.isIntersecting && frame) stop(); }).observe(deck);
-window.addEventListener("scroll",()=>{if(frame)stop();},{passive:true});
 
 let solver:Solver | undefined;
 let selectedLimit:number|undefined;
@@ -138,6 +123,7 @@ function adjust(input:HTMLInputElement,recalculate=true) {
   if(!recalculate) return;
   if(input.id==="stress") $("#response").innerHTML=material(v);
   else if(input.id==="registration") $("#lap").innerHTML=overlap(v);
+  else if(input.id==="defect") updateFilm();
   else if(["mass","offset","friction","acceleration","span"].includes(input.id)) updateGrip();
   else $("#moment").innerHTML=reach(value("payload"),value("reach"),value("radius"));
 }
@@ -148,11 +134,10 @@ document.addEventListener("input",event=>{
     const station=input.closest<HTMLElement>("[data-station]");
     if(station) stopMotion.get(station)!(input.valueAsNumber===Number(input.max)?0:input.valueAsNumber/Number(input.max));
     if(deck.contains(input)) {
-      pausedAt=6000*input.valueAsNumber/Number(input.max);
-      stop(pausedAt>=6000);
+      stop(input.valueAsNumber===Number(input.max)?0:input.valueAsNumber/Number(input.max));
     }
     read(input);
-  } else if(input.closest(".dial") && !input.closest(".rig")) adjust(input);
+  } else if(input.hasAttribute("data-precision") && input.closest(".dial") && !input.closest(".rig,.ride-settings")) adjust(input);
 });
 $("[data-center]").addEventListener("click",()=>{
   const offset=$<HTMLInputElement>("#offset");
@@ -165,12 +150,12 @@ document.querySelectorAll<HTMLElement>("[data-select]").forEach(group=>group.add
   const key=group.dataset.select!, id=button.dataset.option!;
   group.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
   if(key==="film") {
-    stop(true);
+    stop(0);
     $("[data-wave]",deck).innerHTML=heroPlot(runs,id);
     $("[data-peaks]",deck).innerHTML=heroStats(runs,id);
     $("[data-film-note]",deck).textContent=notes[id]!;
   } else if(key==="support"||key==="pad") updateGrip();
-  else if(key==="motion") $("#pendulum").innerHTML=swing(runs,id);
+  else if(key==="motion") return tuneRide(id as Shape);
   else if(key in labs) $("[data-results]",group.parentElement!).innerHTML=result(runs,key as Lab,id);
   const station=group.closest<HTMLElement>("[data-station]");
   if(station) {
@@ -180,13 +165,35 @@ document.querySelectorAll<HTMLElement>("[data-select]").forEach(group=>group.add
 }));
 
 const copy=$("[data-copy]");
+const code=$(".cmd code");
+let copyRevision=0;
+// Results and note links are replaced whenever the selected case changes.
+document.addEventListener("click",event=>{
+  if(event.defaultPrevented||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const link=(event.target as Element).closest<HTMLAnchorElement>("a");
+  if(!link)return;
+  if(link.matches('a[download][href^="/robot-muscles/inputs/"][href$=".json"]')){
+    copyRevision++;
+    code.textContent="frankensim --json system "+link.pathname.split("/").pop();
+    copy.textContent="Copy";
+    for(const a of document.querySelectorAll(".files a"))a.toggleAttribute("data-current",a.getAttribute("href")===link.getAttribute("href"));
+  }else if(link.matches('a[href^="#"]')&&link.hash===location.hash&&
+      /^#(run=|fit-|ride-|ee-|claim-|idea-|proposals$|claims$|memories$)/.test(link.hash)){
+    // Browsers do not emit hashchange for a second visit to the same URL.
+    event.preventDefault();
+    window.dispatchEvent(new HashChangeEvent("hashchange",{oldURL:location.href,newURL:location.href}));
+  }
+});
 copy.addEventListener("click",async()=>{
-  const code=$(".cmd code");
+  // A permission prompt can outlive the command or a second copy attempt.
+  const revision=++copyRevision;
   try {
     await navigator.clipboard.writeText(code.textContent!);
+    if(revision!==copyRevision)return;
     copy.textContent="Copied";
-    setTimeout(()=>{copy.textContent="Copy";},2000);
+    setTimeout(()=>{if(revision===copyRevision)copy.textContent="Copy";},2000);
   } catch {
+    if(revision!==copyRevision)return;
     getSelection()?.selectAllChildren(code);
     copy.textContent="Selected";
   }

@@ -12,6 +12,7 @@ export type Ride={mode:Shape;drop:number;spacing:number};
 export const reference:Ride={mode:"short",drop:150,spacing:388};
 export const params={dt:.0005,steps:6000,digest:true};
 export const halfPeriod=(drop:number)=>Math.PI*Math.sqrt(drop/9810)*1000;
+export const angleLabel=(a:number)=>a>0&&a<.000001?"≤0.000001":a.toFixed(a<.0001?6:a<.1?4:3);
 export function pulses({mode,spacing}:Ride) {
   const parts=weights[mode];
   // Preserve both centroids, the 2 s window and the area of each pulse.
@@ -59,10 +60,11 @@ export function measured(spec:Ride,response:Ran,ledger:WindowLedger) {
   const {steps,t,trace,digest}=response;
   const k=180000/(Math.PI*spec.drop),w=Math.sqrt(9810/spec.drop);
   // Source knots may split a 0.5 ms sampling interval into internal steps.
-  if(ledger.steps!==response.total_steps||ledger.energy_color.color!=="verified"||
+  if(ledger.schema!=="frankensim.window_ledger.v1"||ledger.steps!==response.total_steps||ledger.energy_color.color!=="verified"||
      !(Math.abs(ledger.duration_s-3)<1e-9)||!(Math.abs(ledger.totals.energy_residual_j)<1e-9))
     throw Error("Incomplete pendulum ledger");
-  if(response.halted||steps!==params.steps||t.length!==steps||!t.every((time,i)=>Math.abs(time-(i+1)*params.dt)<1e-9))
+  if(response.halted||steps!==params.steps||t.length!==steps||!t.every((time,i)=>Math.abs(time-(i+1)*params.dt)<1e-9)||
+     trace.travel?.length!==steps||!trace.travel.every(Number.isFinite)||trace.speed?.length!==steps||!trace.speed.every(Number.isFinite))
     throw Error("Incomplete pendulum trace");
   const angles=trace.travel!.map(x=>x*k),line=[0];
   let peak=0;

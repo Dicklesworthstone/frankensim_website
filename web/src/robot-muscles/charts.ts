@@ -1,6 +1,34 @@
 import { metric, reveal, type Runs, titles } from "./study";
 
-export const fmt = (n: number, p = 2) => n.toFixed(p).replace(/^-0\.00$/, "0.00").replace("-", "−");
+// Parameterized links select a chart or record with no matching DOM id.
+// WebKit may restore the old scroll offset after the module handles a
+// reload. A different open chapter can put that offset far from the link.
+export function openStudyLink(target:HTMLElement,block:ScrollLogicalPosition="start"){
+  const hash=location.hash;
+  const move=()=>target.scrollIntoView({block,behavior:"instant"});
+  move();
+  if(document.readyState==="complete")return;
+  const initial=new AbortController();
+  for(const intent of ["pointerdown","keydown","wheel"])
+    window.addEventListener(intent,()=>initial.abort(),{passive:true,signal:initial.signal});
+  window.addEventListener("load",()=>requestAnimationFrame(()=>{
+    if(initial.signal.aborted)return;
+    initial.abort();
+    if(location.hash!==hash)return;
+    const top=target.getBoundingClientRect().top;
+    if(top<48||top>innerHeight*.6)move();
+  }),{once:true});
+}
+
+export const fmt = (n: number, p = 2) => n.toFixed(p).replace(/^-(?=0(?:\.0+)?$)/, "").replace("-", "−");
+// Avoid a rounded “1.500 mm” on the wrong side of the pass threshold.
+export const fingerPeak=(mm:number)=>mm!==1.5&&fmt(mm,3)==="1.500"?(mm<1.5?"<":">")+"1.500":fmt(mm,3);
+export function margin(mm:number,target:string) {
+  const delta=mm-1.5;
+  if(delta===0)return "On target";
+  const amount=Math.abs(delta)<.0005?"Less than 0.001":fmt(Math.abs(delta),3);
+  return `${amount} mm ${delta<0?"below":"above"} ${target}`;
+}
 export const icon = (name: "down"|"up"|"out"|"go"|"menu"|"download"|"play"|"pause"|"reset") => {
   const d = {down:"M12 4v16m-7-7 7 7 7-7", up:"M12 20V4m-7 7 7-7 7 7",out:"M5 19 19 5M6 5h13v13",go:"M4 12h16m-7-7 7 7-7 7",
     menu:"M3 6h18M3 12h18M3 18h18",download:"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",

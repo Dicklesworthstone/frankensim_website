@@ -1,6 +1,6 @@
 import {Engine} from "../../engine/client";
-import {fmt, icon} from "./charts";
-import {bridgePoint, catalog, command, graph, original, outcome, peak, preset, probe, rigNames, runParams, sourceText, units,
+import {fmt, icon, openStudyLink} from "./charts";
+import {bridgePoint, catalog, command, graph, original, outcome, peak, preset, probe, rigNames, runParams, sourceText, timePercent, units,
         type Rig, type RigSet, type Trace} from "./rig";
 import {connectSurvey} from "./sweep";
 import {assembly, type Layout, type WindowLedger} from "./sizing";
@@ -39,18 +39,19 @@ function downloadCSV(name:string,data:Trace) {
 
 // Only a user-initiated replay runs a clock. Keep the simulation worker off the animation path.
 export function playback(root:HTMLElement, button:HTMLButtonElement, label:string, draw:(v:number)=>void) {
-  let frame=0, position=0;
+  let frame=0, position=0, idle=0;
   const stop=(at=position)=>{
     cancelAnimationFrame(frame);
-    frame=0; position=at;
+    window.clearTimeout(idle);
+    window.removeEventListener("scroll",suspend);
+    frame=idle=0; position=at;
     button.innerHTML=icon("play");
-    button.setAttribute("aria-label",(at?"Resume ":"Replay ")+label);
+    button.title=(at?"Resume ":"Replay ")+label;
+    button.setAttribute("aria-label",button.title);
   };
-  button.addEventListener("click",()=>{
-    if(frame) return stop();
+  function start(){
+    idle=0;
     const t0=performance.now()-position*6000;
-    button.innerHTML=icon("pause");
-    button.setAttribute("aria-label","Pause "+label);
     const render=(now:number)=>{
       position=Math.max(0,Math.min((now-t0)/6000,1));
       draw(position);
@@ -58,10 +59,24 @@ export function playback(root:HTMLElement, button:HTMLButtonElement, label:strin
       else frame=requestAnimationFrame(render);
     };
     frame=requestAnimationFrame(render);
+  }
+  // Stop drawing during scroll. If the reader moves from a moving part to
+  // its trace on a small screen, resume at the same sample once settled.
+  function suspend(){
+    cancelAnimationFrame(frame);frame=0;
+    window.clearTimeout(idle);
+    idle=window.setTimeout(start,140);
+  }
+  button.addEventListener("click",()=>{
+    if(frame||idle)return stop();
+    button.innerHTML=icon("pause");
+    button.title="Pause "+label;
+    button.setAttribute("aria-label",button.title);
+    window.addEventListener("scroll",suspend,{passive:true});
+    start();
   });
-  const freeze=()=>{if(frame)stop();};
+  const freeze=()=>{if(frame||idle)stop();};
   document.addEventListener("visibilitychange",()=>{if(document.hidden)freeze();});
-  window.addEventListener("scroll",freeze,{passive:true});
   new IntersectionObserver(e=>{if(!e.at(-1)?.isIntersecting)freeze();}).observe(root);
   return stop;
 }
@@ -72,8 +87,14 @@ export async function runAssembly(session:string,fsim:string,req:{dt:number;step
   const thread=engine;
   pack??=fetchOK(root.dataset.pack!).then(async r=>new Uint8Array(await r.arrayBuffer()))
     .catch(e=>{pack=undefined;throw e;});
-  const [ready,bytes]=await Promise.all([thread.warm(),pack]);
-  if(!ready.ok) throw Error(ready.refusal.message);
+  // Engine.warm caches its reply, including a refused module download.
+  // Discard just that instance so Retry can start a fresh worker.
+  const [,bytes]=await Promise.all([thread.warm().then(ready=>{
+    if(!ready.ok){
+      if(engine===thread){engine=undefined;thread.terminate();}
+      throw Error(ready.refusal.message);
+    }
+  }),pack]);
   const loaded=await thread.load({session,fsim,packs:bytes});
   if(!loaded.ok) throw Error(loaded.refusal.message);
   const steps=await thread.run({session,...req});
@@ -147,11 +168,11 @@ function instrument(root:HTMLElement){
     clearTimeout(reset);
     try {
       await navigator.clipboard.writeText(url);
-      if(address.value!==url)return;
+      if(link.disabled||address.value!==url)return;
       find("[data-link] span").textContent="Copied";
       reset=window.setTimeout(()=>{find("[data-link] span").textContent="Copy link";},2200);
     } catch {
-      if(address.value!==url)return;
+      if(link.disabled||address.value!==url)return;
       address.hidden=false;address.focus();address.select();
     }
   });
@@ -162,7 +183,7 @@ function instrument(root:HTMLElement){
     find("[data-cursor]").textContent=reading;
     const slider=find<HTMLInputElement>("[data-probe]");
     slider.valueAsNumber=i; slider.setAttribute("aria-valuetext",reading);
-    find(".needle").style.left=100*i/(data.steps-1)+"%";
+    find(".needle").style.left=timePercent(data,i)+"%";
     const scale=find(".real-plot").dataset;
     find(".needle b").style.top=100*(Number(scale.hi)-y)/(Number(scale.hi)-Number(scale.lo))+"%";
   };
@@ -262,14 +283,9 @@ function instrument(root:HTMLElement){
     if(!next || (parts.length===2&&!base))return;
     pinned=undefined;requested=base;
     select(next.id,next.lag,next.point);
-    root.scrollIntoView({block:"center",behavior:"instant"});
+    openStudyLink(root,"center");
   };
   window.addEventListener("hashchange",openLink);
-  document.querySelectorAll<HTMLAnchorElement>('a[href^="#run="]').forEach(a=>{
-    a.addEventListener("click",e=>{
-      if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&a.hash===location.hash)openLink();
-    });
-  });
   openLink();
 }
 export function instruments(){

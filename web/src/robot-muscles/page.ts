@@ -11,6 +11,10 @@ import { rig, rigs, type Live } from "./rig";
 import suite from "../../media/robot-muscles/rigs/stacks.json";
 import { bridge } from "./bridge";
 import { trialBench } from "./grasp";
+import { workshop } from "./workshop";
+import { laminate } from "./laminate";
+import { plates } from "./experiments";
+import { finder, findButton } from "./find";
 
 const github = "https://github.com/Dicklesworthstone/frankensim";
 const record=(id:string)=>`<a class="record-link" href="#ee-${id}">Research notes · ${id} ${icon("up")}</a>`;
@@ -28,15 +32,15 @@ const table=(name:string,head:string[],rows:string[][])=>`<div class="table-wrap
   <tbody>${rows.map(([first,...rest])=>`<tr><th scope="row">${first}</th>${rest.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("")}</tbody>
 </table></div>`;
 const figure=(title:string,kind:string,body:string)=>`<figure class="bench"><figcaption><strong>${title}</strong><span class="source">${kind}</span></figcaption>${body}</figure>`;
-const nav=[["investigation","Investigation","#a2c1ff"],...chapters].map(([id,label,c])=>`<a href="#${id}" style="--chapter:${c}"><i class="joint"></i>${label}</a>`).join("");
+const nav=[["workshop","Design","#65eadc"],["investigation","Investigation","#a2c1ff"],...chapters].map(([id,label,c])=>`<a href="#${id}" style="--chapter:${c}"><i class="joint"></i>${label}</a>`).join("");
 const header=`<a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
   <a class="brand" href="/" aria-label="FrankenSim home"><img class="mark" width="32" height="32" src="/icon.svg" alt="">FrankenSim</a>
   <nav class="chapters" aria-label="Study">${nav}</nav>
-  <div class="tools"><a class="btn ghost sm docs-link" href="/docs/">Docs</a>
+  <div class="tools">${findButton}<a class="btn ghost sm docs-link" href="/docs/">Docs</a>
   <a href="${github}" class="btn go sm">GitHub${icon("out")}</a>
   <details class="menu"><summary aria-label="Study navigation">${icon("menu")}</summary><nav aria-label="More">${nav}<a href="/">Overview</a><a href="/docs/">Docs</a></nav></details></div>
-</div><span class="progress" aria-hidden="true"><i></i></span></header>`;
+</div><span class="progress" aria-hidden="true"><i></i></span></header>${finder}`;
 
 interface Images {hand:string; grip:string; anatomy:string; film:string; elbow:string; carriage:string}
 function hero(art:Images,live:Live) {
@@ -48,10 +52,10 @@ function hero(art:Images,live:Live) {
       <div class="intro-copy"><p class="pill micro"><span class="joint on"></span>FrankenSim Labs <i></i> Electric actuation</p>
       <h1 class="d1" id="headline">Robot muscles<span>,</span><br><em>without motors</em>.</h1>
       <p class="lede">${summary}</p>
-      <div class="actions"><a data-launch class="btn go" href="#design">Run 25 cases ${icon("down")}</a><a href="#investigation" class="btn">Inside the study ${icon("go")}</a></div></div>
+      <div class="actions"><a class="btn go" href="#workshop">Design in 3D ${icon("go")}</a><a data-launch class="btn" href="#design">Run 25 cases ${icon("down")}</a></div></div>
     </div>
     <div class="wrap deck">${rig("finger",live)}
-      <div class="under"><p>Concept illustration · Guitar string under a 10 Hz fingertip load</p><a href="#replay">Get the scenes ${icon("down")}</a></div>
+      <div class="under"><p>Concept illustration · Guitar string under a 10 Hz fingertip load</p><a href="#investigation">Inside the study ${icon("down")}</a><a href="#replay">Get the scenes ${icon("down")}</a></div>
       ${survey(live.sweep)}
     </div>
   </section>`;
@@ -197,9 +201,11 @@ function motion(runs:Runs,art:Images) {
   return photo(4,art.carriage,"Two opposing elastomer stacks move a carriage with a suspended brass weight.","Move ten centimeters. <em>Then stop.</em>",
     "Suspend the load from a pivot. The hand now has two seconds to move and one second to show how much the weight keeps swinging.")
     +`<div class="experiment-lead"><h3>Time the push to catch the swing.</h3>
-    <p>With <b>Short</b>, the load swings 7° each way after the hand stops. Switch to <b>Three parts</b>. Send a quarter of the push, half, then the final quarter, 388 ms apart. Watch the load settle.</p></div>`
+    <p>The <b>Short</b> push leaves a 7° swing. Pick <b>Three parts</b> to catch it. Then change the hanging length to <b>120 mm</b> and hit <b>Match the swing</b>. The same hand now needs a different rhythm.</p></div>`
     +apparatus(runs,"swing")
     +detail("Why 388 milliseconds? Try nine different pendulums.",`<p>The pivot follows a prescribed path. A 150 mm pendulum takes 388.47 ms to swing from one side to the other at small angles. Splitting the acceleration and braking pulses at that interval cancels the residual swing. Each profile moves the pivot 100 mm from rest to rest.</p>
+      <p>FrankenSim solves the small-angle model in your tab. Multiply the angle in radians by the drop h to get the relative displacement. The same equation describes a mass on a spring of stiffness mg/h, driven by the mass times the rail’s acceleration. Each run samples the motion 6,000 times at 0.5 ms intervals. The plot shows a sample every 10 ms. Position and speed at the stop give the remaining amplitude.</p>
+      <p>Choose <b>Three parts</b> to send a quarter of the push, half, then the last quarter. <b>Match the swing</b> rounds the half period to the nearest millisecond. For three parts spaced more than 400 ms apart, we narrow the pulses to keep the two-second move. The original two- and three-part commands used 388 ms spacing.</p>
       <p>What if the handle hangs a little higher or the pivot rubs? We compared the linear Rust result to a separate nonlinear calculation with drops of 120, 150 and 180 mm and damping ratios of 0, 0.05 and 0.10. Two pushes can lose to a single wider push. Three kept all nine cases below 0.33° in the second after stopping.</p>
       ${table("Swing after stopping",["Push","Linear at 150 mm","Worst of nine"],[["Short","7.016°","9.683°"],["Wide","1.469°","1.468°"],["Two parts","0.0134°","1.762°"],["Three parts","0.000026°","0.321°"]])}`)
     +`<div class="experiment-lead"><h3>Now make the muscles do it.</h3>
@@ -252,11 +258,10 @@ function evidence(runs:Runs,revision:string) {
   return section(6,"What would we <em>build first?</em>",
     "A single moving fingertip with an instrumented spring. Then a handle supported from below. The strongest design uses a different part of the hand for each job.")
     +`<ol class="steps">
-      <li><span class="micro">01 / Touch</span><h3>Watch the release.</h3><p>Track both moving surfaces, contact force and charge on one clock. Watch for rebound after discharge in each mounting.</p></li>
-      <li><span class="micro">02 / Carry</span><h3>Weigh both ends.</h3><p>Measure both support forces as the hand takes the weight. Compare slip and tilt while steering with a pivot and a rigid grip.</p></li>
-      <li><span class="micro">03 / Listen</span><h3>Find the noise.</h3><p>Keep the microphone still and the string muted. Start with the electronics. Add the strip, tendon and finger one at a time to locate each click.</p></li></ol>
-      <div class="research"><div class="essay"><h3>Design to a $30 target.</h3><p>Reserve $12 for the electronics and connections. At 75% yield, that leaves $13.50 per square meter of active film before assembly labor, assuming a square meter per actuator.</p></div>
-      <div class="essay"><h3>Give the next idea a fair test.</h3><p>Change a material, lever or current profile. Keep the task the same. Compare loaded travel, release and energy against the same reference traces.</p><a class="inline" href="#notebook">Explore the other designs ${icon("up")}</a></div></div>
+      <li><span class="micro">01 / Touch</span>${plates.touch}<h3>Watch the release.</h3><p>Track both moving surfaces, contact force and charge on one clock. Watch for rebound after discharge in each mounting.</p></li>
+      <li><span class="micro">02 / Carry</span>${plates.support}<h3>Weigh both ends.</h3><p>Measure both support forces as the hand takes the weight. Compare slip and tilt while steering with a pivot and a rigid grip.</p></li>
+      <li><span class="micro">03 / Listen</span>${plates.listen}<h3>Find the noise.</h3><p>Keep the microphone still and the string muted. Start with the electronics. Add the strip, tendon and finger one at a time to locate each click.</p></li></ol>
+      ${laminate()}
       <div class="register" id="replay">
       <div class="takeaway">
         <div><p class="micro">FrankenSim &nbsp; / &nbsp; Offline edition</p><h3>Take the lab with you.</h3>
@@ -270,7 +275,7 @@ function evidence(runs:Runs,revision:string) {
         </div>
       </div>
       <h3>Replay a scene from the terminal.</h3>
-      <p>Choose a file below and run it with <a href="${github}">FrankenSim</a>. The expanding layers use the <code>dielectric_layer</code> element. For the carriage, compare both trajectories with the <a href="${route}inputs/target.csv" download>smooth target CSV</a>.</p>
+      <p>Download a scene below to update the command, then run it with <a href="${github}">FrankenSim</a>. The expanding layers use the <code>dielectric_layer</code> element. For the carriage, compare both trajectories with the <a href="${route}inputs/target.csv" download>smooth target CSV</a>.</p>
       <div class="cmd"><code>frankensim --json system fixed.json</code><button type="button" data-copy>Copy</button></div>
       <div class="files">${collections.map(([label,ids])=>`<div><strong>${label}</strong><div>${ids.map(id=>`<a href="${route}inputs/${id}.json" download>${titles[id]} ${icon("download")}</a>`).join("")}</div></div>`).join("")}</div>
       <p class="key">The native replays come from an arm64 build based on <code>${revision.slice(0,10)}</code> with local changes. Each record includes the build hash, input digest, plotted samples and peaks. <a href="${route}notices.txt">Software credits</a></p>
@@ -280,7 +285,7 @@ function evidence(runs:Runs,revision:string) {
 }
 
 export function article(runs:Runs,art:Images,revision:string,live:Live) {
-  return header+`<main id="main">`+hero(art,live)+investigation()+touch(runs,art)+materials(art,live)+carryWeight(art)+arm(runs,live,art)+motion(runs,art)+dwell(runs)+evidence(runs,revision)+`</main>
+  return header+`<main id="main">`+hero(art,live)+workshop(live)+investigation()+touch(runs,art)+materials(art,live)+carryWeight(art)+arm(runs,live,art)+motion(runs,art)+dwell(runs)+evidence(runs,revision)+`</main>
   <footer class="closing"><div class="wrap"><a href="/" class="brand"><img class="mark" src="/icon.svg" width="30" height="30" alt="">FrankenSim</a>
   <a href="/docs/">Documentation</a><a href="${github}">Source on GitHub ${icon("out")}</a><a href="#main">Back to top ${icon("up")}</a></div></footer>`;
 }

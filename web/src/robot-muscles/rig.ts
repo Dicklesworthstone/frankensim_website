@@ -3,7 +3,8 @@
  * Travel, velocity and sag all come from the engine's probes.
  */
 import reference from "../../media/robot-muscles/rigs/peaks.json";
-import { fmt, icon } from "./charts";
+import { fingerPeak, fmt, icon, margin } from "./charts";
+import { stringStiffness } from "./sizing";
 import { route } from "./study";
 import type { Ran } from "../../engine/client";
 
@@ -24,17 +25,16 @@ export const original = (id:Rig)=>route+"rigs/"+id+".fsim";
 // Linearized transverse stiffness from the two segments of the taut string.
 // Adjust only that part of the support, leaving the return and drive intact.
 export const bridgePoint=100;
-const spring=(x:number)=>70.20485*(1000/x+1000/(652-x));
 export function command(id:Rig,source:string,ms:number,point=bridgePoint) {
   if(family(id)==="finger"&&point!==bridgePoint){
     const k=Number(source.match(/:stiffness ([\d.]+)N\/m/)![1]);
     source=source.replace("load 100 mm from",`load ${point} mm from`)
-      .replace(/:stiffness [\d.]+N\/m/,`:stiffness ${k+spring(point)-spring(bridgePoint)}N/m`);
+      .replace(/:stiffness [\d.]+N\/m/,`:stiffness ${k+stringStiffness(point)-stringStiffness(bridgePoint)}N/m`);
   }
   if(ms===preset(id)) return source;
   if(family(id)==="elbow"){
     const ramp=ms===0?"(constant 23.544N)":`(table (0s 0N) (${ms/1000}s 23.544N) (${id==="hold_step"?2:60}s 23.544N))`;
-    return source.replace(/; Transfer of gravitational load over [\d.]+s/,`; Transfer of gravitational load over ${ms/1000}s`)
+    return source.replace(/; Transfer of gravitational load over [\d.]+ s/,`; Transfer of gravitational load over ${ms/1000} s`)
       .replace(/:history .*$/m,`:history ${ramp})`);
   }
   // Filter the harmonic part of the 10 Hz force by 1/(1+iωτ). Its DC offset is unchanged.
@@ -57,24 +57,31 @@ export type Trace = {
 export function probe(id:Rig,r:Ran):Trace {
   const finger=family(id)==="finger";
   const y=r.trace[finger?"travel":"sag"]!.map(v=>finger?1000*v:180*v/(Math.PI*.30));
+  const dt=(finger?.5:1)/r.steps;
+  if(r.halted||r.t.length!==r.steps||!r.t.every((t,i)=>Math.abs(t-(i+1)*dt)<1e-9)||
+     y.length!==r.steps||!y.every(Number.isFinite)||r.trace.speed?.length!==r.steps||!r.trace.speed.every(Number.isFinite))
+    throw Error("Incomplete probe trace");
   const begin=finger?r.t.findIndex(t=>t>=.4-1e-9):0;
   let peakAt=begin,min=Infinity;
   for(let i=begin;i<y.length;i++){
     if(y[i]!>y[peakAt]!) peakAt=i;
     min=Math.min(min,y[i]!);
   }
-  if(!Number.isFinite(y[peakAt]) || !Number.isFinite(min) || r.halted) throw Error("Incomplete probe trace");
+  if(!Number.isFinite(y[peakAt]) || !Number.isFinite(min)) throw Error("Incomplete probe trace");
   return {y,times:r.t,speed:r.trace.speed!,steps:r.steps,max:y[peakAt]!,min,peakAt,digest:r.digest!.hex,duration:r.ms};
 }
 
+// The first probe is one step after release. Align different time steps on
+// the same clock, including the unloaded starting point at zero.
+export const timePercent=(r:Trace,i:number)=>100*r.times[i]!/r.times[r.steps-1]!;
 export function graph(key:RigSet,r:Trace,pin?:Trace) {
   const finger=key==="finger", unit=units(key), hi=finger?2.5:2.1, lo=-.3;
-  const left=(i:number,t=r)=>100*i/(t.y.length-1), top=(y:number)=>100*(hi-y)/(hi-lo);
+  const top=(y:number)=>100*(hi-y)/(hi-lo);
   const grid=Array.from({length:6},(_,i)=>`M${120*i} 0V100M0 ${20*i}H600`).join("");
   const line=(t:Trace) => {
     const stride=Math.max(1,Math.floor(t.y.length/500));
-    const p=[];
-    for(let i=0;i<t.y.length;i+=stride) p.push(`${(6*left(i,t)).toFixed(2)},${top(t.y[i]!).toFixed(3)}`);
+    const p=[`0,${top(0)}`];
+    for(let i=stride-1;i<t.steps-1;i+=stride) p.push(`${(6*timePercent(t,i)).toFixed(2)},${top(t.y[i]!).toFixed(3)}`);
     p.push(`600,${top(t.y.at(-1)!).toFixed(3)}`);
     return p.join(" ");
   };
@@ -93,7 +100,7 @@ export function graph(key:RigSet,r:Trace,pin?:Trace) {
       ${pin?`<polyline class="pin-trace" points="${line(pin)}" stroke="#c9b8ff" stroke-dasharray="4 4"/>`:""}
       <polyline points="${points}" stroke="currentColor"/>
     </svg>
-    <i class="needle" style="left:${left(i)}%"><b style="top:${top(r.max)}%"></b></i>
+    <i class="needle" style="left:${timePercent(r,i)}%"><b style="top:${top(r.max)}%"></b></i>
     <input type="range" min="0" max="${r.steps-1}" value="${i}" aria-label="Inspect the ${finger?"finger":"elbow"} probes" data-probe aria-valuetext="${message}">
     </div>
     <div class="axis-labels">${Array.from({length:6},(_,j)=>`<span>${j*(finger?100:200)}${j===5?" ms":""}</span>`).join("")}</div>
@@ -101,9 +108,11 @@ export function graph(key:RigSet,r:Trace,pin?:Trace) {
 }
 export function outcome(key:RigSet,r:Trace) {
   const finger=key==="finger";
+  const saving=100*(1-r.max/peak("hold_step"));
+  const elbow=Math.abs(saving)<.05?"Matches instant to 0.1%":`${fmt(Math.abs(saving),1)}% ${saving>0?"less":"more"} than instant`;
   return `<span class="micro">${finger?"Peak · fifth cycle":"Peak sag"}</span>
-    <strong>${fmt(r.max,3)}<small> ${units(key)}</small></strong>
-    <span class="rig-delta">${finger?`${fmt(Math.abs(r.max-1.5),3)} mm ${r.max<1.5?"below":"above"} 1.5 mm`:`${fmt(100*(1-r.max/peak("hold_step")),1)}% less than instant`}</span>`;
+    <strong>${finger?fingerPeak(r.max):fmt(r.max,3)}<small> ${units(key)}</small></strong>
+    <span class="rig-delta">${finger?margin(r.max,"1.5 mm"):elbow}</span>`;
 }
 export function sourceText(s:string) {
   return s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")

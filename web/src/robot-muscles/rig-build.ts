@@ -2,7 +2,8 @@ import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import assert from "node:assert/strict";
 import {ask,dist,receipt,shippedSha256} from "../../engine/first";
-import {command, family, peak, probe, rigs, runParams, type Live, type Rig} from "./rig";
+import {command, family, peak, probe, rigs, runParams, timePercent, type Live, type Rig} from "./rig";
+import {fingerPeak,fmt} from "./charts";
 import {axes} from "./sweep";
 import {verifySolver} from "./grasp";
 import {measured,params,reference,rideSource} from "./ride";
@@ -33,6 +34,11 @@ export async function buildRigs(media:string,publish:(file:string,data:Uint8Arra
     if(!ran.ok) throw Error(file+" · "+ran.refusal.message);
     const trace=probe(id,ran);
     assert.equal(trace.steps,req.steps);
+    assert(Math.abs(timePercent(trace,0)-100/req.steps)<1e-8);
+    if(family(id)==="elbow"){
+      const ramp=command(id,source,5);
+      assert(ramp.includes("load over 0.005 s.")&&ramp.includes("(0.005s 23.544N)"));
+    }
     assert(Math.abs(trace.max-peak(id))<1e-6,`${file} peak ${trace.max} differs from native ${peak(id)}`);
     if(id==="finger"||id==="hold_ramp") first[family(id)]={id,source,trace};
     publish("rigs/"+file,source);
@@ -52,6 +58,9 @@ export async function buildRigs(media:string,publish:(file:string,data:Uint8Arra
   assert(sweep[12]!<1.5 && sweep[13]!>1.5,"Check the 20 mm comparison");
   // Compare the new design controls with four unmodified campaign inputs.
   const custom={...start,radius:15.7};
+  assert.equal(fmt(-1e-8,3),"0.000");
+  assert.equal(fingerPeak(1.49967),"<1.500");
+  assert.equal(fingerPeak(1.50003),">1.500");
   assert.deepEqual(readDesign("#fit-"+key(custom)),custom);
   assert.equal(readDesign("#fit-soft-20-241-100"),undefined);
   for(const [id,x] of [
